@@ -358,7 +358,9 @@ def _kimi(get: Callable = _get, thuis: Optional[str] = None, nu: Optional[float]
         if vorig:
             minuten = int((nu - _kimi_laatst_ok.get("at", nu)) // 60)
             return {**vorig, "reden": f"Measured {minuten} min ago; refreshes on the next Kimi run."}
-        return stand_na_verlopen_token(None, (_planner_staat().get("warm") or {}).get("kimi"))
+        # Geen dagelijkse check-in voor Kimi (die kost quotum); de volgende run ververst het token.
+        return {"status": "idle", "plan": None,
+                "reden": "Idle. Kimi's token lives 15 min; usage shows again after the next Kimi run."}
     code, body = get(kimi_base_url(thuis) + "/usages", {"Authorization": f"Bearer {cred.get('access_token')}",
                                                          "Accept": "application/json"})
     if code != 200 or not isinstance(body, dict):
