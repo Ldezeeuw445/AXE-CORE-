@@ -60,6 +60,15 @@
       "models": ["cursor-cloud"],
       "paid": true
     },
+    "kimi": {
+      "family": "kimi",
+      "label": "Kimi Code",
+      "config": "~/.kimi-code",
+      "login": "kimi login",
+      "models": ["kimi-for-coding"],
+      "paid": true,
+      "note": "kimi.com/code-abonnement (Plus of hoger). Geen alleen-lezen vlag: plan-modus draait in een wegwerp-kopie."
+    },
     "openhands": {
       "family": "openhands",
       "label": "OpenHands",

@@ -1242,6 +1242,21 @@
       ]
     },
     {
+      "id": "coding-seat:kimi",
+      "kind": "coding-seat",
+      "label": "kimi",
+      "appId": "app:axe_code",
+      "description": "CLI coding seat (kimi)",
+      "details": {
+        "engine": "kimi",
+        "family": "kimi",
+        "mode": "plan-in-chat"
+      },
+      "sources": [
+        "src/domain/abonnementChat.ts"
+      ]
+    },
+    {
       "id": "coding-seat:opencode",
       "kind": "coding-seat",
       "label": "opencode",
@@ -4661,6 +4676,16 @@
       ]
     },
     {
+      "id": "has-seat:app:axe_code:coding-seat:kimi",
+      "source": "app:axe_code",
+      "target": "coding-seat:kimi",
+      "relation": "has-seat",
+      "label": "has-seat",
+      "sources": [
+        "src/domain/abonnementChat.ts"
+      ]
+    },
+    {
       "id": "has-seat:app:axe_code:coding-seat:opencode",
       "source": "app:axe_code",
       "target": "coding-seat:opencode",
@@ -6768,6 +6793,16 @@
       "id": "uses-seat:agent:developer:coding-seat:kilo",
       "source": "agent:developer",
       "target": "coding-seat:kilo",
+      "relation": "uses-seat",
+      "label": "uses-seat",
+      "sources": [
+        "src/domain/abonnementChat.ts"
+      ]
+    },
+    {
+      "id": "uses-seat:agent:developer:coding-seat:kimi",
+      "source": "agent:developer",
+      "target": "coding-seat:kimi",
       "relation": "uses-seat",
       "label": "uses-seat",
       "sources": [

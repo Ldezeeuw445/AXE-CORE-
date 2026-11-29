@@ -10,6 +10,11 @@ Dezelfde bronnen die de CLI's zelf gebruiken, niets geschat:
   op Linux .credentials.json). Geeft five_hour (de sessie) en seven_day.
 - Codex: chatgpt.com/backend-api/wham/usage met het token uit auth.json; precies
   wat `codex /status` toont (primary = 5 u, secondary = week).
+- Kimi Code: <base_url>/usages met het OAuth-token uit ~/.kimi-code/credentials/;
+  precies wat `kimi` voor `/usage` doet (alleen Authorization + Accept). base_url
+  komt uit ~/.kimi-code/config.toml (managed:kimi-code), want een account op
+  kimi.ai praat met api.kimi.ai en niet met api.kimi.com. Antwoord: "usage" (week)
+  en "limits" (vensters, o.a. 5 u). Een leeg {} = ingelogd zonder Kimi Code-plan.
 - Cursor: `cursor-agent about` geeft het plan en het account. Een verbruikscijfer
   geeft Cursor alleen op cursor.com/dashboard; dat zeggen we dan ook.
 
@@ -43,6 +48,7 @@ _cache: dict[str, tuple[float, dict]] = {}
 
 CLAUDE_URL = "https://api.anthropic.com/api/oauth/usage"
 CODEX_URL = "https://chatgpt.com/backend-api/wham/usage"
+KIMI_STANDAARD_URL = "https://api.kimi.com/coding/v1"
 
 
 # ── Puur: antwoorden van de aanbieders naar één vorm ─────────────────────────
@@ -84,6 +90,69 @@ def vertaal_codex(body: dict) -> dict:
     if _venster(w.get("used_percent"), w.get("reset_at")):
         uit["week"] = _venster(w.get("used_percent"), w.get("reset_at"))
     if rl.get("limit_reached"):
+        uit["limiet_bereikt"] = True
+    return uit
+
+
+def _kimi_rij(raw: Any) -> Optional[dict]:
+    """Eén venster uit Kimi's /usages, zoals hun CLI het leest (used of limit-remaining)."""
+    if not isinstance(raw, dict):
+        return None
+    def getal(v: Any) -> Optional[float]:
+        try:
+            return float(v) if v is not None and v != "" else None
+        except (TypeError, ValueError):
+            return None
+    limiet = getal(raw.get("limit"))
+    gebruikt = getal(raw.get("used"))
+    if gebruikt is None and limiet is not None and getal(raw.get("remaining")) is not None:
+        gebruikt = limiet - getal(raw.get("remaining"))
+    if not limiet or gebruikt is None:
+        return None
+    reset = next((raw[k] for k in ("reset_at", "resetAt", "reset_time", "resetTime") if raw.get(k)), None)
+    return {"procent": gebruikt / limiet * 100, "reset": reset,
+            "naam": str(raw.get("name") or raw.get("title") or "")}
+
+
+def _kimi_venster_naam(item: dict) -> str:
+    detail = item.get("detail") if isinstance(item.get("detail"), dict) else item
+    for k in ("name", "title", "scope"):
+        v = item.get(k) or detail.get(k)
+        if isinstance(v, str) and v:
+            return v
+    venster = item.get("window") if isinstance(item.get("window"), dict) else {}
+    duur = venster.get("duration", item.get("duration", detail.get("duration")))
+    eenheid = str(venster.get("timeUnit", item.get("timeUnit", detail.get("timeUnit"))) or "")
+    try:
+        duur = int(duur)
+    except (TypeError, ValueError):
+        return ""
+    if "MINUTE" in eenheid:
+        return f"{duur // 60}h limit" if duur >= 60 and duur % 60 == 0 else f"{duur}m limit"
+    if "HOUR" in eenheid:
+        return f"{duur}h limit"
+    if "DAY" in eenheid:
+        return f"{duur}d limit"
+    return f"{duur}s limit"
+
+
+def vertaal_kimi(body: dict) -> dict:
+    """"usage" = het weekvenster, "limits" = de kortere vensters (5 u = de sessie)."""
+    uit: dict[str, Any] = {}
+    week = _kimi_rij(body.get("usage"))
+    if week:
+        uit["week"] = _venster(week["procent"], week["reset"])
+    for item in body.get("limits") or []:
+        if not isinstance(item, dict):
+            continue
+        rij = _kimi_rij(item.get("detail") if isinstance(item.get("detail"), dict) else item)
+        if not rij:
+            continue
+        naam = (rij["naam"] or _kimi_venster_naam(item)).lower()
+        sleutel = "sessie" if ("5h" in naam or "hour" in naam or "session" in naam) else ("week" if "week" in naam or "7d" in naam else None)
+        if sleutel and sleutel not in uit:
+            uit[sleutel] = _venster(rij["procent"], rij["reset"])
+    if any((v or {}).get("procent", 0) >= 100 for v in (uit.get("sessie"), uit.get("week"))):
         uit["limiet_bereikt"] = True
     return uit
 
@@ -175,6 +244,55 @@ def _claude_oauth(config_map: Optional[str]) -> Optional[dict]:
         return None
 
 
+def kimi_thuis() -> str:
+    return os.environ.get("KIMI_CODE_HOME") or os.path.expanduser("~/.kimi-code")
+
+
+def kimi_base_url(thuis: Optional[str] = None) -> str:
+    """base_url van managed:kimi-code uit config.toml; anders de standaard van de CLI."""
+    try:
+        import tomllib
+        with open(os.path.join(thuis or kimi_thuis(), "config.toml"), "rb") as f:
+            cfg = tomllib.load(f)
+        url = ((cfg.get("providers") or {}).get("managed:kimi-code") or {}).get("base_url")
+        if isinstance(url, str) and url.startswith("https://"):
+            return url.rstrip("/")
+    except (OSError, ValueError, ImportError):
+        pass
+    return KIMI_STANDAARD_URL
+
+
+def _kimi_credentials(thuis: Optional[str] = None) -> Optional[dict]:
+    """Het nieuwste credentials-bestand van de CLI. Alleen binnen deze module gebruikt."""
+    map_ = os.path.join(thuis or kimi_thuis(), "credentials")
+    try:
+        namen = [n for n in os.listdir(map_) if n.endswith(".json")]
+    except OSError:
+        return None
+    beste = None
+    for n in namen:
+        try:
+            with open(os.path.join(map_, n)) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict) and (d.get("refresh_token") or d.get("access_token")):
+            if beste is None or float(d.get("expires_at") or 0) > float(beste.get("expires_at") or 0):
+                beste = d
+    return beste
+
+
+def kimi_login(thuis: Optional[str] = None) -> dict:
+    """{"ingelogd": bool, "org_id": user_id | None}. Zonder token in het antwoord."""
+    cred = _kimi_credentials(thuis)
+    if not cred:
+        return {"ingelogd": False, "org_id": None}
+    claims = jwt_claims(str(cred.get("access_token") or ""))
+    uid = claims.get("user_id") or claims.get("sub")
+    return {"ingelogd": bool(cred.get("refresh_token") or cred.get("access_token")),
+            "org_id": str(uid) if uid else None}
+
+
 def _get(url: str, headers: dict) -> tuple[int, Any]:
     req = urllib.request.Request(url, headers={**headers, "User-Agent": "axe-core-usage/1"})
     try:
@@ -224,6 +342,39 @@ def _codex(motor: dict, get: Callable = _get) -> dict:
     return {"status": "ok", **uit}
 
 
+KIMI_PLAN_URL = "https://www.kimi.com/code"
+_kimi_laatst_ok: dict = {}
+
+
+def _kimi(get: Callable = _get, thuis: Optional[str] = None, nu: Optional[float] = None) -> dict:
+    """Kimi's /usages. Een verlopen token verversen we niet: de CLI doet dat bij zijn volgende run
+    (het leeft maar 15 min). Dan tonen we de laatste geslaagde meting, met hoe oud die is."""
+    nu = time.time() if nu is None else nu
+    cred = _kimi_credentials(thuis)
+    if not cred:
+        return {"status": "not_logged_in", "reden": "No Kimi login found on this Mac. Run: kimi login"}
+    if float(cred.get("expires_at") or 0) <= nu + 15:
+        vorig = _kimi_laatst_ok.get("uit")
+        if vorig:
+            minuten = int((nu - _kimi_laatst_ok.get("at", nu)) // 60)
+            return {**vorig, "reden": f"Measured {minuten} min ago; refreshes on the next Kimi run."}
+        return stand_na_verlopen_token(None, (_planner_staat().get("warm") or {}).get("kimi"))
+    code, body = get(kimi_base_url(thuis) + "/usages", {"Authorization": f"Bearer {cred.get('access_token')}",
+                                                         "Accept": "application/json"})
+    if code != 200 or not isinstance(body, dict):
+        status, reden = status_uit_fout(code, str(body))
+        return {"status": status, "reden": reden}
+    uit = vertaal_kimi(body)
+    if not uit.get("sessie") and not uit.get("week"):
+        # 29 nov gemeten: ingelogd account zonder Kimi Code-plan geeft hier een leeg {},
+        # en elke run een 403 "does not have access to Kimi Code".
+        return {"status": "blocked", "plan": None, "dashboard": KIMI_PLAN_URL,
+                "reden": "Logged in, but this Kimi account has no Kimi Code plan (Plus or higher)."}
+    rij = {"status": "ok", "plan": "Kimi Code", "dashboard": KIMI_PLAN_URL, **uit}
+    _kimi_laatst_ok.update({"at": nu, "uit": rij})
+    return rij
+
+
 def _cursor(binary: Optional[str]) -> dict:
     if not binary:
         return {"status": "not_logged_in", "reden": "Cursor CLI not installed."}
@@ -252,7 +403,7 @@ def verbruik(engines: dict, status: dict, binary: Callable[[dict], Optional[str]
     kapot = (_planner_staat().get("account_kapot") or {})
     rijen = []
     for naam, motor in engines.items():
-        if not naam.startswith(("claude", "codex", "cursor")):
+        if not naam.startswith(("claude", "codex", "cursor", "kimi")):
             continue
         hit = _cache.get(naam)
         if hit and not vers and nu - hit[0] < CACHE_S:
@@ -263,6 +414,8 @@ def verbruik(engines: dict, status: dict, binary: Callable[[dict], Optional[str]
                     uit = _claude(motor, naam=naam)
                 elif naam.startswith("codex"):
                     uit = _codex(motor)
+                elif naam.startswith("kimi"):
+                    uit = _kimi()
                 else:
                     uit = _cursor(binary(motor))
             except Exception as e:  # noqa: BLE001

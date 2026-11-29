@@ -24,6 +24,7 @@ import {
   verspildeStoelen,
   watMoetLukaDoen,
   moetAccountVerifieren,
+  kimiZonderPlan,
   type AbonnementGroep,
   type CodingSeat,
 } from '@/domain/codingSeats';
@@ -101,6 +102,7 @@ const ACCENT: Record<string, string> = {
   claude: '#f59e0b',
   codex: '#34d399',
   cursor: '#60a5fa',
+  kimi: '#22d3ee',
   openhands: '#fb923c',
   xai: '#1DA1F2',
   opencode: '#a78bfa',
@@ -168,6 +170,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
     });
     const actie = watMoetLukaDoen(getoond);
     const verifieer = moetAccountVerifieren(getoond);
+    const geenPlan = kimiZonderPlan(getoond) && !groep.bruikbaarOp.length;
     const rood = stoelHeeftActie(getoond) && !stoelNietGebruikt(getoond) && kaart.stand.tekst !== 'Online' && kaart.stand.tekst !== 'Running' && kaart.stand.tekst !== 'Not used';
     const reset = vensterReset(v?.sessie?.reset || v?.week?.reset) || resetTekst(getoond);
     const label = MOTOR_LABEL[stoel.id as keyof typeof MOTOR_LABEL] || ({ agy: 'Google Antigravity', kilo: 'Kilo Auto Free', opencode: 'OpenCode Free' } as Record<string, string>)[stoel.id] || stoel.label;
@@ -178,7 +181,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
     if (compact) {
       const { tekst, toon } = kaart.stand;
       return <CompactStatusRow key={groep.key} icon="Terminal" accent={ACCENT[groep.provider]} label={motorNaam(label, { account: groep.email, ingelogd: stoel.logged_in, moetVerifieren: verifieer })}
-        status={verifieer ? 'Verify account' : tekst === 'Online' ? 'Connected' : tekst} tone={toon === 'ok' ? 'ok' : toon === 'bad' ? 'fail' : 'idle'} />;
+        status={verifieer ? 'Verify account' : geenPlan ? 'Needs plan' : tekst === 'Online' ? 'Connected' : tekst} tone={toon === 'ok' ? 'ok' : toon === 'bad' || geenPlan ? 'fail' : 'idle'} />;
     }
     return (
       <StatusKaart
@@ -189,10 +192,12 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
           ingelogd: stoel.logged_in,
           nietGebruikt: groep.nietGebruikt,
           moetVerifieren: verifieer,
+          // Ingelogd zonder plan: geen "not logged in" op de naam, de status zegt wat er mis is.
+          ingelogdZonderPlan: geenPlan,
         })}
         accent={ACCENT[groep.provider] || 'var(--text-secondary)'}
         rol={`${gratis ? 'Free CLI · ' : ''}${v?.plan ? `${v.plan} plan · ` : ''}${machines}${door.length ? ` · ${door.join(', ')}` : ''}`}
-        stand={stoelen == null ? { toon: 'muted', tekst: 'Checking' } : (groep.nietGebruikt ? { toon: 'muted', tekst: 'Not used' } : verifieer ? { toon: 'warn', tekst: 'Verify account' } : kaart.stand)}
+        stand={stoelen == null ? { toon: 'muted', tekst: 'Checking' } : (groep.nietGebruikt ? { toon: 'muted', tekst: 'Not used' } : verifieer ? { toon: 'warn', tekst: 'Verify account' } : geenPlan ? { toon: 'bad', tekst: 'Needs plan' } : kaart.stand)}
         keuze={(rood || actie) && !groep.nietGebruikt && !groep.bruikbaarOp.length ? (
           <code
             title={actie || stoel.login_command}
@@ -204,6 +209,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
           { label: 'Runs 7d', waarde: g ? String(g.runs_7d) : String(stoel.runs_7d ?? '—') },
           { label: 'Tokens 7d', waarde: tokens ? kort(tokens) : '—' },
           ...(gratis ? [{ label: 'Provider quota left', waarde: 'Unavailable' }] : []),
+          ...(stoel.provider === 'kimi' && !verbruikBalken(v).length ? [{ label: 'Kimi quota', waarde: geenPlan ? 'No plan' : v?.reden?.startsWith('Measured') ? 'Stale' : 'After next run' }] : []),
           { label: 'Last run', waarde: g?.last_run_at ? geleden(g.last_run_at * 1000) : (reset || '—') },
         ]}
         balken={[
@@ -232,6 +238,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       id: groep.key,
       wat: naam,
       waarom: verifieer ? `${groep.provider === 'agy' ? 'Google' : 'The provider'} wants you to verify the account${getoond.email || groep.email ? ` (${getoond.email || groep.email})` : ''}.`
+        : kimiZonderPlan(getoond) ? 'Signed in to Kimi, but this account has no Kimi Code plan, so Kimi cannot run tasks yet.'
         : 'Not logged in on either Mac. Run this once on the Mac mini:',
       actie: verifieer ? undefined : <code title={actie || ''}>{actie}</code>,
     }];

@@ -83,6 +83,7 @@ export const MOTOR_LABEL: Record<HoofdMotor, string> = {
   codex3: 'ChatGPT subscription 3 (Codex)',
   cursor: 'Cursor subscription',
   cursor2: 'Cursor subscription 2',
+  kimi: 'Kimi Code subscription',
   opencode: 'OpenCode Free',
   kilo: 'Kilo Auto Free',
   agy: 'Google Antigravity',

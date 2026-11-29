@@ -10,7 +10,7 @@
  */
 import { isLimietFout, limietTijdstip, STANDAARD_KOELING_MS } from './gebruikslimiet';
 
-export type CodingProvider = 'claude' | 'codex' | 'cursor' | 'openhands' | 'xai' | 'opencode' | 'kilo' | 'agy';
+export type CodingProvider = 'claude' | 'codex' | 'cursor' | 'kimi' | 'openhands' | 'xai' | 'opencode' | 'kilo' | 'agy';
 
 export interface CodingSeat {
   id: string;
@@ -189,11 +189,12 @@ export function machineLabel(machine: string | null | undefined): string {
 }
 
 function providerVanSeat(seatId: string, provider?: string | null): CodingProvider {
-  if (provider === 'claude' || provider === 'codex' || provider === 'cursor' || provider === 'openhands' || provider === 'xai' || provider === 'opencode' || provider === 'kilo' || provider === 'agy') {
+  if (provider === 'claude' || provider === 'codex' || provider === 'cursor' || provider === 'kimi' || provider === 'openhands' || provider === 'xai' || provider === 'opencode' || provider === 'kilo' || provider === 'agy') {
     return provider;
   }
   if (seatId.startsWith('codex')) return 'codex';
   if (seatId.startsWith('cursor')) return 'cursor';
+  if (seatId.startsWith('kimi')) return 'kimi';
   if (seatId.startsWith('openhands')) return 'openhands';
   if (seatId.startsWith('xai') || seatId.startsWith('grok')) return 'xai';
   return 'claude';
@@ -332,7 +333,7 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
     if (g) ongebruikt.push(g);
   }
 
-  const volgorde = ['claude2', 'claude3', 'claude4', 'claude', 'codex', 'codex2', 'codex3', 'cursor', 'cursor2', 'xai'];
+  const volgorde = ['claude2', 'claude3', 'claude4', 'claude', 'codex', 'codex2', 'codex3', 'cursor', 'cursor2', 'kimi', 'xai'];
   const sorteer = (a: AbonnementGroep, b: AbonnementGroep) => {
     const ia = volgorde.indexOf(a.stoel.id);
     const ib = volgorde.indexOf(b.stoel.id);
@@ -478,6 +479,16 @@ export function moetAccountVerifieren(stoel: Pick<CodingSeat, 'login_command' | 
   return stoel.logged_in !== true && /signed in, but google wants this account verified/i.test(stoel.login_command || '');
 }
 
+/**
+ * Kimi is ingelogd, maar het account heeft geen Kimi Code-plan (29 nov gemeten: /usages
+ * gaf {} en elke run 403 "does not have access to Kimi Code"). Geen login-probleem:
+ * het plan moet aan. De worker zet dat in login_command, zie KIMI_GEEN_PLAN in
+ * infra/computer-worker/codingSeats.mjs.
+ */
+export function kimiZonderPlan(stoel: Pick<CodingSeat, 'login_command' | 'logged_in'>): boolean {
+  return stoel.logged_in !== true && /has no kimi code plan/i.test(stoel.login_command || '');
+}
+
 /** Wat Luka moet doen als de stoel niet bruikbaar is. Null = niets, hij draait. */
 export function watMoetLukaDoen(stoel: Pick<CodingSeat, 'provider' | 'id' | 'logged_in' | 'login_command' | 'machine' | 'rate_limited' | 'rate_limit_until' | 'config_exists' | 'seat_id' | 'actie' | 'email'>): string | null {
   if (stoel.actie) return stoel.actie;
@@ -494,6 +505,9 @@ export function watMoetLukaDoen(stoel: Pick<CodingSeat, 'provider' | 'id' | 'log
   }
   if (stoel.logged_in !== true) {
     if (sid === 'kilo' || sid === 'opencode') return null;
+    if (kimiZonderPlan(stoel)) {
+      return `Turn on a Kimi Code plan (Plus or higher) at kimi.com/code, then on ${machine}: kimi login`;
+    }
     if (sid === 'cursor2' || sid.startsWith('cursor') && sid !== 'cursor') {
       return `On ${machine}: bash scripts/zet_cursor2_sleutel.sh (Cursor key of your hotmail account)`;
     }

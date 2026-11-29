@@ -84,7 +84,7 @@ export const alleenImac = (cmd: string) =>
 
 const WELKE_AGENTS: Snelactie = {
   label: 'Which agents',
-  cmd: 'for b in claude codex cursor-agent opencode kilo agy; do printf "%-13s %s\\n" "$b" "$(command -v $b || echo MISSING)"; done',
+  cmd: 'for b in claude codex cursor-agent kimi opencode kilo agy; do printf "%-13s %s\\n" "$b" "$(command -v $b || echo MISSING)"; done',
   uitleg: 'Which code CLIs are on this machine',
   groep: 'agents',
   leestAlleen: true,
@@ -127,6 +127,13 @@ const MAC_MINI_LOGINS = (repo: string): Snelactie[] => [
     label: 'Google Antigravity',
     cmd: alleenMacMini(`cd ${repo} && agy`),
     uitleg: 'Start Antigravity on the Mac mini; sign in with your Google account',
+    groep: 'agents',
+  },
+  {
+    // Device-code login: de CLI toont een link + code, Luka bevestigt in zijn browser.
+    label: 'Kimi login',
+    cmd: alleenMacMini('PATH="$HOME/.kimi-code/bin:$PATH" kimi login'),
+    uitleg: 'Kimi Code subscription, on the Mac mini: open the link it shows and confirm with your Kimi account',
     groep: 'agents',
   },
   SLEUTELS(`cd ${repo}`),

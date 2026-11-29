@@ -225,6 +225,53 @@ def _free_cmd(name):
     return command
 
 
+# Kimi Code (Moonshot), het abonnement van kimi.com/code. Gemeten 29 nov tegen
+# kimi-code CLI 1.31.0 (~/.kimi-code/bin/kimi):
+# - login: `kimi login` (device-code OAuth op auth.kimi.com); de CLI bewaart en
+#   ververst zelf zijn token in ~/.kimi-code/credentials/. Wij schrijven er nooit aan.
+# - `-p` draait één prompt headless; `--output-format stream-json` geeft per regel
+#   {"role": "assistant"|"tool", "content": ...}. Een fout gaat naar stderr, exit 1.
+# - `-p` mag NIET samen met --plan/--yolo/--auto, en zet de sessie zelf op "auto"
+#   met een goedkeurder die alles goedkeurt. Er is dus geen alleen-lezen stand:
+#   plan-modus draait daarom in een wegwerp-kopie van de repo (_wegwerp_kopie).
+# - Modellen zijn aliassen uit ~/.kimi-code/config.toml, bv.
+#   kimi-code/kimi-for-coding. Een kale naam krijgt dat voorvoegsel.
+KIMI_MODEL_VOORVOEGSEL = "kimi-code/"
+
+
+def _kimi_cmd(binary: str, prompt: str, _mode: str, _uitvoerbestand: str, model: str = "") -> list:
+    cmd = [binary, "-p", str(prompt), "--output-format", "stream-json"]
+    if model:
+        cmd += ["-m", model if "/" in model else KIMI_MODEL_VOORVOEGSEL + model]
+    return cmd
+
+
+def kimi_antwoord(stdout: str) -> str:
+    """Het laatste assistent-bericht met tekst uit Kimi's stream-json."""
+    laatste = ""
+    for regel in (stdout or "").splitlines():
+        try:
+            bericht = json.loads(regel)
+        except ValueError:
+            continue
+        if isinstance(bericht, dict) and bericht.get("role") == "assistant":
+            inhoud = bericht.get("content")
+            if isinstance(inhoud, str) and inhoud.strip():
+                laatste = inhoud
+    return laatste.strip()
+
+
+# "403 Your current subscription does not have access to Kimi Code right now."
+# Ingelogd, maar het account heeft geen Kimi Code-plan (Go heeft geen coding-
+# quotum, Plus en hoger wel). Geen limiet om op te wachten en geen login die
+# verlopen is: Luka moet het plan aanzetten of een ander account gebruiken.
+_KIMI_GEEN_PLAN = re.compile(r"subscription does not have access to kimi code|upgrade your plan to keep coding", re.I)
+
+
+def kimi_geen_plan(tekst: str) -> bool:
+    return bool(_KIMI_GEEN_PLAN.search(tekst or ""))
+
+
 ENGINES = {
     "claude": {
         "label": "Claude Code",
@@ -403,6 +450,25 @@ for _name, _label, _install in (
     }
 
 
+ENGINES["kimi"] = {
+    # Eenmalig inloggen op de Mac, in vak 3 (Mac · agents): `kimi login`.
+    "label": "Kimi Code",
+    "bin_env": "KIMI_BIN",
+    "bin_default": "kimi",
+    # Een sleutel in de omgeving kan de abonnement-login overrulen en de
+    # gemeterde Moonshot-API laten betalen. Zelfde voorzorg als bij Codex.
+    "blocked_env": ("KIMI_API_KEY", "MOONSHOT_API_KEY", "KIMI_BASE_URL", "KIMI_CODE_BASE_URL"),
+    "cmd": _kimi_cmd,
+    "leest_bestand": False,
+    "install": "zie https://moonshotai.github.io/kimi-code/ (installeert ~/.kimi-code/bin/kimi)",
+    "login": "kimi login",
+    # Alleen-lezen via een wegwerp-kopie, niet via een vlag (zie _kimi_cmd).
+    "alleen_lezen": True,
+    "plan_in_kopie": True,
+    "extra_paden": ("~/.kimi-code/bin",),
+}
+
+
 def _repos() -> dict:
     """De whitelist: "naam=/abs/pad,ander=/abs/pad".
 
@@ -543,6 +609,11 @@ def _binary(engine: dict) -> str | None:
     gevonden = shutil.which(naam)
     if not gevonden and engine["bin_default"] in (*FREE_MODELS, "agy") and naam == engine["bin_default"]:
         gevonden = shutil.which(naam, path=os.path.expanduser("~/.local/bin"))
+    if not gevonden and naam == engine["bin_default"]:
+        for map_ in engine.get("extra_paden") or ():
+            gevonden = shutil.which(naam, path=os.path.expanduser(map_))
+            if gevonden:
+                break
     if gevonden:
         return gevonden
     return naam if os.path.isabs(naam) and os.path.exists(naam) else None
@@ -617,14 +688,15 @@ _AUTH_FOUT = re.compile(
     re.I,
 )
 _LIMIET_KLOK = re.compile(r"(?:try again at|resets(?: at)?)\s+(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?", re.I)
-SEAT_VOLGORDE = ("claude", "claude2", "claude3", "claude4", "codex", "codex2", "codex3", "cursor", "cursor2", "kilo", "opencode", "agy")
+SEAT_VOLGORDE = ("claude", "claude2", "claude3", "claude4", "codex", "codex2", "codex3", "cursor", "cursor2", "kimi", "kilo", "opencode", "agy")
 _SEAT_BUSY: dict[str, dict] = {}
 _SEAT_LIMIT: dict[str, dict] = {}
 _SEAT_SNAP = os.path.expanduser(os.environ.get("AXE_CODING_SEATS_FILE", "~/.axe/coding-seats.json"))
 
 
 def _auth_fout(tekst: str) -> bool:
-    return bool(_AUTH_FOUT.search(tekst or "")) or "eligibility check failed" in (tekst or "").lower()
+    return (bool(_AUTH_FOUT.search(tekst or "")) or "eligibility check failed" in (tekst or "").lower()
+            or kimi_geen_plan(tekst))
 
 
 # Een stoel die het model weigert ("The 'gpt-5-codex' model is not supported when
@@ -1020,6 +1092,33 @@ def run_agent(
     return {"status": "error", "error": f"Geen vrije stoel voor '{gevraagd}'.", "engine": gevraagd}
 
 
+def _wegwerp_kopie(repo_path: str) -> str | None:
+    """Losse checkout van HEAD in een tijdelijke map, voor een motor zonder alleen-lezen stand.
+
+    Kimi's `-p` keurt elke tool zelf goed. In plan-modus (chat, planner-vragen)
+    leest hij dus in deze kopie: alles wat hij schrijft verdwijnt met de map, de
+    echte checkout blijft onaangeroerd. None als git de kopie niet kan maken; dan
+    weigert de run in plaats van alsnog in de echte repo te draaien.
+    """
+    map_ = tempfile.mkdtemp(prefix="axe-kopie-")
+    os.rmdir(map_)
+    proc = _git(repo_path, "worktree", "add", "--detach", "--quiet", map_, "HEAD", timeout=180)
+    if proc.returncode != 0:
+        log.warning("wegwerp-kopie mislukt: %s", _stderr_staart(proc.stderr))
+        shutil.rmtree(map_, ignore_errors=True)
+        return None
+    return map_
+
+
+def _ruim_kopie_op(repo_path: str, map_: str | None) -> None:
+    if not map_:
+        return
+    proc = _git(repo_path, "worktree", "remove", "--force", map_, timeout=120)
+    if proc.returncode != 0:
+        shutil.rmtree(map_, ignore_errors=True)
+        _git(repo_path, "worktree", "prune", timeout=60)
+
+
 def _run_agent_stoel(
     motornaam: str,
     repo: str,
@@ -1084,6 +1183,16 @@ def _run_agent_stoel(
 
     uitvoer = ""
     tmp = None
+    kopie = None
+    werkmap = repo_path
+    if mode == "plan" and motor.get("plan_in_kopie"):
+        kopie = _wegwerp_kopie(repo_path)
+        if not kopie:
+            slot.release()
+            return finish({"status": "error", "engine": motornaam, "repo": repo, "branch": branch,
+                           "error": f"{motor['label']} heeft geen alleen-lezen stand en de wegwerp-kopie "
+                                    f"van {repo} lukte niet; de run is niet gestart."})
+        werkmap = kopie
     leest_bestand = motor["leest_bestand"]
     fallback = None
     fallback_note = ""
@@ -1098,7 +1207,7 @@ def _run_agent_stoel(
 
         def draai(cmd_nu: list, blocked=None, extra=None):
             return subprocess.run(
-                cmd_nu, cwd=repo_path,
+                cmd_nu, cwd=werkmap,
                 env=_subprocess_env(
                     blocked if blocked is not None else motor["blocked_env"],
                     extra if extra is not None else _extra_voor(motornaam, motor),
@@ -1156,6 +1265,7 @@ def _run_agent_stoel(
         return finish({"status": "error", "error": f"{type(e).__name__}: {e}", "repo": repo, "branch": branch, "engine": motornaam})
     finally:
         slot.release()
+        _ruim_kopie_op(repo_path, kopie)
         if tmp and os.path.exists(tmp):
             try:
                 os.unlink(tmp)
@@ -1175,6 +1285,18 @@ def _run_agent_stoel(
 
     if motornaam == "agy" and "eligibility check failed" in (proc.stderr + stdout).lower():
         return finish({**basis, "status": "error", "error": "Eligibility check failed: verifieer je Google-account via agy."})
+
+    if motor["cmd"] is _kimi_cmd:
+        if kimi_geen_plan(proc.stderr + stdout):
+            return finish({**basis, "status": "error",
+                           "error": "Kimi Code: logged in, but this account has no Kimi Code plan "
+                                    "(kimi.com/code, Plus or higher). " + _stderr_staart(proc.stderr)})
+        antwoord = kimi_antwoord(stdout)
+        if proc.returncode != 0 or not antwoord:
+            return finish({**basis, "status": "error", "error": foutzin()})
+        if kopie:
+            basis["kopie"] = True
+        return finish({**basis, "status": "ok", "result": antwoord[:8000]})
 
     if motornaam in FREE_MODELS:
         parts = []
@@ -1581,6 +1703,11 @@ def _account_van(naam: str, motor: dict, binary: str | None) -> dict:
         uit = _codex_account(motor)
     elif naam in (*FREE_MODELS, "agy"):
         uit = {"ingelogd": None, "account": None, "org_id": None}
+    elif motor.get("cmd") is _kimi_cmd:
+        # Lokaal bestand, geen modelaanroep. Kimi's token draagt geen e-mail, wel een user-id.
+        from abonnement_verbruik import kimi_login
+        k = kimi_login()
+        uit = {"ingelogd": k["ingelogd"], "account": None, "org_id": k["org_id"]}
     else:
         uit = _cursor_account(naam, motor, binary)
     _ACCOUNT_CACHE[naam] = (nu, uit)
