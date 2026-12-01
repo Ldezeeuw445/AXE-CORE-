@@ -45,10 +45,17 @@ const rule = (id: string, engine: FrameworkId): StrategyCapability => ({
   id, engine, kind: 'rule', implemented: true, liveSignal: true, timeframes: [], assets: ALL_ASSETS, partialAssets: [],
 });
 
-/** De ene lijst van wat er bestaat — negentien echt, drie gereserveerd. */
+/** De ene lijst van wat er bestaat — twintig echt, drie gereserveerd. */
 export const STRATEGY_CAPABILITIES: readonly StrategyCapability[] = [
   ...['smc-structure', 'volumetric-ob', 'fib-retracement', 'pdh', 'ifvg', 'golden-pocket', 'mean-reversion', 'trend-follow']
     .map(id => rule(id, 'axe')),
+  {
+    // De range is 09:30–09:45 New York; op h1 en hoger valt die niet te meten
+    // en zegt de functie altijd 'hold'. Op het algo-raster is dat alleen m15.
+    ...rule('orb', 'axe'),
+    timeframes: ['m5', 'm15'],
+    note: 'opening-range breakout on the New York open, from the day-trader skill',
+  },
   {
     ...rule('crew-hybrid', 'axe'),
     liveSignal: false,

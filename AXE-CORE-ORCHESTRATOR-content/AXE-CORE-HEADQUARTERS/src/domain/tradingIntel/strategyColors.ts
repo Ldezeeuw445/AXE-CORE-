@@ -134,6 +134,10 @@ export const STRATEGY_COLORS: Record<string, string> = {
   // framework does not have — the same reason TradingAgents emits only
   // ta:debate. Measured 86 from the nearest existing dot.
   'kr:forecast': '#A4F4F4',
+  // Opening-range breakout (uit de day-trader-skill). Een verzadigde kleur
+  // gekozen op afstand tot alle 22 hierboven en het cyaan-accent: 108 tot de
+  // dichtstbijzijnde. Bewust geen grijs — dat is de kleur voor "onbekend".
+  'orb': '#009800',
 };
 
 /** Anything unrecognised — a broker tag we do not know, or a strategy added
