@@ -1,7 +1,7 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 79 klaar, 96 gebouwd maar nog niet bewezen, 37 open (van 212).
+**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 97 gebouwd maar nog niet bewezen, 41 open (van 219).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
@@ -9,13 +9,13 @@ Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datu
 |---|---|---|---|
 | Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (5%) | 18 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
-| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (6%) | 30 | 4 |
+| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 31 | 4 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
 | Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (17%) | 23 | 17 |
 | 1 — Tabs kloppend maken | 4 (57%) | 0 | 3 |
 | 2 — Agents | 6 (86%) | 0 | 1 |
 | 3 — Trading | 12 (75%) | 0 | 4 |
-| 4 — Computer use, browser, code-editor | 1 (33%) | 0 | 2 |
+| 4 — Computer use, browser, code-editor | 3 (33%) | 0 | 6 |
 | 5 — Luka kan het zelf | 3 (38%) | 4 | 1 |
 | 6 — AXE als baas (Jarvis-route, niet letterlijk Jarvis) | 23 (92%) | 1 | 1 |
 | 7 — axe-commandolaag (CLI + hek, geen tweede agent) | 6 (55%) | 5 | 0 |
@@ -290,6 +290,20 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       minder Claude/ChatGPT/Cursor-stoelen (eigen lus + goedkope API's/Ollama
       als basis, stoelen als terugval).
 - [~] **Agenda: de week is leesbaar** (9 nov, `59ad161d`).
+- [~] **3D-vak: vaste scènes tonen alleen als het gevraagd wordt** (1 dec,
+      SPLINE-OPDRACHT punt 3). De scènetabel staat in `domain/sphere/scene3d.ts`
+      (core, NorthSea-wereldbol, opstelling, studio; één plek voor de
+      Spline-adressen), de resolver (`projectionResolvers/scene3dResolver.ts`)
+      herkent "laat de core in 3D zien" / "laat de opstelling zien" / "toon de
+      studio" / "de wereldbol met de NorthSea-routes" en wijst alles met
+      kaart/grafiek-woorden terug naar de eigen resolvers. Zonder gepubliceerd
+      adres toont hij eerlijk niets in plaats van een fallback. Ook de
+      PROJECT-promptdocumentatie leert dit nu. Tests: 14 groen (tabel +
+      resolver + director). **Open:** de scènes zelf bouwen in Spline via de
+      Spline-MCP — die staat op "Needs authentication"; Luka logt eenmalig in
+      (`claude` → `/mcp` → spline → Authenticate). Daarna: adressen in de
+      tabel, core-scène als rustachtergrond van het podium, en in de gebouwde
+      app bewijzen.
 
 ---
 

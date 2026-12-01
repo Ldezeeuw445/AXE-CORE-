@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSplineUrl, splineVorm } from './scene3d';
+import { isSplineUrl, splineVorm, SCENE3D_TABEL, scene3dById, scene3dGepubliceerd } from './scene3d';
 
 describe('scene3d: alleen Spline-scènes in het vak', () => {
   it('laat gepubliceerde Spline-adressen toe', () => {
@@ -24,5 +24,31 @@ describe('AXE kondigt een 3D-scène aan', () => {
     expect(parseProjectMarker('[PROJECT: {"mode":"scene3d","url":"https://evil.com/x"}]')).toBeNull();
     const { soortVanMode, podiumMaatVoor } = await import('./podium');
     expect(podiumMaatVoor(soortVanMode('scene3d'))).toBe('vol');
+  });
+});
+
+describe('de vaste-scènetabel', () => {
+  it('heeft de vier scènes uit de Spline-opdracht, elk met titel en omschrijving', () => {
+    expect(SCENE3D_TABEL.map((s) => s.id)).toEqual(['core', 'northsea-globe', 'fleet', 'studio']);
+    for (const s of SCENE3D_TABEL) {
+      expect(s.titel.length).toBeGreaterThan(2);
+      expect(s.omschrijving.length).toBeGreaterThan(10);
+      expect(scene3dById(s.id)).toBe(s);
+    }
+  });
+
+  it('een adres in de tabel is leeg of een geldig Spline-adres — nooit iets anders', () => {
+    for (const s of SCENE3D_TABEL) {
+      if (s.url == null) continue;
+      expect(isSplineUrl(s.url), `${s.id}: ${s.url}`).toBe(true);
+    }
+  });
+
+  it('gepubliceerd betekent: adres aanwezig én geldig', () => {
+    const core = scene3dById('core');
+    expect(scene3dGepubliceerd(core)).toBe(core?.url != null && isSplineUrl(core.url));
+    expect(scene3dGepubliceerd(null)).toBe(false);
+    expect(scene3dGepubliceerd({ id: 'core', titel: 'x', omschrijving: 'y', url: 'https://evil.com/x' })).toBe(false);
+    expect(scene3dGepubliceerd({ id: 'core', titel: 'x', omschrijving: 'y', url: 'https://my.spline.design/axe-core-1/' })).toBe(true);
   });
 });

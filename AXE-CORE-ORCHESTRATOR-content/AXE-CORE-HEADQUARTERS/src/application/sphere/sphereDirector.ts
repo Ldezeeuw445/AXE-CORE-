@@ -8,6 +8,7 @@ import type { ProjectionPayload, ProjectionMode, ProjectionSource } from '@/doma
 import { resolveChart } from '@/application/sphere/projectionResolvers/chartResolver';
 import { resolveImage, resolveShownContent, wantsShownContent } from '@/application/sphere/projectionResolvers/contentResolver';
 import { resolveMap } from '@/application/sphere/projectionResolvers/mapResolver';
+import { resolveScene3d, wantsScene3d } from '@/application/sphere/projectionResolvers/scene3dResolver';
 
 function id(): string {
   return `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -276,6 +277,15 @@ export async function directFromChat(input: {
   }
   if (attachments.length === 1 && !text.trim()) {
     return projectionFromAttachments(attachments, 'drop');
+  }
+
+  // Een vaste 3D-scène alleen als de vraag er echt om vraagt (1 dec,
+  // SPLINE-OPDRACHT punt 3). Staat vóór kaart/grafiek: "de wereldbol met de
+  // NorthSea-routes" bevat "routes" en zou anders een mislukte geocode worden.
+  // Null bij een ongepubliceerde scène is bewust: geen fallback die iets
+  // anders toont dan gevraagd.
+  if (wantsScene3d(text)) {
+    return resolveScene3d(text);
   }
 
   if (wantsSphereChart(text)) {
