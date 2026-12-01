@@ -21,6 +21,7 @@ import logging
 import math
 import os
 import re
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -3536,9 +3537,56 @@ async def list_agent_tiers():
         raise HTTPException(503, f"Could not read agent tiers: {exc}") from exc
 
 
+# Welke stoelen op de VPS zelf horen: het VPS-vak in terminalSnelacties.ts
+# (Claude 1, Claude 4, Codex 1, Cursor 1, Kimi). claude2/claude3 hebben hier
+# geen map; die zouden alleen als lege rij naast de echte van de Mac staan.
+_VPS_STOELEN = ("claude", "claude4", "codex", "cursor", "kimi")
+_VPS_STOELEN_TTL_S = 60.0
+_vps_stoelen_cache: dict = {"t": 0.0, "rijen": []}
+_vps_stoelen_slot = threading.Lock()
+
+
+def _vps_stoelrijen() -> list[dict]:
+    """De eigen stoelen van de VPS, in de vorm van een Mac-hartslagrij.
+
+    1 dec 2026: alleen de twee Macs schreven core_coding_seats. Claude 1, Codex 1,
+    Cursor 1 en Kimi staan op de VPS en kwamen dus nooit in beeld -- Home toonde
+    3x Claude en 2x ChatGPT. De status komt uit dezelfde CLI-check als op de Mac
+    (auth status / auth.json, geen modelaanroep), 60 s bewaard. Loopt er al een
+    meting, dan krijgt de volgende aanroep de vorige uitkomst in plaats van een
+    tweede rij subprocessen naast de eerste.
+    """
+    nu = time.monotonic()
+    if nu - _vps_stoelen_cache["t"] < _VPS_STOELEN_TTL_S:
+        return _vps_stoelen_cache["rijen"]
+    if not _vps_stoelen_slot.acquire(blocking=False):
+        return _vps_stoelen_cache["rijen"]
+    try:
+        gezien = datetime.now(timezone.utc).isoformat()
+        rijen = []
+        for s in coding_seats_status():
+            sid = str(s.get("id") or "")
+            if sid not in _VPS_STOELEN:
+                continue
+            rijen.append({
+                **s,
+                "id": f"vps:{sid}",
+                "seat_id": sid,
+                "machine": "vps",
+                "host": "vps",
+                "config_exists": True,
+                "last_seen_at": gezien,
+                "updated_at": gezien,
+            })
+        _vps_stoelen_cache.update(t=time.monotonic(), rijen=rijen)
+        return rijen
+    finally:
+        _vps_stoelen_slot.release()
+
+
 @app.get("/coding-seats", dependencies=[AUTH])
 async def list_coding_seats():
-    """Mac mini heartbeat: core_coding_seats via service_role. Geen VPS-CLI-check.
+    """Hartslag van de Macs (core_coding_seats) plus de eigen stoelen van de VPS.
 
     xAI staat niet op een Mac-CLI: die rij komt hier uit XAI_API_KEY op de VPS.
     """
@@ -3559,6 +3607,15 @@ async def list_coding_seats():
             rijen.append(grok)
     except Exception:
         pass
+    # In een thread: elke CLI-check is een subprocess (tot 15 s). Te traag of
+    # stuk = alleen de Macs, zoals voorheen; de cache vult zich wel voor de volgende.
+    try:
+        vps = await asyncio.wait_for(asyncio.to_thread(_vps_stoelrijen), timeout=20)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("coding-seats: VPS-stoelen niet gemeten (%s)", type(exc).__name__)
+        vps = _vps_stoelen_cache["rijen"]
+    eigen = {str(r.get("id")) for r in rijen}
+    rijen.extend(r for r in vps if str(r.get("id")) not in eigen)
     return {"seats": rijen}
 
 

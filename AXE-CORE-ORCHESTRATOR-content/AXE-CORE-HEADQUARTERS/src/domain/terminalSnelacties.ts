@@ -60,13 +60,15 @@ const REPO_MAC = '~/AXE-CORE-/AXE-CORE-ORCHESTRATOR-content/AXE-CORE-HEADQUARTER
  * Eén account hoort op één machine: hetzelfde account op twee machines geeft geen
  * extra limiet, ze trekken samen aan dezelfde. De verdeling:
  *
- *   VPS API   Claude 1 (205@gmail), Codex 1 (support@), Cursor 1 (4@gmail), OpenCode, Kilo -- altijd aan
+ *   VPS API   Claude 1 (205@gmail), Claude 4, Codex 1 (support@), Cursor 1 (4@gmail), Kimi, OpenCode, Kilo -- altijd aan
  *   Mac mini  Claude 2 (4@gmail), Cursor 2 (hotmail), Google Antigravity -- wat een Mac met scherm nodig heeft
  *   iMac      Claude 3 (support@), Codex 2 (hotmail) -- voor wat Luka zelf doet
  *
- * Luka heeft 3 Claude-, 2 ChatGPT- en 2 Cursor-accounts (21 nov). Een vierde Claude
- * of derde Codex bestaat niet; die knoppen zijn weg. De mailhint in elke uitleg is
- * het account waarmee die knop echt ingelogd is.
+ * Luka heeft 4 Claude-, 2 ChatGPT- en 2 Cursor-accounts en Kimi (1 dec; op 21 nov
+ * waren het er 3 Claude). Claude 4 staat op de VPS in ~/.claude-vierde (stoel
+ * claude4). Een derde Codex bestaat niet. De mailhint in elke uitleg is het
+ * account waarmee die knop echt ingelogd is. `VASTE_ACCOUNTS` in codingSeats.ts
+ * noemt per account deze knop; vasteAccounts.test.ts houdt ze gelijk.
  *
  * De vier "Mac · ..."-vakken zijn de Mac waarop AXE CORE draait. Op de iMac is dat
  * dus de iMac. Daarom controleert elke Mac-knop zelf op welke machine hij staat:
@@ -177,6 +179,14 @@ const VPS_LOGINS = (repo: string): Snelactie[] => [
     label: 'Claude login 1',
     cmd: 'claude auth login',
     uitleg: 'Claude account 1 (lukadezeeuw205@gmail) -- open the link on your Mac, pick that account, paste the code here',
+    groep: 'agents',
+  },
+  {
+    // 1 dec 2026: claude4 was op geen enkele machine ooit ingelogd, en er was ook
+    // geen knop voor. Eigen map op de VPS, zodat het een eigen quotum is.
+    label: 'Claude login 4',
+    cmd: 'CLAUDE_CONFIG_DIR=~/.claude-vierde claude auth login',
+    uitleg: 'Claude account 4 -- open the link on your Mac in a private window, pick the fourth account, paste the code here',
     groep: 'agents',
   },
   {
@@ -513,7 +523,10 @@ const VPS: Snelactie[] = [
  * link en een code (device-auth). Open de link in een privévenster als je een
  * ander account wilt dan dat van je browser.
  */
-const DAX_BOTS = ['developer', 'trading', 'northsea', 'thinktank', 'browser'] as const;
+// companion en axon kwamen op 26 nov (managers_zijn_dax.sql) en draaien sinds
+// dien op Strato, maar stonden hier niet: zonder knop konden ze nooit inloggen
+// (1 dec). Volgt DAX_APP_EIGENAAR in agents/daxOverzicht.ts; de test houdt ze gelijk.
+export const DAX_BOTS = ['developer', 'trading', 'northsea', 'thinktank', 'companion', 'axon', 'browser'] as const;
 
 const STRATO: Snelactie[] = [
   {

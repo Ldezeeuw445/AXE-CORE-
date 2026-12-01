@@ -1,13 +1,13 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 100 gebouwd maar nog niet bewezen, 42 open (van 223).
+**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 101 gebouwd maar nog niet bewezen, 42 open (van 224).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
 | Deel | Klaar | Gebouwd | Open |
 |---|---|---|---|
-| Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (5%) | 19 | 2 |
+| Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (4%) | 20 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
 | Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 31 | 6 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
@@ -51,6 +51,7 @@ zet je naam bij het punt dat je oppakt, zodat we niet twee keer hetzelfde doen.
 - [x] **Mac mini bleef op een oude build** (23 nov, Luka): elke autosync-build sinds 22 nov faalde op een los `scripts/companion-stripe-env.sh` (sleutels, hoort niet in git) -- nu in .gitignore (`028ae98a`). De iMac faalde op een volle schijf (opgeruimd: npx-, uv- en simulatorcaches, ~8 GB). BEWEZEN 23 nov 22:48: Mac mini en iMac melden allebei build 46320992.
 - [~] **Home-metrics** (23 nov: kerncijfers staan, zie hierboven): alles wat belangrijk is in één blik (naast agents en kaarten), goede metrics, niets dubbel, nutteloze dingen weg; daarna elke pagina een perfecte layout.
 - [~] **Kimi (Moonshot AI) overal, net als Claude/Codex/Cursor** (1 dec 2026, gebouwd, tests groen): (1) terminal: VPS-knoppen 'Install Kimi' + 'Kimi login' (`kimi login` = device-code, geen browser op de VPS), Strato per DAX-bot '· Kimi' en de DAX-logins-check telt kimi; DAX-image `infra/dax/Dockerfile` installeert `@moonshot-ai/kimi-code` (pas na een herbouw van de DAX'en); (2) stoel 'kimi' in `agent_runner.py` (`kimi -p`, login uit `~/.kimi-code/credentials/`, Moonshot-sleutel weggehaald zodat het abonnement telt) en in de heartbeat (`codingSeats.mjs`); Kimi kent geen alleen-lezen print-stand, dus een plan-run (chat) kiest hem nooit -- wel bouwwerk en manager-motor; (3) quota: echte sessie (5 u) en week uit Kimi's eigen `api.kimi.com/coding/v1/usages` op Settings › Subscriptions en Home 'AI limits', anders 'not measured'; (4) provider 'Kimi (Moonshot)' (`https://api.moonshot.ai/v1`, OpenAI-compatibel, model kimi-k2.6) in de catalogus, de VPS-proxy en de sleuteltest (`MOONSHOT_API_KEY`, Keys per app + zijbalk); (5) een manager denkt en werkt met Kimi als hij in `AXE_MANAGER_KIMI` staat (bv. `projectsmgr` of `*`): eerst in zijn keten (`manager_werk`) en in de agent-lus op zijn DAX (`agent_loop`); zonder die keuze kost Kimi nooit geld. Nog door Luka: `kimi login` in de terminal, `MOONSHOT_API_KEY` en `AXE_MANAGER_KIMI` op de VPS, DAX-image herbouwen. Bewezen als de Kimi-kaart ingelogd met procenten staat en een manager-taak 'kimi/kimi-k2.6' als model toont.
+- [~] **Elk abonnement zichtbaar, elk met een loginknop** (1 dec 2026, gebouwd, tests groen): Home toonde 3x Claude en 2x ChatGPT. (1) `/coding-seats` voegt de eigen stoelen van de VPS toe (claude, claude4, codex, cursor, kimi; machine `vps`) uit `agent_runner.coding_seats_status()`, in een thread met 60 s cache -- voorheen meldden alleen de Macs; (2) `VASTE_ACCOUNTS` in `codingSeats.ts` (Claude 1-4, ChatGPT 1-2, Cursor 1-2, Kimi, elk met machine en knop): een vast account zonder eigen login, of op hetzelfde account als een ander (cursor2 zonder `CURSOR2_API_KEY`), is een rode kaart 'Needs login'/'Same account' met link naar de knop in Terminals, niet meer 'Not used'; Home telt ze mee als niet klaar; (3) knop 'Claude login 4' in het VPS-vak (`CLAUDE_CONFIG_DIR=~/.claude-vierde`); `vasteAccounts.test.ts` eist een knop per account; (4) Strato-vak kreeg companion en axon (draaiden al sinds 26 nov, maar zonder loginknoppen). Nog door Luka: Claude login 4 op de VPS, Cursor 2 via `CURSOR2_API_KEY` (hotmail) op de Mac mini, en Claude/Codex/Kimi in `dax-companion-01` en `dax-axon-01`. Bewezen als Settings › Accounts alle negen accounts groen toont.
 - [ ] **NorthSea Manager maakt echt deals**: 24/7 naar een deal toe werken (zie ook "NorthSea-dealbesluit echt laten landen").
 - [ ] **Doorwerken**: de hele lijst constant afwerken tot AXE CORE deze week af is.
 
