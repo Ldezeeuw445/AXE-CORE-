@@ -1,13 +1,13 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 98 gebouwd maar nog niet bewezen, 40 open (van 219).
+**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 99 gebouwd maar nog niet bewezen, 40 open (van 220).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
 | Deel | Klaar | Gebouwd | Open |
 |---|---|---|---|
-| Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (5%) | 18 | 2 |
+| Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (5%) | 19 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
 | Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 31 | 4 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
@@ -50,6 +50,7 @@ zet je naam bij het punt dat je oppakt, zodat we niet twee keer hetzelfde doen.
 - [~] **Werk van agents gaat nooit meer verloren** (24 nov, Luka: "niet iets voor niks gemaakt"): in `~/.axe/worktrees` lag op 4 plekken goed werk dat nooit gecommit werd. OORZAAK: de worker gaf Claude Code alleen `acceptEdits` -- bestanden aanpassen mocht, maar elk shell-commando (tests, `git commit`) werd headless geweigerd; Codex' sandbox kan de .git van een worktree niet schrijven. Nu op orchestrator gezet en getest: (1) eigenaarsactie 'Unusual Whales: nieuwe sleutel' met meting (intel_market_tide staat stil sinds 31 aug); (2) corporate jets op de kaart uit de eigen VPS-feed `/osint/air` i.p.v. de intel-proxy die 401 gaf; (3) projectsmgr zet taken die >6 uur zonder beweging op 'running' staan op failed (terug te zetten) i.p.v. elke pulse een onuitvoerbare 'Zelf oplossen'-taak. Gerepareerd: Claude Code mag nu precies tests draaien en committen (`--allowedTools`; push/merge/rm/vrije shell blijven dicht); en laat een agent toch iets open, dan legt de worker het vast op de EIGEN axe/-branch met 'bewaard:' -- de VPS telt dat als niet klaar (niet getest) en zegt waar het staat. Geen van de 441 oude axe/-branches had werk dat niet al op orchestrator stond. Nog niet echt gezien: Claude headless met de nieuwe rechten (alle Claude-stoelen op de iMac uitgelogd of aan hun limiet). Bewezen als een echte agent-run zelf test en commit.
 - [x] **Mac mini bleef op een oude build** (23 nov, Luka): elke autosync-build sinds 22 nov faalde op een los `scripts/companion-stripe-env.sh` (sleutels, hoort niet in git) -- nu in .gitignore (`028ae98a`). De iMac faalde op een volle schijf (opgeruimd: npx-, uv- en simulatorcaches, ~8 GB). BEWEZEN 23 nov 22:48: Mac mini en iMac melden allebei build 46320992.
 - [~] **Home-metrics** (23 nov: kerncijfers staan, zie hierboven): alles wat belangrijk is in één blik (naast agents en kaarten), goede metrics, niets dubbel, nutteloze dingen weg; daarna elke pagina een perfecte layout.
+- [~] **Kimi (Moonshot AI) overal, net als Claude/Codex/Cursor** (1 dec 2026, gebouwd, tests groen): (1) terminal: VPS-knoppen 'Install Kimi' + 'Kimi login' (`kimi login` = device-code, geen browser op de VPS), Strato per DAX-bot '· Kimi' en de DAX-logins-check telt kimi; DAX-image `infra/dax/Dockerfile` installeert `@moonshot-ai/kimi-code` (pas na een herbouw van de DAX'en); (2) stoel 'kimi' in `agent_runner.py` (`kimi -p`, login uit `~/.kimi-code/credentials/`, Moonshot-sleutel weggehaald zodat het abonnement telt) en in de heartbeat (`codingSeats.mjs`); Kimi kent geen alleen-lezen print-stand, dus een plan-run (chat) kiest hem nooit -- wel bouwwerk en manager-motor; (3) quota: echte sessie (5 u) en week uit Kimi's eigen `api.kimi.com/coding/v1/usages` op Settings › Subscriptions en Home 'AI limits', anders 'not measured'; (4) provider 'Kimi (Moonshot)' (`https://api.moonshot.ai/v1`, OpenAI-compatibel, model kimi-k2.6) in de catalogus, de VPS-proxy en de sleuteltest (`MOONSHOT_API_KEY`, Keys per app + zijbalk); (5) een manager denkt en werkt met Kimi als hij in `AXE_MANAGER_KIMI` staat (bv. `projectsmgr` of `*`): eerst in zijn keten (`manager_werk`) en in de agent-lus op zijn DAX (`agent_loop`); zonder die keuze kost Kimi nooit geld. Nog door Luka: `kimi login` in de terminal, `MOONSHOT_API_KEY` en `AXE_MANAGER_KIMI` op de VPS, DAX-image herbouwen. Bewezen als de Kimi-kaart ingelogd met procenten staat en een manager-taak 'kimi/kimi-k2.6' als model toont.
 - [ ] **NorthSea Manager maakt echt deals**: 24/7 naar een deal toe werken (zie ook "NorthSea-dealbesluit echt laten landen").
 - [ ] **Doorwerken**: de hele lijst constant afwerken tot AXE CORE deze week af is.
 

@@ -22,11 +22,13 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends nodejs \
  && rm -rf /var/lib/apt/lists/*
 
-# Abonnement-CLI's (Claude Code, Codex). Inloggen gebeurt ÉÉN keer per DAX in
-# de container; de login staat in het home-volume en overleeft herstarts.
+# Abonnement-CLI's (Claude Code, Codex, Kimi Code). Inloggen gebeurt ÉÉN keer per
+# DAX in de container; de login staat in het home-volume en overleeft herstarts.
 # Geen API-sleutels in het image: abonnement gaat voor betaald-per-token.
+# Kimi Code (1 dec 2026) wil Node >= 22.19; nodesource 22.x hierboven is de laatste 22.
+# Inloggen: `docker exec -it dax-<bot>-01 kimi login` (device-code), login in ~/.kimi-code.
 RUN if [ "$INSTALL_CODE_CLIS" = "1" ]; then \
-      npm install -g @anthropic-ai/claude-code @openai/codex && npm cache clean --force; \
+      npm install -g @anthropic-ai/claude-code @openai/codex @moonshot-ai/kimi-code && npm cache clean --force; \
     fi
 
 RUN pip install --no-cache-dir --break-system-packages playwright==1.55.0 \

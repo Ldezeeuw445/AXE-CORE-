@@ -10,7 +10,7 @@
  */
 import { isLimietFout, limietTijdstip, STANDAARD_KOELING_MS } from './gebruikslimiet';
 
-export type CodingProvider = 'claude' | 'codex' | 'cursor' | 'openhands' | 'xai' | 'opencode' | 'kilo' | 'agy';
+export type CodingProvider = 'claude' | 'codex' | 'cursor' | 'openhands' | 'xai' | 'opencode' | 'kilo' | 'agy' | 'kimi';
 
 export interface CodingSeat {
   id: string;
@@ -189,10 +189,11 @@ export function machineLabel(machine: string | null | undefined): string {
 }
 
 function providerVanSeat(seatId: string, provider?: string | null): CodingProvider {
-  if (provider === 'claude' || provider === 'codex' || provider === 'cursor' || provider === 'openhands' || provider === 'xai' || provider === 'opencode' || provider === 'kilo' || provider === 'agy') {
+  if (provider === 'claude' || provider === 'codex' || provider === 'cursor' || provider === 'openhands' || provider === 'xai' || provider === 'opencode' || provider === 'kilo' || provider === 'agy' || provider === 'kimi') {
     return provider;
   }
   if (seatId.startsWith('codex')) return 'codex';
+  if (seatId.startsWith('kimi')) return 'kimi';
   if (seatId.startsWith('cursor')) return 'cursor';
   if (seatId.startsWith('openhands')) return 'openhands';
   if (seatId.startsWith('xai') || seatId.startsWith('grok')) return 'xai';
@@ -332,7 +333,7 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
     if (g) ongebruikt.push(g);
   }
 
-  const volgorde = ['claude2', 'claude3', 'claude4', 'claude', 'codex', 'codex2', 'codex3', 'cursor', 'cursor2', 'xai'];
+  const volgorde = ['claude2', 'claude3', 'claude4', 'claude', 'codex', 'codex2', 'codex3', 'cursor', 'cursor2', 'kimi', 'xai'];
   const sorteer = (a: AbonnementGroep, b: AbonnementGroep) => {
     const ia = volgorde.indexOf(a.stoel.id);
     const ib = volgorde.indexOf(b.stoel.id);

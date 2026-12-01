@@ -6,7 +6,7 @@
  * current task and last known limit; this file merges that with a live probe.
  */
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -81,7 +81,76 @@ export const SEATS = [
   { id: 'codex3',  provider: 'codex',  login: '~/AXE-CORE-/AXE-CORE-ORCHESTRATOR-content/AXE-CORE-HEADQUARTERS/scripts/prive-login.sh codex ~/.codex-derde', home: '~/.codex-derde' },
   { id: 'cursor',  provider: 'cursor', login: 'cursor-agent login', apiKeyEnv: 'CURSOR_API_KEY' },
   { id: 'cursor2', provider: 'cursor', login: 'bash scripts/zet_cursor2_sleutel.sh (Cursor key of your hotmail account)', apiKeyEnv: 'CURSOR2_API_KEY' },
+  // Kimi Code (Moonshot AI), 1 dec 2026. Login staat in ~/.kimi-code/credentials/ (of KIMI_CODE_HOME).
+  { id: 'kimi',    provider: 'kimi',   login: 'kimi login', home: '~/.kimi-code' },
 ];
+
+/** De OAuth-bestanden van Kimi Code, zonder die van MCP-servers (credentials/mcp/). */
+export function kimiCredentialFiles(home = homedir(), env = process.env) {
+  const dir = join(env.KIMI_CODE_HOME ? expandHome(env.KIMI_CODE_HOME, home) : join(home, '.kimi-code'), 'credentials');
+  try {
+    return readdirSync(dir).filter(f => f.endsWith('.json')).map(f => join(dir, f));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Kimi's eigen /coding/v1/usages, wat `/usage` in de CLI toont: `usage` = de week, het
+ * venster van 300 minuten in `limits` = de sessie. Getallen komen als tekst ("100").
+ * Puur, zodat de vorm te toetsen is zonder netwerk.
+ */
+export function kimiUsageToPercent(body) {
+  const pct = (d) => {
+    if (!d || typeof d !== 'object') return null;
+    const limit = Number(d.limit);
+    if (!Number.isFinite(limit) || limit <= 0) return null;
+    let used = Number(d.used);
+    if (!Number.isFinite(used)) {
+      const rest = Number(d.remaining);
+      if (!Number.isFinite(rest)) return null;
+      used = limit - rest;
+    }
+    return Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+  };
+  const week = pct(body?.usage);
+  let session = null;
+  for (const item of Array.isArray(body?.limits) ? body.limits : []) {
+    const w = item?.window || {};
+    const unit = String(w.timeUnit || '');
+    const minutes = /MINUTE/.test(unit) ? Number(w.duration) : /HOUR/.test(unit) ? Number(w.duration) * 60 : 0;
+    const p = pct(item?.detail || item);
+    if (p != null && minutes > 0 && minutes <= 24 * 60) { session = p; break; }
+  }
+  return { session, week };
+}
+
+const KIMI_USAGE_URL = 'https://api.kimi.com/coding/v1/usages';
+const kimiUsageCache = { at: 0, value: { session: null, week: null } };
+
+/** Ingelogd = er staat een OAuth-bestand. Het token gaat alleen naar Kimi zelf, nooit verder. */
+async function probeKimi(home, env) {
+  const files = kimiCredentialFiles(home, env);
+  if (!files.length) return { loggedIn: false, email: null, usage: null };
+  let token = null;
+  for (const f of files) {
+    const d = readJsonSyncSafe(f);
+    const t = d && (d.access_token || d.accessToken);
+    if (typeof t === 'string' && t) { token = t; break; }
+  }
+  if (!token) return { loggedIn: true, email: null, usage: null };
+  if (Date.now() - kimiUsageCache.at < 10 * 60_000) return { loggedIn: true, email: null, usage: kimiUsageCache.value };
+  try {
+    const res = await fetch(KIMI_USAGE_URL, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+    if (res.status === 401) return { loggedIn: false, email: null, usage: null };
+    if (!res.ok) return { loggedIn: true, email: null, usage: null };
+    kimiUsageCache.at = Date.now();
+    kimiUsageCache.value = kimiUsageToPercent(await res.json());
+    return { loggedIn: true, email: null, usage: kimiUsageCache.value };
+  } catch {
+    return { loggedIn: true, email: null, usage: null };
+  }
+}
 
 export function expandHome(p, home = homedir()) {
   return p.replace(/^~/, home);
@@ -199,6 +268,11 @@ export function seatConfigured(seat, home = homedir(), env = process.env) {
   // wat hij moet doen, in plaats van dat de tweede stoel verdwijnt.
   if (seat.provider === 'cursor') return true;
   if (Object.hasOwn(FREE_MODELS, seat.id)) return existsSync(join(home, '.local/bin', seat.id));
+  if (seat.provider === 'kimi') {
+    // Zichtbaar zodra de CLI er staat, ook vóór de eerste login: dan ziet Luka "kimi login".
+    if (env.KIMI_CODE_HOME && existsSync(expandHome(env.KIMI_CODE_HOME, home))) return true;
+    return existsSync(join(home, '.kimi-code')) || CLI_MAPPEN().some(d => existsSync(join(d, 'kimi')));
+  }
   const dir = expandHome(seat.configDir || seat.home, home);
   return existsSync(dir);
 }
@@ -377,6 +451,7 @@ export async function collectSeats({ env = process.env, home = homedir() } = {})
     if (configured) {
       if (seat.provider === 'claude') login = await probeClaude(seat, env);
       else if (seat.provider === 'codex') login = await probeCodex(seat);
+      else if (seat.provider === 'kimi') login = await probeKimi(home, env);
       else if (Object.hasOwn(FREE_MODELS, seat.id)) login = await probeFree(seat, env, home);
       else login = await probeCursor(seat, env);
     }
@@ -390,8 +465,9 @@ export async function collectSeats({ env = process.env, home = homedir() } = {})
       : (lastEvent?.limit_until ? Number(lastEvent.limit_until) * 1000 : parseLimitReset(limitMsg || '', now));
     const rateLimited = Boolean(untilMs && untilMs > now);
     const runs7d = weekEvents.filter(e => e.engine === seat.id).length;
-    const usedWeek = known.used_week != null ? Number(known.used_week) : null;
-    const usedSession = known.used_session != null ? Number(known.used_session) : null;
+    // Kimi meet zelf (usages-endpoint); de andere stoelen alleen wat de runner noteerde.
+    const usedWeek = login.usage?.week != null ? login.usage.week : known.used_week != null ? Number(known.used_week) : null;
+    const usedSession = login.usage?.session != null ? login.usage.session : known.used_session != null ? Number(known.used_session) : null;
 
     return {
       seat_id: seat.id,
@@ -404,7 +480,9 @@ export async function collectSeats({ env = process.env, home = homedir() } = {})
       rate_limited: rateLimited,
       rate_limit_until: rateLimited ? new Date(untilMs).toISOString() : null,
       last_limit_message: limitMsg,
-      remaining_note: 'CLI does not expose exact remaining quota.',
+      remaining_note: seat.provider === 'kimi'
+        ? (login.usage ? 'Kimi usages: session = 5-hour window, week = weekly limit.' : 'Kimi gave no usage numbers (not measured).')
+        : 'CLI does not expose exact remaining quota.',
       config_exists: configured,
       runs_7d: runs7d,
       used_week: Number.isFinite(usedWeek) ? usedWeek : null,

@@ -76,6 +76,9 @@ export const MODEL_CATALOG: Partial<Record<ProviderId, CatalogEntry[]>> = {
   cerebras: [
     { model: 'gpt-oss-120b', note: 'Very fast' },
   ],
+  moonshot: [
+    { model: 'kimi-k2.6', note: 'Kimi, recommended by Moonshot' },
+  ],
   ollama: [
     { model: 'gemma4:latest', note: 'Local, cannot be revoked' },
   ],

@@ -84,7 +84,7 @@ export const alleenImac = (cmd: string) =>
 
 const WELKE_AGENTS: Snelactie = {
   label: 'Which agents',
-  cmd: 'for b in claude codex cursor-agent opencode kilo agy; do printf "%-13s %s\\n" "$b" "$(command -v $b || echo MISSING)"; done',
+  cmd: 'for b in claude codex cursor-agent opencode kilo agy kimi; do printf "%-13s %s\\n" "$b" "$(command -v $b || echo MISSING)"; done',
   uitleg: 'Which code CLIs are on this machine',
   groep: 'agents',
   leestAlleen: true,
@@ -96,7 +96,7 @@ const SLEUTELS = (cd: string): Snelactie => ({
   // in zijn omgeving vindt authenticeert daarmee in plaats van met je
   // abonnement -- en dan betaalt de gemeterde API terwijl er in de logs niets
   // verandert. Dit laat zien of dat risico er is.
-  cmd: `${cd} && for k in ANTHROPIC_API_KEY OPENAI_API_KEY OPENAI_BASE_URL ANTHROPIC_AUTH_TOKEN; do printf "%-22s %s\\n" "$k" "$([ -n "\${!k}" ] && echo SET || echo empty)"; done`,
+  cmd: `${cd} && for k in ANTHROPIC_API_KEY OPENAI_API_KEY OPENAI_BASE_URL ANTHROPIC_AUTH_TOKEN MOONSHOT_API_KEY KIMI_API_KEY; do printf "%-22s %s\\n" "$k" "$([ -n "\${!k}" ] && echo SET || echo empty)"; done`,
   uitleg: 'Is there an API key in the environment? It wins over your subscription',
   groep: 'agents',
   leestAlleen: true,
@@ -189,6 +189,22 @@ const VPS_LOGINS = (repo: string): Snelactie[] => [
     label: 'Cursor login 1',
     cmd: 'cursor-agent login',
     uitleg: 'Cursor account 1 (lukadezeeuw4@gmail) -- open the link and sign in',
+    groep: 'agents',
+  },
+  // Kimi Code (Moonshot AI), 1 dec 2026. Op de VPS omdat die altijd aan staat, net als
+  // Claude 1 en Codex 1. `kimi login` is een device-code: hij print een link en een code,
+  // Luka opent de link op zijn Mac en typt de code. Geen browser op de VPS nodig.
+  // De npm-versie wil Node >= 22.19; het install-script van Kimi zelf brengt zijn eigen mee.
+  {
+    label: 'Install Kimi',
+    cmd: '(npm i -g @moonshot-ai/kimi-code || curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash) && kimi --version',
+    uitleg: 'Put Kimi Code (Moonshot) on the VPS',
+    groep: 'agents',
+  },
+  {
+    label: 'Kimi login',
+    cmd: 'kimi login',
+    uitleg: 'Kimi Code account -- open the link on your Mac, sign in, type the code shown here',
     groep: 'agents',
   },
   {
@@ -522,8 +538,8 @@ const STRATO: Snelactie[] = [
   },
   {
     label: 'DAX-logins',
-    cmd: 'for c in $(docker ps --format "{{.Names}}" | grep ^dax-); do printf "%-18s claude:%s codex:%s\\n" "$c" "$(docker exec $c sh -c \'test -f ~/.claude/.credentials.json && echo yes || echo no\')" "$(docker exec $c sh -c \'test -f ~/.codex/auth.json && echo yes || echo no\')"; done',
-    uitleg: 'Per DAX bot: are Claude and Codex signed in',
+    cmd: 'for c in $(docker ps --format "{{.Names}}" | grep ^dax-); do printf "%-18s claude:%s codex:%s kimi:%s\\n" "$c" "$(docker exec $c sh -c \'test -f ~/.claude/.credentials.json && echo yes || echo no\')" "$(docker exec $c sh -c \'test -f ~/.codex/auth.json && echo yes || echo no\')" "$(docker exec $c sh -c \'ls ~/.kimi-code/credentials/*.json >/dev/null 2>&1 && echo yes || echo no\')"; done',
+    uitleg: 'Per DAX bot: are Claude, Codex and Kimi signed in',
     groep: 'agents',
     leestAlleen: true,
   },
@@ -538,6 +554,14 @@ const STRATO: Snelactie[] = [
       label: `${b} · Codex`,
       cmd: `docker exec -it dax-${b}-01 codex login --device-auth`,
       uitleg: `DAX ${b}: sign in to Codex -- open the link and type the code shown here`,
+      groep: 'agents',
+    },
+    {
+      label: `${b} · Kimi`,
+      // Device-code, net als Codex. Een oud image zonder kimi: eerst de DAX herbouwen
+      // (infra/dax/Dockerfile), anders zegt deze knop "kimi: not found".
+      cmd: `docker exec -it dax-${b}-01 kimi login`,
+      uitleg: `DAX ${b}: sign in to Kimi Code -- open the link and type the code shown here`,
       groep: 'agents',
     },
   ]),

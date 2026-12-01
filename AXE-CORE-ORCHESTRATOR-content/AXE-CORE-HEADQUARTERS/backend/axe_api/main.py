@@ -820,6 +820,8 @@ _SERVER_KEYS: dict[str, tuple[str, ...]] = {
     "xai":         ("XAI_API_KEY", "GROK_API_KEY"),
     "grok":        ("XAI_API_KEY", "GROK_API_KEY"),
     "cerebras":    ("CEREBRAS_API_KEY",),
+    "moonshot":    ("MOONSHOT_API_KEY", "KIMI_API_KEY"),
+    "kimi":        ("MOONSHOT_API_KEY", "KIMI_API_KEY"),
     "deepseek":    ("DEEPSEEK_API_KEY",),
     "elevenlabs":  ("ELEVENLABS_API_KEY",),
     # ollama heeft geen sleutel nodig en staat hier bewust niet in.
@@ -3653,7 +3655,7 @@ async def keys_overview():
 async def provider_key_test(key: str):
     groq = {"GROQ_AGENTS_API_KEY", "GROQ_LIGHT_API_KEY", "GROQ_RESERVE_API_KEY"}
     openrouter = {f"OPENROUTER{slot}_API_KEY" for slot in (3, 4, 5)}
-    if key not in groq | openrouter | {"CEREBRAS_API_KEY"}:
+    if key not in groq | openrouter | {"CEREBRAS_API_KEY", "MOONSHOT_API_KEY"}:
         raise HTTPException(404, "Unknown provider slot")
     secret = os.environ.get(key, "").strip()
     if not secret:
@@ -3664,6 +3666,10 @@ async def provider_key_test(key: str):
     elif key == "CEREBRAS_API_KEY":
         url = "https://api.cerebras.ai/v1/chat/completions"
         model = os.environ.get("AXE_AGENT_CEREBRAS_MODEL", "gpt-oss-120b")
+    elif key == "MOONSHOT_API_KEY":
+        # Kimi (Moonshot): OpenAI-compatibel. Een test is één woord, een fractie van een cent.
+        url = os.environ.get("KIMI_BASE_URL", "https://api.moonshot.ai/v1").rstrip("/") + "/chat/completions"
+        model = os.environ.get("KIMI_MODEL", "kimi-k2.6")
     else:
         url = "https://openrouter.ai/api/v1/chat/completions"
         model = "openrouter/free"

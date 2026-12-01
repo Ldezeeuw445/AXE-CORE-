@@ -10,6 +10,9 @@ Dezelfde bronnen die de CLI's zelf gebruiken, niets geschat:
   op Linux .credentials.json). Geeft five_hour (de sessie) en seven_day.
 - Codex: chatgpt.com/backend-api/wham/usage met het token uit auth.json; precies
   wat `codex /status` toont (primary = 5 u, secondary = week).
+- Kimi Code: api.kimi.com/coding/v1/usages met het OAuth-token uit
+  ~/.kimi-code/credentials/; precies wat `/usage` in de Kimi-CLI toont (de
+  5-uursvenster in `limits`, de week in `usage`).
 - Cursor: `cursor-agent about` geeft het plan en het account. Een verbruikscijfer
   geeft Cursor alleen op cursor.com/dashboard; dat zeggen we dan ook.
 
@@ -43,6 +46,7 @@ _cache: dict[str, tuple[float, dict]] = {}
 
 CLAUDE_URL = "https://api.anthropic.com/api/oauth/usage"
 CODEX_URL = "https://chatgpt.com/backend-api/wham/usage"
+KIMI_URL = "https://api.kimi.com/coding/v1/usages"
 
 
 # ── Puur: antwoorden van de aanbieders naar één vorm ─────────────────────────
@@ -84,6 +88,61 @@ def vertaal_codex(body: dict) -> dict:
     if _venster(w.get("used_percent"), w.get("reset_at")):
         uit["week"] = _venster(w.get("used_percent"), w.get("reset_at"))
     if rl.get("limit_reached"):
+        uit["limiet_bereikt"] = True
+    return uit
+
+
+def _kimi_procent(detail: Any) -> Optional[float]:
+    """Gebruikt / limiet in procent. Kimi stuurt getallen als tekst ("100", "47");
+    soms alleen remaining, dan is gebruikt = limiet - remaining."""
+    if not isinstance(detail, dict):
+        return None
+    try:
+        limiet = float(detail.get("limit"))
+    except (TypeError, ValueError):
+        return None
+    if limiet <= 0:
+        return None
+    try:
+        gebruikt = float(detail.get("used"))
+    except (TypeError, ValueError):
+        try:
+            gebruikt = limiet - float(detail.get("remaining"))
+        except (TypeError, ValueError):
+            return None
+    return gebruikt / limiet * 100.0
+
+
+def vertaal_kimi(body: dict) -> dict:
+    """`usage` = de week, het venster van 300 minuten in `limits` = de sessie (5 u).
+
+    Vorm gemeten door anderen tegen een echt account (kimi-code issue #3908, 30 sep 2026);
+    `usages.limit_5h.used_ratio` stond daar op 0 terwijl `limits` 88 zei, dus die
+    lezen we bewust niet."""
+    uit: dict[str, Any] = {}
+    lid = ((body.get("user") or {}).get("membership") or {}).get("level") if isinstance(body.get("user"), dict) else None
+    if isinstance(lid, str) and lid:
+        uit["plan"] = lid.removeprefix("LEVEL_").replace("_", " ").title()
+    week = body.get("usage")
+    if isinstance(week, dict):
+        v = _venster(_kimi_procent(week), week.get("resetTime") or week.get("reset_at"))
+        if v:
+            uit["week"] = v
+    for item in body.get("limits") or []:
+        if not isinstance(item, dict):
+            continue
+        venster = item.get("window") or {}
+        detail = item.get("detail") if isinstance(item.get("detail"), dict) else item
+        try:
+            duur = int(venster.get("duration") or 0)
+        except (TypeError, ValueError):
+            duur = 0
+        eenheid = str(venster.get("timeUnit") or "")
+        minuten = duur if "MINUTE" in eenheid else duur * 60 if "HOUR" in eenheid else 0
+        v = _venster(_kimi_procent(detail), detail.get("resetTime") or detail.get("reset_at"))
+        if v and minuten and minuten <= 24 * 60 and "sessie" not in uit:
+            uit["sessie"] = v
+    if any((x or {}).get("procent", 0) >= 100 for x in (uit.get("sessie"), uit.get("week"))):
         uit["limiet_bereikt"] = True
     return uit
 
@@ -224,6 +283,36 @@ def _codex(motor: dict, get: Callable = _get) -> dict:
     return {"status": "ok", **uit}
 
 
+def _kimi_token(thuis: Optional[str] = None) -> Optional[str]:
+    """Het OAuth-toegangstoken van Kimi Code. Blijft in deze module."""
+    from agent_runner import kimi_login_bestanden
+    for pad in kimi_login_bestanden(thuis):
+        try:
+            with open(pad) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict):
+            t = d.get("access_token") or d.get("accessToken")
+            if isinstance(t, str) and t:
+                return t
+    return None
+
+
+def _kimi(get: Callable = _get, thuis: Optional[str] = None) -> dict:
+    token = _kimi_token(thuis)
+    if not token:
+        return {"status": "not_logged_in", "reden": "No Kimi Code login found. Run: kimi login"}
+    code, body = get(KIMI_URL, {"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    if code != 200 or not isinstance(body, dict):
+        status, reden = status_uit_fout(code, str(body))
+        return {"status": status, "reden": reden}
+    uit = vertaal_kimi(body)
+    if not uit.get("sessie") and not uit.get("week"):
+        return {"status": "ok", "plan": uit.get("plan"), "reden": "Kimi gave no usage numbers for this account (not measured)."}
+    return {"status": "ok", **uit}
+
+
 def _cursor(binary: Optional[str]) -> dict:
     if not binary:
         return {"status": "not_logged_in", "reden": "Cursor CLI not installed."}
@@ -252,7 +341,7 @@ def verbruik(engines: dict, status: dict, binary: Callable[[dict], Optional[str]
     kapot = (_planner_staat().get("account_kapot") or {})
     rijen = []
     for naam, motor in engines.items():
-        if not naam.startswith(("claude", "codex", "cursor")):
+        if not naam.startswith(("claude", "codex", "cursor", "kimi")):
             continue
         hit = _cache.get(naam)
         if hit and not vers and nu - hit[0] < CACHE_S:
@@ -263,6 +352,8 @@ def verbruik(engines: dict, status: dict, binary: Callable[[dict], Optional[str]
                     uit = _claude(motor, naam=naam)
                 elif naam.startswith("codex"):
                     uit = _codex(motor)
+                elif naam == "kimi":
+                    uit = _kimi()
                 else:
                     uit = _cursor(binary(motor))
             except Exception as e:  # noqa: BLE001

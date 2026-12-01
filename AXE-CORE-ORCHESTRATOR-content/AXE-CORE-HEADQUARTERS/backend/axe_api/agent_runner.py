@@ -208,6 +208,29 @@ def _cursor_cmd(binary: str, prompt: str, mode: str, _uitvoerbestand: str, model
     return cmd
 
 
+def _kimi_cmd(binary: str, prompt: str, _mode: str, _uitvoerbestand: str, model: str = "") -> list:
+    """Kimi Code CLI (Moonshot), print-modus.
+
+    Uit de documentatie van Kimi Code (kimi.com/code/docs, `kimi` Command, 1 dec 2026):
+    `-p` draait één opdracht zonder TUI en keurt zelf goed ("non-interactive mode uses
+    auto permission by default"); `-p` samen met `--plan`, `--yolo` of `--auto` wordt
+    bij het starten geweigerd. Er bestaat dus geen alleen-lezen print-stand, en daarom
+    staat `alleen_lezen` hieronder op False: run_agent weigert hem in plan-modus in
+    plaats van te doen alsof (zelfde redenering als Cursor vóór `--mode ask`).
+    """
+    cmd = [binary, "-p", str(prompt)]
+    return cmd + (["-m", model] if model else [])
+
+
+def kimi_antwoord(stdout: str) -> str:
+    """Het eindantwoord uit `kimi -p` (tekst-modus): elke alinea begint met "• ".
+
+    Denksporen en voortgang gaan volgens de documentatie naar stderr, dus stdout is
+    alleen het antwoord. De bolletjes halen we weg zodat het leest als de andere motoren."""
+    regels = [r[2:] if r.startswith("• ") else r for r in (stdout or "").splitlines()]
+    return "\n".join(regels).strip()
+
+
 FREE_MODELS = {"opencode": "opencode/beam-free", "kilo": "kilo/kilo-auto/free"}
 
 
@@ -403,6 +426,24 @@ for _name, _label, _install in (
     }
 
 
+# Kimi Code (Moonshot AI), 1 dec 2026. Een abonnement zoals Claude en Codex: inloggen
+# met `kimi login` (device-code, geen browser nodig op de machine zelf) en de login
+# staat in ~/.kimi-code/credentials/. Een MOONSHOT/KIMI-API-sleutel in de omgeving
+# halen we weg om dezelfde reden als bij de anderen: anders betaal je per token
+# terwijl je denkt dat het abonnement het doet.
+ENGINES["kimi"] = {
+    "label": "Kimi Code",
+    "bin_env": "KIMI_BIN",
+    "bin_default": "kimi",
+    "blocked_env": ("MOONSHOT_API_KEY", "KIMI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL"),
+    "cmd": _kimi_cmd,
+    "leest_bestand": False,
+    "install": "npm i -g @moonshot-ai/kimi-code",
+    "login": "kimi login",
+    "alleen_lezen": False,
+}
+
+
 def _repos() -> dict:
     """De whitelist: "naam=/abs/pad,ander=/abs/pad".
 
@@ -541,7 +582,7 @@ def _branch_uit_head(repo_path: str) -> str | None:
 def _binary(engine: dict) -> str | None:
     naam = os.environ.get(engine["bin_env"], engine["bin_default"])
     gevonden = shutil.which(naam)
-    if not gevonden and engine["bin_default"] in (*FREE_MODELS, "agy") and naam == engine["bin_default"]:
+    if not gevonden and engine["bin_default"] in (*FREE_MODELS, "agy", "kimi") and naam == engine["bin_default"]:
         gevonden = shutil.which(naam, path=os.path.expanduser("~/.local/bin"))
     if gevonden:
         return gevonden
@@ -617,7 +658,7 @@ _AUTH_FOUT = re.compile(
     re.I,
 )
 _LIMIET_KLOK = re.compile(r"(?:try again at|resets(?: at)?)\s+(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?", re.I)
-SEAT_VOLGORDE = ("claude", "claude2", "claude3", "claude4", "codex", "codex2", "codex3", "cursor", "cursor2", "kilo", "opencode", "agy")
+SEAT_VOLGORDE = ("claude", "claude2", "claude3", "claude4", "codex", "codex2", "codex3", "cursor", "cursor2", "kimi", "kilo", "opencode", "agy")
 _SEAT_BUSY: dict[str, dict] = {}
 _SEAT_LIMIT: dict[str, dict] = {}
 _SEAT_SNAP = os.path.expanduser(os.environ.get("AXE_CODING_SEATS_FILE", "~/.axe/coding-seats.json"))
@@ -746,7 +787,7 @@ def _schrijf_stoel_snapshot() -> None:
 
 
 def kies_vrije_stoel(gewenst: str, overslaan: set[str] | None = None, nu: float | None = None,
-                     *, balanceer: bool = False) -> str | None:
+                     *, balanceer: bool = False, alleen_lezen: bool = False) -> str | None:
     """Volgende stoel die ingelogd is en niet op een limiet zit.
 
     Minste gebruik eerst over ALLE gezonde stoelen. Familie/voorkeur is
@@ -768,6 +809,11 @@ def kies_vrije_stoel(gewenst: str, overslaan: set[str] | None = None, nu: float 
         if naam in skip or naam not in ENGINES:
             return False
         if naam == "cursor2" and not os.environ.get("CURSOR2_API_KEY"):
+            return False
+        # Een plan-run (alleen lezen) mag nooit op een motor belanden die dat niet
+        # kan (Kimi): _run_agent_stoel weigert hem dan, en dat is geen login- of
+        # limietfout, dus de lus viel niet door naar de volgende stoel.
+        if alleen_lezen and not ENGINES[naam].get("alleen_lezen", False):
             return False
         if not _binary(ENGINES[naam]):
             return False
@@ -982,7 +1028,7 @@ def run_agent(
     # Waarom elke overgeslagen stoel uitviel, zodat de planner kan melden
     # "Claude 2 moet opnieuw inloggen; Claude 3 nam het over".
     stoelfouten: dict[str, str] = {}
-    huidige = kies_vrije_stoel(gevraagd, balanceer=checks) or gevraagd
+    huidige = kies_vrije_stoel(gevraagd, balanceer=checks, alleen_lezen=mode == "plan") or gevraagd
     laatste: dict | None = None
     while huidige and huidige not in geprobeerd:
         geprobeerd.append(huidige)
@@ -1005,7 +1051,8 @@ def run_agent(
                 _onthoud_stoel_fout(huidige, fout)
             stoelfouten[huidige] = fout[-300:]
             overslaan.add(huidige)
-            volgende = kies_vrije_stoel(gevraagd, overslaan=overslaan, balanceer=checks)
+            volgende = kies_vrije_stoel(gevraagd, overslaan=overslaan, balanceer=checks,
+                                        alleen_lezen=mode == "plan")
             if volgende:
                 log.info("%s faalde op account/limiet/model; probeer %s", huidige, volgende)
                 huidige = volgende
@@ -1175,6 +1222,15 @@ def _run_agent_stoel(
 
     if motornaam == "agy" and "eligibility check failed" in (proc.stderr + stdout).lower():
         return finish({**basis, "status": "error", "error": "Eligibility check failed: verifieer je Google-account via agy."})
+
+    if motornaam == "kimi":
+        answer = kimi_antwoord(stdout)
+        if proc.returncode or not answer:
+            fout = foutzin()
+            if not _stderr_staart(proc.stderr) and stdout:
+                fout = f"{fout} {stdout[-300:]}"
+            return finish({**basis, "status": "error", "error": fout})
+        return finish({**basis, "status": "ok", "result": answer[:8000]})
 
     if motornaam in FREE_MODELS:
         parts = []
@@ -1521,6 +1577,52 @@ def _codex_account(motor: dict) -> dict:
         return leeg
 
 
+def kimi_thuis() -> str:
+    return os.path.expanduser(os.environ.get("KIMI_CODE_HOME") or "~/.kimi-code")
+
+
+def kimi_login_bestanden(thuis: str | None = None) -> list[str]:
+    """De OAuth-bestanden van Kimi Code (credentials/<naam>.json), zonder die van MCP-servers."""
+    map_ = os.path.join(thuis or kimi_thuis(), "credentials")
+    try:
+        return sorted(os.path.join(map_, f) for f in os.listdir(map_)
+                      if f.endswith(".json") and os.path.isfile(os.path.join(map_, f)))
+    except OSError:
+        return []
+
+
+def _kimi_account(thuis: str | None = None) -> dict:
+    """Ingelogd = er staat een OAuth-bestand van Kimi Code. E-mail alleen als het
+    token hem als claim draagt; het token zelf verlaat deze functie nooit."""
+    bestanden = kimi_login_bestanden(thuis)
+    if not bestanden:
+        return {"ingelogd": False, "account": None, "org_id": None}
+    mail = None
+    for pad in bestanden:
+        try:
+            with open(pad) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        for v in (d.get("email"), (d.get("user") or {}).get("email") if isinstance(d.get("user"), dict) else None):
+            if isinstance(v, str) and "@" in v:
+                mail = v
+        for sleutel in ("id_token", "access_token", "accessToken"):
+            jwt = d.get(sleutel)
+            if not mail and isinstance(jwt, str) and jwt.count(".") >= 2:
+                deel = jwt.split(".")[1]
+                try:
+                    claims = json.loads(base64.urlsafe_b64decode(deel + "=" * (-len(deel) % 4)))
+                except (ValueError, TypeError):
+                    claims = {}
+                v = claims.get("email") if isinstance(claims, dict) else None
+                if isinstance(v, str) and "@" in v:
+                    mail = v
+    return {"ingelogd": True, "account": mail, "org_id": None}
+
+
 def _cursor_account(naam: str, motor: dict, binary: str) -> dict:
     """cursor-agent status/about JSON, of CURSOR_API_KEY / CURSOR2_API_KEY."""
     extra = _extra_voor(naam, motor)
@@ -1579,6 +1681,8 @@ def _account_van(naam: str, motor: dict, binary: str | None) -> dict:
             uit = {"ingelogd": None, "account": None, "org_id": None}
     elif naam.startswith("codex"):
         uit = _codex_account(motor)
+    elif naam == "kimi":
+        uit = _kimi_account()
     elif naam in (*FREE_MODELS, "agy"):
         uit = {"ingelogd": None, "account": None, "org_id": None}
     else:

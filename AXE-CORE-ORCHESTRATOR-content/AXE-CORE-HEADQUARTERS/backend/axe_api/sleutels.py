@@ -96,6 +96,8 @@ CATALOGUS: tuple[dict[str, Any], ...] = (
     *(_k(f"OPENROUTER{slot}_API_KEY", (A,), "vps", f"OpenRouter {slot}: free agent fallback",
          nodig="optional", provider="openrouter") for slot in (3, 4, 5)),
     _k("CEREBRAS_API_KEY", (A,), "vps", "Cerebras", nodig="unused", provider="cerebras"),
+    _k("MOONSHOT_API_KEY", (A,), "vps", "Kimi (Moonshot) API: brain for the managers in AXE_MANAGER_KIMI (pay per token)",
+       nodig="optional", provider="moonshot"),
     _k("DEEPSEEK_API_KEY", (A,), "vps", "DeepSeek", nodig="unused"),
     _k("PERPLEXITY_API_KEY", (A,), "vps", "Web research", nodig="optional", provider="perplexity"),
     _k("EXA_API_KEY", (A,), "settings", "Web search", nodig="optional", provider="exa"),

@@ -160,6 +160,7 @@ const SERVER_SLOTS = [
   ['OpenRouter 3', 'OPENROUTER3_API_KEY'],
   ['OpenRouter 4', 'OPENROUTER4_API_KEY'],
   ['OpenRouter 5', 'OPENROUTER5_API_KEY'],
+  ['Kimi (Moonshot)', 'MOONSHOT_API_KEY'],
 ] as const;
 const SLOT_CACHE = 'axe.serverSlotTests';
 const SLOT_VERS_MS = 30 * 60_000;
@@ -249,15 +250,16 @@ export function ServerProviderSlots({ compact = false }: { compact?: boolean } =
     const result = status[key];
     const router = key.startsWith('OPENROUTER');
     const groq = key.startsWith('GROQ');
+    const kimi = key === 'MOONSHOT_API_KEY';
     const defaultModel = router ? 'openrouter/free' : groq
       ? (key === 'GROQ_AGENTS_API_KEY' ? 'openai/gpt-oss-120b' : 'openai/gpt-oss-20b')
-      : 'gpt-oss-120b';
+      : kimi ? 'kimi-k2.6' : 'gpt-oss-120b';
     const failed = result === 'Broken' || result === 'Rate limited' || result?.startsWith('Test failed');
     const stand = result === 'Works' ? 'ok' : failed ? 'fail' : result === 'Testing…' ? 'testing' : 'idle';
     return <ProviderCard key={key}
       kaart={{ id: key, name: label, icon: providerIcoon(router ? 'Router' : groq ? 'Rocket' : 'Zap'),
         accent: groq ? '#ec4899' : '#f59e0b', defaultModel, placeholder: key,
-        docsUrl: router ? 'https://openrouter.ai/keys' : groq ? 'https://console.groq.com/keys' : 'https://cloud.cerebras.ai/',
+        docsUrl: router ? 'https://openrouter.ai/keys' : groq ? 'https://console.groq.com/keys' : kimi ? 'https://platform.moonshot.ai/console/api-keys' : 'https://cloud.cerebras.ai/',
         needsKey: true }}
       stand={stand} sleutel="" model="" fout={failed ? result : undefined}
       sleutelZichtbaar={false} opServer={Boolean(result && !['Optional', 'Missing', 'Not configured', 'Not visible'].includes(result))}

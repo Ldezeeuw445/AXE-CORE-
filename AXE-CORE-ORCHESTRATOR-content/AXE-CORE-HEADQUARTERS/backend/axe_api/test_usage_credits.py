@@ -154,6 +154,7 @@ class TestAggregatie:
             "claude2", "claude3", "claude4",
             "codex", "codex2",
             "cursor", "cursor2",
+            "kimi",
             "xai", "xai2",
             "openhands", "ollama",
         ]

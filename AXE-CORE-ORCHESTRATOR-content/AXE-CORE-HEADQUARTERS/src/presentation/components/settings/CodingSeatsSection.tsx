@@ -106,6 +106,7 @@ const ACCENT: Record<string, string> = {
   opencode: '#a78bfa',
   kilo: '#facc15',
   agy: '#60a5fa',
+  kimi: '#e5e7eb',
 };
 
 export function CodingSeatsSection({ compact = false }: { compact?: boolean } = {}) {
