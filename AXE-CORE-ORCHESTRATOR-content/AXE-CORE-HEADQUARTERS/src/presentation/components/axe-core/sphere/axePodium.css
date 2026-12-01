@@ -378,3 +378,17 @@
     animation: none !important;
   }
 }
+
+/* De core-scène (Spline) in rust: vult het toneel achter de tegels, vangt geen muis.
+   Overgang zacht, zodat de wissel met de canvas-bol bij een spraakbeurt niet knippert. */
+.axe-podium-rustscene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+  background: transparent;
+  transition: opacity 0.6s ease;
+}

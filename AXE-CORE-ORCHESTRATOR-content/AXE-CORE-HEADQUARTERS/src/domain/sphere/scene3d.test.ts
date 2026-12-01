@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSplineUrl, splineVorm, SCENE3D_TABEL, scene3dById, scene3dGepubliceerd } from './scene3d';
+import { CORE_SCENE_URL, isSplineUrl, rustScene, splineVorm, SCENE3D_TABEL, scene3dById, scene3dGepubliceerd } from './scene3d';
 
 describe('scene3d: alleen Spline-scènes in het vak', () => {
   it('laat gepubliceerde Spline-adressen toe', () => {
@@ -50,5 +50,32 @@ describe('de vaste-scènetabel', () => {
     expect(scene3dGepubliceerd(null)).toBe(false);
     expect(scene3dGepubliceerd({ id: 'core', titel: 'x', omschrijving: 'y', url: 'https://evil.com/x' })).toBe(false);
     expect(scene3dGepubliceerd({ id: 'core', titel: 'x', omschrijving: 'y', url: 'https://my.spline.design/axe-core-1/' })).toBe(true);
+  });
+});
+
+describe('de vier vaste scènes zijn gepubliceerd (1 dec)', () => {
+  it('elke scène in de tabel heeft een echt Spline-adres', () => {
+    for (const s of SCENE3D_TABEL) expect(scene3dGepubliceerd(s), s.id).toBe(true);
+    expect(CORE_SCENE_URL).toBe(scene3dById('core')?.url);
+  });
+});
+
+describe('het podium in rust', () => {
+  const url = 'https://my.spline.design/axecore-1/';
+  it('core-scène alleen in rust, met volle kracht, en verborgen tijdens een spraakbeurt', () => {
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', url })).toEqual({ laden: true, zichtbaar: true });
+    expect(rustScene({ heeftInhoud: false, spraakActief: true, kracht: 'vol', url })).toEqual({ laden: true, zichtbaar: false });
+    expect(rustScene({ heeftInhoud: true, spraakActief: false, kracht: 'vol', url }).laden).toBe(false);
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'plat', url }).laden).toBe(false);
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', url: null }).laden).toBe(false);
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', url: 'https://evil.com/' }).laden).toBe(false);
+  });
+});
+
+describe('de vraagrouter (Home en notch) gebruikt dezelfde scèneherkenning', () => {
+  it('"laat de opstelling zien" wordt een scene3d-projectie, niet een kaart', async () => {
+    const { projectieUitVraag } = await import('@/application/sphere/vraagRouter');
+    const p = await projectieUitVraag('laat de opstelling zien');
+    expect(p).toMatchObject({ mode: 'scene3d', mediaUrl: scene3dById('fleet')?.url });
   });
 });

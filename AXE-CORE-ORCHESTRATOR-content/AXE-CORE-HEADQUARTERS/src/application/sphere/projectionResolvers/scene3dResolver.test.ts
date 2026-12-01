@@ -7,10 +7,15 @@ afterEach(() => {
   SCENE3D_TABEL.forEach((s, i) => { (s as { url: string | null }).url = BACKUP[i]; });
 });
 
-function publiceer(id: string, url: string) {
+function publiceer(id: string, url: string | null) {
   const s = SCENE3D_TABEL.find((x) => x.id === id);
   if (!s) throw new Error(`onbekende scène ${id}`);
   (s as { url: string | null }).url = url;
+}
+
+/** Sinds 1 dec zijn alle vier gepubliceerd; het lege pad blijft bewaakt. */
+function ontpubliceer(id: string) {
+  publiceer(id, null);
 }
 
 describe('kiesScene3d: alleen als de vraag er echt om vraagt', () => {
@@ -47,6 +52,7 @@ describe('kiesScene3d: alleen als de vraag er echt om vraagt', () => {
 
 describe('resolveScene3d: gepubliceerd of eerlijk niets', () => {
   it('geeft null zolang de scène geen gepubliceerd adres heeft', () => {
+    ontpubliceer('fleet');
     expect(resolveScene3d('laat de opstelling zien')).toBeNull();
   });
 
@@ -55,7 +61,7 @@ describe('resolveScene3d: gepubliceerd of eerlijk niets', () => {
     const p = resolveScene3d('laat de opstelling zien');
     expect(p).toMatchObject({
       mode: 'scene3d',
-      title: 'De opstelling',
+      title: 'Macs and servers',
       mediaUrl: 'https://my.spline.design/axe-fleet-1/',
       source: 'director',
     });
@@ -70,6 +76,8 @@ describe('resolveScene3d: gepubliceerd of eerlijk niets', () => {
 describe('director: een scènevraag valt nooit terug op iets anders', () => {
   it('ongepubliceerde scène → null, geen kaart of grafiek', async () => {
     const { directFromChat } = await import('@/application/sphere/sphereDirector');
+    ontpubliceer('northsea-globe');
+    ontpubliceer('fleet');
     expect(await directFromChat({ text: 'laat de wereldbol met de NorthSea-routes zien' })).toBeNull();
     expect(await directFromChat({ text: 'laat de opstelling zien' })).toBeNull();
   });

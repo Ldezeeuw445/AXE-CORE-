@@ -291,20 +291,21 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       minder Claude/ChatGPT/Cursor-stoelen (eigen lus + goedkope API's/Ollama
       als basis, stoelen als terugval).
 - [~] **Agenda: de week is leesbaar** (9 nov, `59ad161d`).
-- [~] **3D-vak: vaste scènes tonen alleen als het gevraagd wordt** (1 dec,
-      SPLINE-OPDRACHT punt 3). De scènetabel staat in `domain/sphere/scene3d.ts`
-      (core, NorthSea-wereldbol, opstelling, studio; één plek voor de
-      Spline-adressen), de resolver (`projectionResolvers/scene3dResolver.ts`)
-      herkent "laat de core in 3D zien" / "laat de opstelling zien" / "toon de
-      studio" / "de wereldbol met de NorthSea-routes" en wijst alles met
-      kaart/grafiek-woorden terug naar de eigen resolvers. Zonder gepubliceerd
-      adres toont hij eerlijk niets in plaats van een fallback. Ook de
-      PROJECT-promptdocumentatie leert dit nu. Tests: 14 groen (tabel +
-      resolver + director). **Open:** de scènes zelf bouwen in Spline via de
-      Spline-MCP — die staat op "Needs authentication"; Luka logt eenmalig in
-      (`claude` → `/mcp` → spline → Authenticate). Daarna: adressen in de
-      tabel, core-scène als rustachtergrond van het podium, en in de gebouwde
-      app bewijzen.
+- [~] **3D-vak: echte Spline-scènes, alleen als het gevraagd wordt** (1 dec,
+      SPLINE-OPDRACHT). Vier scènes gebouwd en gepubliceerd via de Spline-MCP
+      (Luka's gratis account, 20 calls/dag; elke pagina draagt "Built with
+      Spline"): de core (glas, chroom, cyaan ring, ademt), de NorthSea-wereldbol
+      (alleen havens en corridors uit de deals van 26 nov), de opstelling (Mac
+      mini, iMac, API-VPS, Strato DAX, Strato MT5; geen IP's) en een lege
+      productstudio. Adressen in de ene tabel `domain/sphere/scene3d.ts`; de
+      resolver (`scene3dResolver.ts`) herkent "laat de core in 3D zien" / "laat
+      de opstelling zien" / "toon de studio" / "de wereldbol" en wordt nu ook
+      door de vraagrouter van Home en notch gebruikt (één herkenning). In rust
+      staat de core-scène achter de tegels in plaats van de canvas-bol; praat
+      iemand, dan komt de bol terug (volgt de microfoon). Bij een scène op
+      verzoek gaat de canvas-bol weg (stak anders door de kaart). IN DE PREVIEW
+      GEZIEN 1 dec op 1440 px (stage-ingang): core in rust, en alle vier op
+      verzoek. Nog niet: gezien in de gebouwde app op de Mac.
 
 ---
 
