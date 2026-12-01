@@ -903,7 +903,64 @@ teller-van-vóór lezen omdat er nog niets in de historie staat.
       In de composer zit nu een knop met de stand erbij: groen of rood, en bij
       rood wat je eraan doet (`VermogensKnop.tsx`, `vermogenStand.test.ts`).
 - [ ] **4.2** Browser buiten de app — het losse venster bestaat, ongetest.
-- [ ] **4.3** Code-editor op het niveau van Cursor. *Groot; eerst opsplitsen.*
+### 4.3 — Code-editor op het niveau van Cursor
+
+Opgesplitst op 1 dec 2026, na de code te hebben gelezen in plaats van te
+raden. De verrassing: dit is géén leeg veld. Er staat al Monaco, een echte
+xterm-terminal, motorkeuze per agent, OpenHands, Claude-runs, en in
+`localCodeAgent.ts` een complete agentlus — vooraf een plan, patches die echt
+worden toegepast, een commando dat hij zelf kan draaien, de uitvoer terug in
+het gesprek, en de leerlus die er een oordeel over velt.
+
+Wat ontbreekt is dus niet "een agent die code schrijft". Dat is er. Wat
+ontbreekt is dat je hem kunt vertrouwen. De eerste drie punten hieronder zijn
+geen features maar gebreken: zolang die er zijn, maakt de rest niet uit.
+
+`CodeEditorPage.tsx`, `codeEditorAgent.ts`, `localCodeAgent.ts` en
+`components/editor/**` zijn van CLAUDE-SESSIE 3 (zie `WERKVERDELING.md`).
+
+- [ ] **4.3a — de agent patcht de verkeerde kopie en noemt dat geslaagd.**
+  `applyPatch` is `content.replace(patch.search, patch.replace)`. Met een
+  string-argument vervangt `replace` alléén de eerste treffer, en er is geen
+  enkele controle of de zoektekst vaker voorkomt. In déze codebase is dat geen
+  theorie: val 3 in `AGENTS.md` zegt dat in `axe-look.css` dezelfde token soms
+  drie keer staat, honderden regels uit elkaar. De agent patcht dan de
+  bovenste, meldt succes, en jij ziet geen verschil.
+  **Af:** `applyPatch` geeft `null` bij meer dan één treffer, de beurt noteert
+  waaróm hij oversloeg (nu verdwijnt dat stil in `continue`), en een test valt
+  om tegen de huidige code.
+
+- [ ] **4.3b — zijn eigen controle past niet binnen zijn eigen tijdslimiet.**
+  De lus draait `execCommand(..., 60)`, dus 60 seconden. `npx vitest run` op
+  deze repo duurt ~90 seconden (gemeten 8 nov: 89,8 s voor 3266 tests). De
+  stap waarmee de agent zijn werk hoort te verifiëren, loopt dus per definitie
+  af op het project waar hij in woont. En de uitvoer wordt afgekapt op de
+  eerste 4000 tekens — bij een testrun is dat de banner, niet de fouten.
+  **Af:** de tijdslimiet is per commando instelbaar en ruim genoeg voor de
+  eigen suite, de uitvoer houdt het *einde* vast in plaats van het begin, en
+  je kunt aantonen dat een echte `vitest run` er heel doorheen komt.
+
+- [ ] **4.3c — de context is een grep van vier woorden.**
+  `gatherContext` geeft het model het open bestand (10k tekens) plus maximaal
+  drie "verwante" bestanden. Die drie komen uit een zoekopdracht die wordt
+  gebouwd uit een regex op CamelCase-namen, en als die niets vindt uit de
+  eerste vier woorden van je instructie. Geen index, geen symbolen — terwijl
+  de RAG (`rag_memories`) en een echte zoekfunctie er al zijn.
+  **Af:** de verwante bestanden komen uit de bestaande index in plaats van die
+  grep, gemeten op een rij instructies waarvan je weet welk bestand erbij
+  hoort: nu mist hij ze, daarna niet.
+
+De vier hieronder staan al als doel bij CLAUDE-SESSIE 3 en zijn daar
+uitgewerkt; ze staan hier zodat de lijst compleet is.
+
+- [ ] **4.3d** Meerdere bestanden open, en snel wisselen.
+- [ ] **4.3e** Zoeken door de hele map, niet één bestand.
+- [ ] **4.3f** De agent laten bewerken met een diff die je kunt afwijzen. Nu
+  worden patches meteen weggeschreven ("de gebruiker koos hier zelf voor door
+  Agent Mode aan te zetten"); het plan vooraf is het enige moment waarop je
+  nog kunt bijsturen.
+- [ ] **4.3g** Terugdraaien wat de agent deed. Faalt beurt 3, dan staat de
+  boom nu half bewerkt zonder weg terug.
 
 ## 5 — Luka kan het zelf
 
