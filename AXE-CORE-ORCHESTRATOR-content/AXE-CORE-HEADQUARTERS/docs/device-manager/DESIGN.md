@@ -754,10 +754,18 @@ Elke ronde is headless geverifieerd: 0 console-errors, 0 dode requests,
 
 ### Nog te bouwen uit deze ronde
 
+**Gebouwd (2 dec, Kimi):** de ingebouwde Apps-lijst en app mode bleken al in
+de Android-schil te zitten (`apps/AppCatalog.kt`, `apps/WebAppActivity.kt`,
+eigen APPS-tab in de shell) — app mode is daar een 44px-balk met sluiten,
+reload en "open in browser" in plaats van een zwevende pil. Twee gaten
+dichtgezet in `axe-core-android` `409b710`: Trading OS opent nu echt
+(tradingosapp.com is live; hij stond op "Not deployed yet") en Gemini stond
+er niet in. De dertien uit dit ontwerp openen nu allemaal als web-app, met
+een test die rood was zonder de fix. APK (`assembleDebug`) gebouwd als
+bewijs; nog niet op de telefoon geïnstalleerd.
+
 | Onderdeel | Hangt aan |
 |---|---|
-| App mode (chromeless WebView + AXE-pil) | Bestaande WebView-shell; pil = overlay |
-| Ingebouwde Apps-lijst | Eigen WebView-targets, geen store |
 | Drop (telefoon → Mac) | Bestaand kanaal VPS + Supabase; share-sheet-hook in de shell |
 | Lock-screen melding-acties | Bestaande push-pijp (ntfy / web push) |
 | Biometric gate | Android BiometricPrompt; één component voor alle acties |
