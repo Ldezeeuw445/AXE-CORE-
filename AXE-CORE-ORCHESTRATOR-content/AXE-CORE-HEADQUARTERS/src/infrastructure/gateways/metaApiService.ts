@@ -12,6 +12,17 @@
 import { loadDurableConfig, saveDurableConfig } from '@/infrastructure/persistence/durableConfigService';
 import { resolveBrokerSymbol, fetchAccountSymbols, __resetSymbolListCache } from '@/infrastructure/gateways/metaApiSymbolResolver';
 import { resolvePairTicker } from '@/domain/tradingIntel/pairRegistry';
+import {
+  alpacaAccountInfo,
+  alpacaAccountTradeable,
+  alpacaAsset,
+  alpacaClosePosition,
+  alpacaHistoryDeals,
+  alpacaInstrumentSpec,
+  alpacaMarketOrder,
+  alpacaPositions,
+  alpacaUniverse,
+} from '@/infrastructure/gateways/alpacaService';
 
 export type MetaApiRegion = 'new-york' | 'london' | 'singapore' | 'tokyo';
 
@@ -22,7 +33,24 @@ export interface MetaApiConfig {
   /** When true, agent routes fills here instead of internal paper book */
   enabled: boolean;
   updatedAt: string;
+  /**
+   * Welke broker achter dit account zit. Ontbreekt = MetaAPI, zoals elk account
+   * van vóór dit veld. Bij 'alpaca' is `accountId` de API key id en `token` de
+   * secret; `region` doet dan niets. Zie alpacaService.ts.
+   */
+  provider?: 'metaapi' | 'alpaca';
+  /** Alleen Alpaca: false = live geld. Ontbreekt = paper. */
+  paper?: boolean;
+  /** Alleen Alpaca: welke aandelen de scan mag bekijken. Ontbreekt = DEFAULT_STOCK_UNIVERSE. */
+  stockUniverse?: string[];
 }
+
+/** Gaat dit account naar Alpaca in plaats van MetaAPI? */
+export function isAlpaca(cfg: { provider?: string } | null | undefined): boolean {
+  return cfg?.provider === 'alpaca';
+}
+
+export { alpacaUniverse };
 
 const KEY = 'axe_metaapi_config';
 
@@ -192,6 +220,7 @@ export async function metaApiPositionsFor(cfg: MetaApiConfig): Promise<
   | { ok: true; positions: unknown[] }
   | { ok: false; error: string }
 > {
+  if (isAlpaca(cfg)) return alpacaPositions(cfg);
   try {
     const res = await metaFetch(
       cfg,
@@ -283,6 +312,7 @@ export async function metaApiListSymbolsFor(cfg: MetaApiConfig): Promise<
   | { ok: true; symbols: string[] }
   | { ok: false; error: string }
 > {
+  if (isAlpaca(cfg)) return { ok: true, symbols: alpacaUniverse(cfg) };
   try {
     const res = await metaFetch(cfg, `/users/current/accounts/${cfg.accountId}/symbols`);
     if (!res.ok) {
@@ -309,6 +339,15 @@ export async function metaApiListSymbolsFor(cfg: MetaApiConfig): Promise<
  * mistakes. The order itself remains the real gate.
  */
 export async function accountSupportsSymbol(cfg: MetaApiConfig, symbol: string): Promise<boolean> {
+  if (isAlpaca(cfg)) {
+    // Alleen aandelen uit de eigen lijst: anders vraagt de scan Alpaca naar
+    // XAUUSD en NAS100, en zou een MT5-symbool dat toevallig ook een ticker is
+    // (GOLD, US30) hier stilletjes als aandeel verhandeld worden.
+    const sym = symbol.toUpperCase();
+    if (!alpacaUniverse(cfg).includes(sym)) return false;
+    const asset = await alpacaAsset(cfg, sym);
+    return asset ? asset.tradable : true; // niet kunnen kijken is geen nee
+  }
   const symbols = await fetchAccountSymbols({
     token: cfg.token, accountId: cfg.accountId, region: cfg.region,
   });
@@ -558,6 +597,7 @@ export async function metaApiAccountInfoFor(cfg: MetaApiConfig): Promise<
   | { ok: true; info: MetaApiAccountBalance }
   | { ok: false; error: string }
 > {
+  if (isAlpaca(cfg)) return alpacaAccountInfo(cfg);
   try {
     const res = await metaFetch(cfg, `/users/current/accounts/${cfg.accountId}/account-information`);
     if (!res.ok) {
@@ -705,6 +745,7 @@ export async function metaApiInstrumentSpecFor(
   cfg: MetaApiConfig,
   symbol: string,
 ): Promise<{ ok: true; spec: BrokerInstrumentSpec } | { ok: false; error: string }> {
+  if (isAlpaca(cfg)) return { ok: true, spec: alpacaInstrumentSpec(symbol) };
   try {
     const brokerSymbol = await resolveTradableSymbol(cfg, symbol);
     const key = `${cfg.accountId}:${brokerSymbol}`;
@@ -798,6 +839,7 @@ export function __forgetDeployment(accountId: string): void {
 export async function accountIsDeployed(
   cfg: MetaApiConfig,
 ): Promise<{ tradeable: boolean; reason: string }> {
+  if (isAlpaca(cfg)) return alpacaAccountTradeable(cfg);
   const hit = deploymentCache.get(cfg.accountId);
   if (hit && Date.now() - hit.at < DEPLOYMENT_TTL_MS) {
     return { tradeable: hit.tradeable, reason: hit.reason };
@@ -921,6 +963,14 @@ export async function metaApiMarketOrder(input: {
   const cfg = input.account ?? await getMetaApiConfig();
   if (!cfg?.enabled) return { ok: false, error: 'MetaAPI not configured or disabled' };
 
+  // Vóór de lot-afronding hieronder: bij Alpaca is volume aantal aandelen.
+  if (isAlpaca(cfg)) {
+    return alpacaMarketOrder(cfg, {
+      symbol: input.symbol, side: input.side, volume: input.volume,
+      stopLoss: input.stopLoss, takeProfit: input.takeProfit, comment: input.comment,
+    });
+  }
+
   const volume = Math.round(input.volume * 100) / 100;
   if (!(volume >= 0.01)) {
     return { ok: false, error: 'Volume must be ≥ 0.01 lots' };
@@ -1041,6 +1091,9 @@ async function metaApiTradeAction(
   cfg: MetaApiConfig,
   body: Record<string, unknown>,
 ): Promise<{ ok: true; raw?: unknown } | { ok: false; error: string }> {
+  // Wijzigen en annuleren in MT5-taal bestaat bij Alpaca niet; zo'n verzoek
+  // naar MetaAPI sturen met een Alpaca-sleutel zou een 404 kosten die telt.
+  if (isAlpaca(cfg)) return { ok: false, error: `${String(body.actionType)} is not supported on an Alpaca account` };
   try {
     const res = await metaFetch(cfg, `/users/current/accounts/${cfg.accountId}/trade`, {
       method: 'POST',
@@ -1117,6 +1170,7 @@ export async function metaApiClosePositionFor(
   positionId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!cfg?.enabled) return { ok: false, error: 'account disabled' };
+  if (isAlpaca(cfg)) return alpacaClosePosition(cfg, positionId);
   const result = await metaApiTradeAction(cfg, { actionType: 'POSITION_CLOSE_ID', positionId });
   return result.ok ? { ok: true } : result;
 }
@@ -1176,6 +1230,7 @@ export async function metaApiGetHistoryDealsFor(
   startIso: string,
   endIso: string,
 ): Promise<{ ok: true; deals: MetaApiDeal[] } | { ok: false; error: string }> {
+  if (isAlpaca(cfg)) return alpacaHistoryDeals(cfg, startIso, endIso);
   const s = encodeURIComponent(startIso);
   const e = encodeURIComponent(endIso);
   const all: MetaApiDeal[] = [];

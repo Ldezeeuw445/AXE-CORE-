@@ -19,7 +19,8 @@ import {
   myHolderId, readAutopilotLease, releaseAutopilotLease, tryAcquireAutopilotLease, type LeaseRow,
 } from '@/infrastructure/persistence/autopilotLeaseStore';
 import { loadSetting, saveSetting } from '@/infrastructure/persistence/userSettingsService';
-import { accountSupportsSymbol } from '@/infrastructure/gateways/metaApiService';
+import { accountSupportsSymbol, isAlpaca } from '@/infrastructure/gateways/metaApiService';
+import { ownedByAlpaca } from '@/infrastructure/gateways/alpacaService';
 import { tradablePairsForAccount } from '@/infrastructure/gateways/metaApiSymbolResolver';
 import { runTradingResearch, buildCallLlmFromSlots, buildBeslissingCallLlm } from '@/application/tradingIntel/runTradingResearch';
 import { abonnementVan } from '@/domain/agentMotoren';
@@ -42,7 +43,7 @@ import { backtestVectorbt, vectorbtSignal, backtestNautilus, nautilusSignal, bac
 import { frameworkOf } from '@/domain/tradingIntel/strategyColors';
 import type { MetaApiConfig } from '@/infrastructure/gateways/metaApiService';
 import { toEngineInterval } from '@/domain/tradingIntel/timeframes';
-import { tradeableAccounts, accountLabel, accountRun, getAccounts, accountEnvironment, accountFrameworkSettings } from '@/infrastructure/persistence/tradingAccountsService';
+import { accountConfig, tradeableAccounts, accountLabel, accountRun, getAccounts, accountEnvironment, accountFrameworkSettings } from '@/infrastructure/persistence/tradingAccountsService';
 import { STRATEGY_CAPABILITIES, selectLiveStrategy, type AssetKind } from '@/domain/tradingIntel/frameworkEligibility';
 import { canonicalPairId, pairSpec } from '@/domain/tradingIntel/pairRegistry';
 import type { FrameworkId } from '@/domain/tradingIntel/strategyColors';
@@ -156,6 +157,7 @@ async function scanUniverse(): Promise<string[]> {
   for (const account of accounts) {
     const pairs = await tradablePairsForAccount({
       token: account.token, accountId: account.accountId, region: account.region,
+      provider: account.provider, stockUniverse: account.stockUniverse,
     }).catch(() => [] as string[]);
     for (const p of pairs) union.add(p);
     if (pairs.length) catalogi.set(account.accountId, new Set(pairs));
@@ -756,6 +758,8 @@ async function runOnEveryAccount(
     return { message: r.message ?? r.decision.action, accounts: rows };
   }
   const parts: string[] = [];
+  // Aandelen van een Alpaca-account blijven bij Alpaca — zie ownedByAlpaca.
+  const alpacaSymbol = ownedByAlpaca(symbol, accounts, s => pairSpec(s) != null);
   for (const account of accounts) {
     const label = await accountLabel(account.accountId).catch(() => account.accountId.slice(0, 8));
 
@@ -764,9 +768,13 @@ async function runOnEveryAccount(
     // with "The quota has been exceeded". MT5 has no BTCUSD, OANDA has no
     // XAUUSD, and the autopilot was asking both for both every cycle. Skipping
     // is not a degradation — the order could never have filled.
-    const supported = await accountSupportsSymbol(account, symbol).catch(() => true);
+    const supported = alpacaSymbol && !isAlpaca(account)
+      ? false
+      : await accountSupportsSymbol(account, symbol).catch(() => true);
     if (!supported) {
-      const why = `${symbol} not offered by this broker`;
+      const why = alpacaSymbol && !isAlpaca(account)
+        ? `${symbol} is traded on the Alpaca account, not as a CFD here`
+        : `${symbol} not offered by this broker`;
       parts.push(`${label}: ${why}`);
       // A skip is an outcome. Left out of the record it reads as though the
       // account was never asked, which is the one reading that is wrong.
@@ -1721,13 +1729,7 @@ export async function runCycleForAccount(accountId: string): Promise<string> {
   if (!found.token || !found.accountId) {
     throw new Error(`${found.label} has no token or account id yet`);
   }
-  const account: MetaApiConfig = {
-    token: found.token,
-    accountId: found.accountId,
-    region: found.region,
-    enabled: true,
-    updatedAt: found.addedAt,
-  };
+  const account: MetaApiConfig = accountConfig(found);
 
   // The same guard the scheduled cycle uses, for the same reason: two cycles
   // trading at once is the one thing it exists to prevent, and a manual run is

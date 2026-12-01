@@ -18,7 +18,7 @@ import {
 import {
   metaApiDealsToJournalTrades, type JournalTrade,
 } from '@/application/tradingIntel/csvJournalAnalytics';
-import { getAccounts, type TradingAccount } from '@/infrastructure/persistence/tradingAccountsService';
+import { accountConfig, getAccounts, type TradingAccount } from '@/infrastructure/persistence/tradingAccountsService';
 import { OWN_BOOK_LOOKBACK_DAYS } from './useTradingDeskState';
 
 export interface AccountBook {
@@ -35,10 +35,7 @@ export interface AccountBook {
 }
 
 function cfgOf(a: TradingAccount): MetaApiConfig {
-  return {
-    token: a.token, accountId: a.accountId, region: a.region,
-    enabled: true, updatedAt: a.addedAt,
-  };
+  return accountConfig(a);
 }
 
 export function useAccountBooks(): {

@@ -26,7 +26,7 @@ import {
 import type { CircuitBreakerState } from '@/domain/tradingIntel/botTypes';
 import { getRiskProfile, setRiskMode } from '@/infrastructure/persistence/tradingRiskService';
 import type { RiskProfile, RiskMode } from '@/domain/tradingIntel/botTypes';
-import type { TradingAccount } from '@/infrastructure/persistence/tradingAccountsService';
+import { accountConfig, type TradingAccount } from '@/infrastructure/persistence/tradingAccountsService';
 import { OWN_BOOK_LOOKBACK_DAYS } from './useTradingDeskState';
 import { planRetry } from '@/domain/tradingIntel/transientError';
 import { ProvenanceLine } from '@/presentation/components/axe-core/ProvenanceLine';
@@ -52,11 +52,11 @@ function useAccountCard(account: TradingAccount) {
   /** When this card's figures were actually read, not when it rendered. */
   const [loadedAt, setLoadedAt] = useState<string | null>(null);
 
+  // Op inhoud, niet op objectidentiteit: de lijst levert bij elke verversing
+  // nieuwe objecten, en elke herlaad hier kost MetaAPI-aanroepen.
+  const cfgKey = JSON.stringify(accountConfig(account));
   const load = useCallback(async () => {
-    const cfg: MetaApiConfig = {
-      token: account.token, accountId: account.accountId, region: account.region,
-      enabled: true, updatedAt: account.addedAt,
-    };
+    const cfg: MetaApiConfig = JSON.parse(cfgKey) as MetaApiConfig;
     setLoading(true);
     const end = new Date();
     const start = new Date(end.getTime() - OWN_BOOK_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
@@ -85,7 +85,7 @@ function useAccountCard(account: TradingAccount) {
       const plan = planRetry(deals.error);
       setRetryIn(plan.retryable ? Math.round(plan.waitMs / 1000) : null);
     }
-  }, [account.accountId, account.token, account.region, account.addedAt]);
+  }, [cfgKey, account.accountId]);
 
   // Deferred by a tick: calling load() straight from the effect body sets
   // state during the same render pass, which cascades. Same pattern as
