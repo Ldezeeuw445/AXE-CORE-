@@ -69,6 +69,7 @@ const ComputerUseOverlay = lazy(() => import('@/presentation/pages/ComputerUseOv
 const FloatNotes = lazy(() => import('@/presentation/pages/FloatNotes'));
 const FloatPhone = lazy(() => import('@/presentation/pages/FloatPhone'));
 const FloatAxe = lazy(() => import('@/presentation/pages/FloatAxe'));
+const FloatPet = lazy(() => import('@/presentation/pages/FloatPet'));
 const StandaloneNorthseaPage = lazy(() => import('@/presentation/pages/StandaloneNorthseaPage'));
 import StandaloneBrowserPage from '@/presentation/pages/StandaloneBrowserPage';
 import { ontwerpModus, zaaiOntwerpOpslag } from '@/infrastructure/supabase/ontwerpModus';
@@ -282,6 +283,7 @@ export default function App() {
           <Route path="/float/notes" element={<RequireAuth><FloatNotes /></RequireAuth>} />
           <Route path="/float/phone" element={<RequireAuth><FloatPhone /></RequireAuth>} />
           <Route path="/float/axe" element={<RequireAuth><FloatAxe /></RequireAuth>} />
+          <Route path="/float/pet" element={<RequireAuth><FloatPet /></RequireAuth>} />
           <Route path="/northsea-desktop" element={<RequireAuth><StandaloneNorthseaPage /></RequireAuth>} />
           <Route element={<RequireAuth><AndroidLockGate><AppShell /></AndroidLockGate></RequireAuth>}>
             <Route index element={<HomeEntry />} />

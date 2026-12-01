@@ -27,12 +27,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useOpenPagina } from '@/presentation/hooks/useOpenPagina';
-import { AppWindow, Bell, Bot, BrainCircuit, Code2, Menu, NotebookPen, PanelRightOpen, Smartphone, SmartphoneNfc, StickyNote, X, Sparkles } from 'lucide-react';
+import { AppWindow, Bell, Bot, BrainCircuit, Code2, Menu, NotebookPen, PanelRightOpen, PawPrint, Smartphone, SmartphoneNfc, StickyNote, X, Sparkles } from 'lucide-react';
 import { radiaalPosities } from '@/domain/radiaal';
 import { useTelefoonZichtbaar, wisselTelefoon } from '@/presentation/components/devices/telefoonZichtbaar';
 import { useCoreViewStore } from '@/presentation/store/coreViewStore';
 import { openEigenApp } from '@/infrastructure/gateways/eigenAppShell';
-import { wisselZwevend } from '@/infrastructure/gateways/zwevendeVensters';
+import { wisselZwevend, wisselPet } from '@/infrastructure/gateways/zwevendeVensters';
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
 import { SLOT_ID } from '@/presentation/components/layout/PlaatSlots';
 
@@ -147,6 +147,9 @@ export function RadiaalDok({ kant = 'links', tabs: eigenTabs, hoek, hoekLabel, o
       { id: 'notities-venster', label: 'Notes window', teken: <NotebookPen size={18} />, doe: () => { void wisselZwevend('notes'); } },
       { id: 'telefoon-venster', label: 'Phone window', teken: <SmartphoneNfc size={18} />, doe: () => { void wisselZwevend('phone'); } },
       { id: 'axe-overlay', label: 'AXE overlay', teken: <Sparkles size={18} />, doe: () => { void wisselZwevend('axe'); } },
+      /* De pet onthoudt zelf of hij aan stond (wisselPet), dus na een
+         herstart komt hij vanzelf terug — zie usePetBijStart. */
+      { id: 'pet-venster', label: 'Desktop pet', teken: <PawPrint size={18} />, doe: () => { void wisselPet(); } },
     ] : []),
     /* Deze drie openden een eigen venster via openPageOnMonitor, met `void`
        ervoor. Buiten Tauri gooit die, dus op de iPad deed de knop niets --
