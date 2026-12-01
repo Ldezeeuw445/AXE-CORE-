@@ -1,6 +1,26 @@
 # Hoe de handel werkt
 
-Alles draait op demo-accounts bij MT5. Er wordt niet met echt geld gehandeld.
+Alles draait op demo-accounts bij MT5, en sinds 1 december 2026 ook op
+Alpaca paper (Amerikaanse aandelen). Er wordt niet met echt geld gehandeld.
+
+## Twee brokers, één laag
+
+Een account heeft een `provider`: weggelaten is MetaAPI (MT4/MT5), `alpaca` is
+Alpaca. Alles wat het algo veilig maakt — poort, sizing, daglimiet, kill
+switch, reconciler, de VPS-runner — praat met de `metaApi…For(cfg)`-functies,
+en die sturen een Alpaca-account door naar `alpacaService.ts` met dezelfde
+vormen terug. Er is dus geen tweede orderpad.
+
+Drie dingen om te weten:
+
+- **Een Alpaca-account is nooit het "actieve" account.** Actief schrijft
+  `metaapi_config`, en dat leest de rest van de app als MetaAPI-sleutel. Het
+  handelt via `enabled`, zoals elk tweede account.
+- **Volume is aandelen.** De specificatie zegt contract 1, tick 0,01,
+  tickwaarde 0,01: sizing geeft risico / stopafstand = hele aandelen.
+- **Aandelen uit de Alpaca-lijst blijven van MT5 af** (`ownedByAlpaca`).
+  MetaQuotes-Demo voert ook TSLA en AAPL als CFD; zonder deze regel zouden de
+  MT5-accounts mee gaan handelen zodra Alpaca ze in de scan zet.
 
 ## Het ledger is de rechter
 

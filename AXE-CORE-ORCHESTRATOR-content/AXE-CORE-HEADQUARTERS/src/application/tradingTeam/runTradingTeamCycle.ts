@@ -3,7 +3,7 @@
  * Account allowlist fail-closed on MT5 DEMO 500K only.
  * Default: propose-only. Set AXE_TRADING_TEAM_AUTO_EXECUTE=1 to place on the allowlisted demo via MetaAPI.
  */
-import { getAccounts, type AccountsState } from '@/infrastructure/persistence/tradingAccountsService';
+import { accountConfig, getAccounts, type AccountsState } from '@/infrastructure/persistence/tradingAccountsService';
 import { metaApiAccountInfoFor, type MetaApiConfig } from '@/infrastructure/gateways/metaApiService';
 import { brokerPlaceOrder } from '@/infrastructure/gateways/brokerConnector';
 import { assessPreTrade } from '@/application/tradingIntel/preTradeGateService';
@@ -130,13 +130,7 @@ export async function runTradingTeamCycle(opts?: {
       await finalizeCycleRow(rowId, result);
       return result;
     }
-    const info = await metaApiAccountInfoFor({
-      token: acctForMode.token,
-      accountId: acctForMode.accountId,
-      region: acctForMode.region,
-      enabled: true,
-      updatedAt: acctForMode.addedAt,
-    }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+    const info = await metaApiAccountInfoFor(accountConfig(acctForMode)).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
     const mode = info.ok ? demoTradeModeGuard(info.info.tradeMode) : { ok: false as const, reason: `MetaAPI account-information failed: ${'error' in info ? info.error : 'unknown'}` };
     if (!mode.ok) {
       const result: TradingTeamCycleResult = {
@@ -220,13 +214,7 @@ export async function runTradingTeamCycle(opts?: {
           error: 'allowlisted account has no MetaAPI token in Core accounts store',
         };
       } else {
-        const account: MetaApiConfig = {
-          token: acctRow.token,
-          accountId: acctRow.accountId,
-          region: acctRow.region,
-          enabled: true,
-          updatedAt: new Date().toISOString(),
-        };
+        const account: MetaApiConfig = accountConfig(acctRow, new Date().toISOString());
         // Re-check allowlist id matches exactly before any order
         if (account.accountId !== guard.accountId) {
           execution = { attempted: true, ok: false, error: 'account id mismatch — refuse' };

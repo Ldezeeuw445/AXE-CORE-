@@ -16,8 +16,12 @@ export interface KandelRekening {
   token: string;
   accountId: string;
   region?: MetaApiRegion;
+  /** 'alpaca' = kandels van Alpaca zelf (aandelen), zie alpacaService. */
+  provider?: 'metaapi' | 'alpaca';
+  paper?: boolean;
 }
 import { budgetedFetch } from '@/infrastructure/gateways/metaApiBudget';
+import { alpacaBars } from '@/infrastructure/gateways/alpacaService';
 import { resolveBrokerSymbol } from '@/infrastructure/gateways/metaApiSymbolResolver';
 
 export type MetaApiCandle = {
@@ -154,6 +158,11 @@ async function metaApiGetHistoricalCandlesInner(input: {
   const cfg = input.account ?? await getMetaApiConfig();
   if (!cfg?.token || !cfg.accountId) {
     return { ok: false, error: 'MetaAPI not configured (token + account id)' };
+  }
+  // Aandelen bij Alpaca worden geprijsd door Alpaca. MetaAPI's startTime
+  // betekent "eindigend op of vóór", dus dat is Alpaca's eindtijd.
+  if (cfg.provider === 'alpaca') {
+    return alpacaBars(cfg, { symbol: input.symbol, timeframe: input.timeframe, limit: input.limit, endIso: input.startTime });
   }
 
   const region = cfg.region || 'london';

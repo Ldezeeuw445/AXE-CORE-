@@ -20,6 +20,7 @@
  */
 import type { MetaApiRegion } from '@/infrastructure/gateways/metaApiService';
 import { budgetedFetch } from '@/infrastructure/gateways/metaApiBudget';
+import { alpacaUniverse } from '@/infrastructure/gateways/alpacaService';
 import { resolvePairTicker, tradablePairsFor } from '@/domain/tradingIntel/pairRegistry';
 
 export const CLIENT_API_HOST: Record<MetaApiRegion, string> = {
@@ -85,8 +86,12 @@ export async function resolveBrokerSymbol(
 
 /** Every registry pair this account can trade, as canonical AXE ids. */
 export async function tradablePairsForAccount(
-  cfg: { token: string; accountId: string; region: MetaApiRegion },
+  cfg: { token: string; accountId: string; region: MetaApiRegion; provider?: string; stockUniverse?: string[] },
 ): Promise<string[]> {
+  // Een Alpaca-account voert aandelen, en die staan niet in het paarregister
+  // (dat kent FX, metalen, indices). Zijn lijst IS zijn universum; door
+  // tradablePairsFor zou hij leeg terugkomen en het account nooit iets zien.
+  if (cfg.provider === 'alpaca') return alpacaUniverse(cfg);
   return tradablePairsFor(await fetchAccountSymbols(cfg));
 }
 
