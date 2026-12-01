@@ -20,6 +20,7 @@
 import type { ProjectionPayload } from '@/domain/sphere/projectionTypes';
 import { resolveChart } from '@/application/sphere/projectionResolvers/chartResolver';
 import { resolveMap } from '@/application/sphere/projectionResolvers/mapResolver';
+import { resolveScene3d, wantsScene3d } from '@/application/sphere/projectionResolvers/scene3dResolver';
 
 export function looksLikeChart(t: string): boolean {
   return /\b(chart|grafiek|graph|plot|trading|candles?|btc|eth|sol|koers|price)\b/i.test(t);
@@ -53,6 +54,11 @@ export function looksLikeMap(t: string): boolean {
 export async function projectieUitVraag(text: string): Promise<ProjectionPayload | null> {
   const t = (text || '').trim();
   if (!t) return null;
+
+  // Een vaste 3D-scène alleen als hij bij naam gevraagd wordt (dezelfde herkenning
+  // als directFromChat); vóór de kaart, want "laat de opstelling zien" werd anders
+  // als plaatsnaam gegeocodeerd. Ongepubliceerd = null, geen kaart als vervanger.
+  if (wantsScene3d(t)) return resolveScene3d(t);
 
   try {
     if (looksLikeChart(t) && !looksLikeMap(t)) return await resolveChart(t);

@@ -299,6 +299,29 @@ export default function FloatAxe() {
     };
   }, []);
 
+  /**
+   * De pet (FloatPet) stuurt 'axe-pet:praat' als Luka op hem klikt. De notch
+   * heeft het gesprek al, dus die gaat open op de gevraagde tab — hetzelfde
+   * als de overlay.cmd-codes 'chat' en 'approvals', maar dan over een echt
+   * event: het commandobestand werkt alleen op de Mac waar /Users/luka
+   * bestaat, en dit werkt overal.
+   */
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let un: (() => void) | undefined;
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<string>('axe-pet:praat', (e) => {
+        const cmd = e.payload === 'approvals' ? 'approvals' : 'chat';
+        handvat = false;
+        bewaarHandvat(false);
+        window.dispatchEvent(new CustomEvent('axe-notch-handvat', { detail: false }));
+        void dockTop(true);
+        window.dispatchEvent(new CustomEvent('axe-overlay-cmd', { detail: cmd }));
+      }).then((u) => { un = u; }),
+    ).catch(() => { /* oudere host zonder events: dan doet de klik niets */ });
+    return () => un?.();
+  }, []);
+
   const [alleenHandvat, zetAlleenHandvat] = useState(handvat);
   useEffect(() => {
     const op = (e: Event) => zetAlleenHandvat(Boolean((e as CustomEvent<boolean>).detail));

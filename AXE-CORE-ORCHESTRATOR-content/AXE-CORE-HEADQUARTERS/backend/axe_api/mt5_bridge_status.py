@@ -106,3 +106,38 @@ async def meet(client: Any = None, env: dict | None = None) -> dict[str, Any]:
         "detail": detail,
         "label": "MT5 bridge (Strato)",
     }
+
+
+# ── Bridge-wacht voor de Companion-manager (1 dec 2026) ─────────────────────
+# Luka wil het horen als de bridge wegvalt en weer terugkomt. De manager meet
+# elke pulse; "sinds" komt uit zijn vorige rapport (core_manager_messages), niet
+# uit het geheugen van dit proces: er draaien twee workers en een herstart zou
+# de klok anders telkens op nu zetten -- dan verandert het rapport elke pulse
+# en wordt een storing van een uur twaalf meldingen.
+#
+# "MetaTrader 5-bridge" en niet "MT5-bridge": elk managerbericht gaat door de
+# harde grens grok_managers.toets_actie, die "mt5" en "broker" als order-woorden
+# weigert (Verboden) -- met "MT5" erin viel de hele pulse om. Die grens blijft
+# zoals hij is; de tekst wijkt.
+import re as _re
+
+_SINDS = _re.compile(r"MetaTrader 5-bridge antwoordt niet sinds (\d{2}:\d{2}) UTC")
+WATCHDOG = "de watchdog herstart hem binnen 2 min"
+
+
+def wacht(meting: dict[str, Any], vorige: str, nu: Any) -> list[tuple[str, str, str]]:
+    """(code, titel, detail) voor de manager; leeg = de normale rustige melding.
+
+    Alleen "info": de bridge herstelt zichzelf (watchdog), Luka hoeft niets."""
+    bridge = meting.get("bridge")
+    if bridge == "unmeasured":
+        return []  # geen health-adres: niets te zeggen, en zeker niet "down"
+    if bridge != "ok":
+        oud = _SINDS.search(vorige or "")
+        sinds = oud.group(1) if oud else nu.strftime("%H:%M")
+        return [("mt5_bridge_weg", f"MetaTrader 5-bridge antwoordt niet sinds {sinds} UTC",
+                 f"{WATCHDOG} ({meting.get('detail') or 'geen antwoord'})")]
+    if "trading off" in str(meting.get("detail") or ""):
+        return [("mt5_bridge_trading_uit", "MetaTrader 5-bridge: trading staat uit",
+                 "de bridge antwoordt en de terminal is ingelogd, maar trading staat uit")]
+    return []

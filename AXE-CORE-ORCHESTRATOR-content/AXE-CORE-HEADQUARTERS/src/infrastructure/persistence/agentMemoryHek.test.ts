@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { sbInsertRow } = vi.hoisted(() => ({
-  sbInsertRow: vi.fn(async () => []),
+  sbInsertRow: vi.fn<(table: string, data: Record<string, unknown>) => Promise<unknown[]>>(async () => []),
 }));
 
 vi.mock('@/infrastructure/gateways/axeCoreApiService', () => ({
@@ -20,8 +20,8 @@ describe('remember weigert ruis', () => {
   it('schrijft een echte les', async () => {
     expect(await remember({ agent: 'axe_trader', content: 'stopped out on the retest', key: 'ta:x:lesson:EURUSD:1' })).toBe(true);
     expect(sbInsertRow).toHaveBeenCalledTimes(1);
-    expect(sbInsertRow.mock.calls[0][1]).toMatchObject({ agent: 'axe_trader', content: 'stopped out on the retest' });
-    expect(String(sbInsertRow.mock.calls[0][1].key)).toContain('ta:x:lesson:EURUSD');
+    expect(sbInsertRow.mock.calls[0]![1]).toMatchObject({ agent: 'axe_trader', content: 'stopped out on the retest' });
+    expect(String(sbInsertRow.mock.calls[0]![1].key)).toContain('ta:x:lesson:EURUSD');
   });
 
   it('schrijft geen HOLD, skip of cron-run', async () => {

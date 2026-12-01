@@ -66,7 +66,9 @@ describe('de notch blijft op niveau 25', () => {
 describe('AXE pakt de focus niet uit zichzelf', () => {
   it('de notch verschijnt zonder het toetsenbord over te nemen', () => {
     expect(zweef).toMatch(/focus:\s*type !== 'axe'/);
-    expect(zweef).toMatch(/if \(type !== 'axe'\) await bestaand\.setFocus\(\)/);
+    /* De pet volgt de notch-regel (nooit zelf focus), dus de guard mag er
+       `&& type !== 'pet'` bij hebben — de notch zelf blijft afgedekt. */
+    expect(zweef).toMatch(/if \(type !== 'axe'( && type !== 'pet')?\) await bestaand\.setFocus\(\)/);
   });
 
   it('de klapdetector toont het venster stil', () => {

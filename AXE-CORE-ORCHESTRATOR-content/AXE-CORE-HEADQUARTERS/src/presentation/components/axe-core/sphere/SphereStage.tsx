@@ -24,6 +24,9 @@ import {
   type PodiumKaart,
 } from '@/domain/sphere/podium';
 import { podiumKrachtVan, webglBeschikbaar, type PodiumKracht } from '@/domain/sphere/podiumKracht';
+import { CORE_SCENE_URL, rustScene } from '@/domain/sphere/scene3d';
+import { RustScene } from '@/presentation/components/axe-core/sphere/RustScene';
+import { useWebGpu } from '@/presentation/hooks/useWebGpu';
 import { useVoiceStore } from '@/presentation/store/voiceStore';
 import { useNavigate } from 'react-router';
 import { usePodiumAandacht } from '@/presentation/store/podiumAandachtStore';
@@ -221,7 +224,17 @@ export function SphereStage({
   }, [payload?.id, mode, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const heeftInhoud = !!hoofd || !!uitgegroeid;
-  const sphereOpacity = heeftInhoud ? (projecting ? 0.22 : 0.45) : 1;
+  /* Rust (27 nov): de core-scène uit Spline vervangt de canvas-bol zodra hij
+     geladen is; praat iemand, dan komt de bol terug (die volgt de microfoon). */
+  const webgpu = useWebGpu();
+  const rust = rustScene({ heeftInhoud, spraakActief: voiceStatus !== 'idle', kracht, webgpu });
+  const [sceneKlaar, setSceneKlaar] = useState(false);
+  /* Een Spline-scène is zelf het beeld: de canvas-bol erachter staakt in het
+     3D-toneel door de bovenkant van de kaart heen (gezien 1 dec, stippenkoepel
+     over de opstelling). Dan helemaal weg. */
+  const sphereOpacity = heeftInhoud
+    ? (hoofd?.payloadId && mode === 'scene3d' ? 0 : projecting ? 0.22 : 0.45)
+    : rust.zichtbaar && sceneKlaar ? 0 : 1;
   const sphereScale = heeftInhoud ? 1.02 : 1;
 
   const podium = useRef<HTMLDivElement | null>(null);
@@ -255,6 +268,10 @@ export function SphereStage({
           <div className="axe-podium-vloer" aria-hidden />
           <div className="axe-podium-horizon" aria-hidden />
           <div className="axe-podium-gloed" aria-hidden />
+
+          {rust.laden && CORE_SCENE_URL && (
+            <RustScene url={CORE_SCENE_URL} zichtbaar={rust.zichtbaar} onKlaar={setSceneKlaar} />
+          )}
 
           <motion.div
             className="axe-podium-bol"

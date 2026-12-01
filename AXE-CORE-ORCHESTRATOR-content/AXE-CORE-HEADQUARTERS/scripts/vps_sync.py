@@ -162,6 +162,13 @@ MANIFEST = {
     "/opt/axe-core-api/sleutel_teller.py": ("backend/axe_api/sleutel_teller.py", "axe-core-api"),
     "/opt/axe-core-api/markt_dag.py": ("backend/axe_api/markt_dag.py", "axe-core-api"),
     "/opt/axe-core-api/mt5_bridge_status.py": ("backend/axe_api/mt5_bridge_status.py", "axe-core-api"),
+    # 1 dec: test_import_sluiting_staat_in_het_manifest stond rood op deze drie
+    # (main.py importeert mt5_host_metrics, staande_diensten intel_lobby,
+    # manager_werk/manager_draad manager_identiteit). Die test draait in
+    # `vps_sync auto`, dus zolang hij rood stond ging geen backend-wijziging live.
+    "/opt/axe-core-api/mt5_host_metrics.py": ("backend/axe_api/mt5_host_metrics.py", "axe-core-api"),
+    "/opt/axe-core-api/intel_lobby.py": ("backend/axe_api/intel_lobby.py", "axe-core-api"),
+    "/opt/axe-core-api/manager_identiteit.py": ("backend/axe_api/manager_identiteit.py", "axe-core-api"),
     "/opt/axe-core-api/dax_werk.py": ("backend/axe_api/dax_werk.py", "axe-core-api"),
     "/opt/axe-core-api/rij.py": ("backend/axe_api/rij.py", "axe-core-api"),
     "/opt/axe-core-api/manager_betrouwbaar.py": ("backend/axe_api/manager_betrouwbaar.py", "axe-core-api"),

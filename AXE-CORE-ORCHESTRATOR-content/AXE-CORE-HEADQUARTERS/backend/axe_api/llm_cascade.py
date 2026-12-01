@@ -70,6 +70,11 @@ AANBIEDERS: tuple[Aanbieder, ...] = (
     Aanbieder("xai", "https://api.x.ai/v1/chat/completions", "XAI_API_KEY", "BROWSER_LLM_XAI_MODEL", "grok-4.5"),
     Aanbieder("openrouter", "https://openrouter.ai/api/v1/chat/completions",
               "OPENROUTER_API_KEY", "BROWSER_LLM_OPENROUTER_MODEL", "openrouter/auto"),
+    # Kimi (Moonshot AI), 1 dec 2026: OpenAI-compatibel. Betaald per token, dus pas als
+    # MOONSHOT_API_KEY er staat. kimi-k2.6 is wat platform.kimi.ai aanraadt; de K2-reeks
+    # zelf is uitgezet. KIMI_MODEL / KIMI_BASE_URL als Moonshot weer iets hernoemt.
+    Aanbieder("kimi", os.getenv("KIMI_BASE_URL", "https://api.moonshot.ai/v1").rstrip("/") + "/chat/completions",
+              "MOONSHOT_API_KEY", "KIMI_MODEL", "kimi-k2.6"),
     # De eigen modelbox: geen tegoed om op te raken. Hetzelfde model als de agent-loop en de crews, zodat
     # er maar één algemeen model in het geheugen staat.
     Aanbieder("ollama", "", "OLLAMA_PROXY_KEY", "BROWSER_LLM_OLLAMA_MODEL", "llama3.1:8b-16k", {},

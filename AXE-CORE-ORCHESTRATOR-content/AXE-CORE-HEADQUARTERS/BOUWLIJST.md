@@ -1,22 +1,22 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 79 klaar, 96 gebouwd maar nog niet bewezen, 37 open (van 212).
+**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 104 gebouwd maar nog niet bewezen, 42 open (van 227).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
 | Deel | Klaar | Gebouwd | Open |
 |---|---|---|---|
-| Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (5%) | 18 | 2 |
+| Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (4%) | 20 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
-| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (6%) | 30 | 4 |
+| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 34 | 6 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
-| Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (17%) | 23 | 17 |
+| Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (16%) | 24 | 17 |
 | 1 — Tabs kloppend maken | 4 (57%) | 0 | 3 |
 | 2 — Agents | 6 (86%) | 0 | 1 |
 | 3 — Trading | 12 (75%) | 0 | 4 |
-| 4 — Computer use, browser, code-editor | 1 (33%) | 0 | 2 |
-| 5 — Luka kan het zelf | 3 (38%) | 4 | 1 |
+| 4 — Computer use, browser, code-editor | 3 (33%) | 0 | 6 |
+| 5 — Luka kan het zelf | 3 (38%) | 5 | 0 |
 | 6 — AXE als baas (Jarvis-route, niet letterlijk Jarvis) | 23 (92%) | 1 | 1 |
 | 7 — axe-commandolaag (CLI + hek, geen tweede agent) | 6 (55%) | 5 | 0 |
 <!-- stand:end -->
@@ -50,6 +50,8 @@ zet je naam bij het punt dat je oppakt, zodat we niet twee keer hetzelfde doen.
 - [~] **Werk van agents gaat nooit meer verloren** (24 nov, Luka: "niet iets voor niks gemaakt"): in `~/.axe/worktrees` lag op 4 plekken goed werk dat nooit gecommit werd. OORZAAK: de worker gaf Claude Code alleen `acceptEdits` -- bestanden aanpassen mocht, maar elk shell-commando (tests, `git commit`) werd headless geweigerd; Codex' sandbox kan de .git van een worktree niet schrijven. Nu op orchestrator gezet en getest: (1) eigenaarsactie 'Unusual Whales: nieuwe sleutel' met meting (intel_market_tide staat stil sinds 31 aug); (2) corporate jets op de kaart uit de eigen VPS-feed `/osint/air` i.p.v. de intel-proxy die 401 gaf; (3) projectsmgr zet taken die >6 uur zonder beweging op 'running' staan op failed (terug te zetten) i.p.v. elke pulse een onuitvoerbare 'Zelf oplossen'-taak. Gerepareerd: Claude Code mag nu precies tests draaien en committen (`--allowedTools`; push/merge/rm/vrije shell blijven dicht); en laat een agent toch iets open, dan legt de worker het vast op de EIGEN axe/-branch met 'bewaard:' -- de VPS telt dat als niet klaar (niet getest) en zegt waar het staat. Geen van de 441 oude axe/-branches had werk dat niet al op orchestrator stond. Nog niet echt gezien: Claude headless met de nieuwe rechten (alle Claude-stoelen op de iMac uitgelogd of aan hun limiet). Bewezen als een echte agent-run zelf test en commit.
 - [x] **Mac mini bleef op een oude build** (23 nov, Luka): elke autosync-build sinds 22 nov faalde op een los `scripts/companion-stripe-env.sh` (sleutels, hoort niet in git) -- nu in .gitignore (`028ae98a`). De iMac faalde op een volle schijf (opgeruimd: npx-, uv- en simulatorcaches, ~8 GB). BEWEZEN 23 nov 22:48: Mac mini en iMac melden allebei build 46320992.
 - [~] **Home-metrics** (23 nov: kerncijfers staan, zie hierboven): alles wat belangrijk is in één blik (naast agents en kaarten), goede metrics, niets dubbel, nutteloze dingen weg; daarna elke pagina een perfecte layout.
+- [~] **Kimi (Moonshot AI) overal, net als Claude/Codex/Cursor** (1 dec 2026, gebouwd, tests groen): (1) terminal: VPS-knoppen 'Install Kimi' + 'Kimi login' (`kimi login` = device-code, geen browser op de VPS), Strato per DAX-bot '· Kimi' en de DAX-logins-check telt kimi; DAX-image `infra/dax/Dockerfile` installeert `@moonshot-ai/kimi-code` (pas na een herbouw van de DAX'en); (2) stoel 'kimi' in `agent_runner.py` (`kimi -p`, login uit `~/.kimi-code/credentials/`, Moonshot-sleutel weggehaald zodat het abonnement telt) en in de heartbeat (`codingSeats.mjs`); Kimi kent geen alleen-lezen print-stand, dus een plan-run (chat) kiest hem nooit -- wel bouwwerk en manager-motor; (3) quota: echte sessie (5 u) en week uit Kimi's eigen `api.kimi.com/coding/v1/usages` op Settings › Subscriptions en Home 'AI limits', anders 'not measured'; (4) provider 'Kimi (Moonshot)' (`https://api.moonshot.ai/v1`, OpenAI-compatibel, model kimi-k2.6) in de catalogus, de VPS-proxy en de sleuteltest (`MOONSHOT_API_KEY`, Keys per app + zijbalk); (5) een manager denkt en werkt met Kimi als hij in `AXE_MANAGER_KIMI` staat (bv. `projectsmgr` of `*`): eerst in zijn keten (`manager_werk`) en in de agent-lus op zijn DAX (`agent_loop`); zonder die keuze kost Kimi nooit geld. Nog door Luka: `kimi login` in de terminal, `MOONSHOT_API_KEY` en `AXE_MANAGER_KIMI` op de VPS, DAX-image herbouwen. Bewezen als de Kimi-kaart ingelogd met procenten staat en een manager-taak 'kimi/kimi-k2.6' als model toont.
+- [~] **Elk abonnement zichtbaar, elk met een loginknop** (1 dec 2026, gebouwd, tests groen): Home toonde 3x Claude en 2x ChatGPT. (1) `/coding-seats` voegt de eigen stoelen van de VPS toe (claude, claude4, codex, cursor, kimi; machine `vps`) uit `agent_runner.coding_seats_status()`, in een thread met 60 s cache -- voorheen meldden alleen de Macs; (2) `VASTE_ACCOUNTS` in `codingSeats.ts` (Claude 1-4, ChatGPT 1-2, Cursor 1-2, Kimi, elk met machine en knop): een vast account zonder eigen login, of op hetzelfde account als een ander (cursor2 zonder `CURSOR2_API_KEY`), is een rode kaart 'Needs login'/'Same account' met link naar de knop in Terminals, niet meer 'Not used'; Home telt ze mee als niet klaar; (3) knop 'Claude login 4' in het VPS-vak (`CLAUDE_CONFIG_DIR=~/.claude-vierde`); `vasteAccounts.test.ts` eist een knop per account; (4) Strato-vak kreeg companion en axon (draaiden al sinds 26 nov, maar zonder loginknoppen). Nog door Luka: Claude login 4 op de VPS, Cursor 2 via `CURSOR2_API_KEY` (hotmail) op de Mac mini, en Claude/Codex/Kimi in `dax-companion-01` en `dax-axon-01`. Bewezen als Settings › Accounts alle negen accounts groen toont.
 - [ ] **NorthSea Manager maakt echt deals**: 24/7 naar een deal toe werken (zie ook "NorthSea-dealbesluit echt laten landen").
 - [ ] **Doorwerken**: de hele lijst constant afwerken tot AXE CORE deze week af is.
 
@@ -239,7 +241,19 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       over de achtergrond en was Home het hele scherm. Terug zoals het was,
       tot de Device Manager echt beter wordt.
 - [ ] **De Device Manager echt veel beter** (Luka: "uiteindelijk sowieso"). Eerst
-      samen bepalen wat dat is.
+      samen bepalen wat dat is. 2 dec Luka: "Portal erin en sneller laden" -- zie hieronder.
+- [~] **Portal in de Device Manager** (2 dec): hetzelfde Portal-paneel als /portal
+      (`PortalPaneel`, één component), breed rechts bovenaan, op telefoonmaat
+      boven het toestelbeeld. In de preview gezien op 1440 px en Galaxy-maat.
+      Bewezen als Luka vanuit de Device Manager iets naar de Mac gooit.
+- [~] **Device Manager sneller** (2 dec): de 1,5 s-verversing liep met
+      setInterval, ook als de vorige ronde nog liep -- rondes stapelden op de brug
+      (elk tot 90 s). Nu `startSchermLus`: 1,5 s ná elke ronde, nooit twee
+      tegelijk, stil als het venster verborgen is. Foto en elementen tegelijk
+      gevraagd i.p.v. na elkaar; schermmaat niet meer vóór het eerste scherm;
+      toestellenlijst geeft na 8 s op i.p.v. 90 s; de lockscreen-glance laadt pas
+      na het eerste scherm. Niet gemeten tegen de echte brug (cloud); bewezen als
+      de pagina op de Mac/Samsung merkbaar sneller het scherm toont.
 - [~] **Telefoon-update vanzelf** (19 nov): ophalen via SSH, bouwkopie altijd op
       main, npm gevonden (`android_bijwerken.py`). Alleen de Mac mini heeft de
       sleutel van de telefoon-app; bewezen als daar "updated" komt.
@@ -286,10 +300,50 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       namen in Companion-edge (`MARKETSTACK _API_KEY` met spatie, en een geheim
       waarvan de naam een e-mailadres is) -- Luka moet die in Supabase hernoemen of
       weghalen. Over: de 5 DAX-logins (Luka) en de 2 Cursor-sleutels op de Mac.
+- [~] **Sleutelwachter: werkt de sleutel echt, en is de MT5-bridge er** (1 dec): engine-proxy
+      zei "22/22 providers healthy" terwijl op 26 nov Twelve Data en NewsData (401), FMP (403)
+      en Massive (429) weigerden -- hij keek alleen óf een sleutel gezet was. Nu: edge-functie
+      `sleutel-proef` (live op `pqnngpcg…`, alleen met de eigen servicesleutel) doet per
+      markt-data-sleutel één echte aanvraag en geeft per naam alleen een status terug;
+      `sleutels.py` gebruikt dat als bewijs (3 u cache): geweigerd = broken, limiet/plan =
+      waarschuwing, beide gemeld door de Trading OS-manager. De engine-sleutels staan nu als
+      edge-sleutels van Trading OS in Keys per app (FMP niet meer "unused"). De Companion-manager
+      meet elke pulse de bridge: weg = "MetaTrader 5-bridge antwoordt niet sinds HH:MM UTC" (info,
+      geen kaart), terug = de rustige melding, trading uit = apart. Gevonden onderweg: de
+      VPS-uitrol stond sinds 27 nov stil op een rode `test_vps_sync` (3 modules niet in het
+      manifest) -- gerepareerd. Bewezen als de Trading OS-manager de kapotte sleutels meldt.
 - [~] **Minder dure abonnementen** (gemeten 20 nov: op de iMac deden de stoelen in 30 dagen 0 minuten echt werk -- alle 992 aanroepen waren loginchecks van 0,02 s; het echte coderen loopt via de Mac mini (23 taken/week). Opzeggen is Luka's keuze; hij gebruikt Claude Code zelf ook.): managers en DAX blijven alles kunnen met
       minder Claude/ChatGPT/Cursor-stoelen (eigen lus + goedkope API's/Ollama
       als basis, stoelen als terugval).
 - [~] **Agenda: de week is leesbaar** (9 nov, `59ad161d`).
+- [~] **3D-vak: echte Spline-scènes, alleen als het gevraagd wordt** (1 dec,
+      SPLINE-OPDRACHT). Vier scènes gebouwd en gepubliceerd via de Spline-MCP
+      (Luka's gratis account, 20 calls/dag; elke pagina draagt "Built with
+      Spline"): de core (glas, chroom, cyaan ring, ademt), de NorthSea-wereldbol
+      (alleen havens en corridors uit de deals van 26 nov), de opstelling (Mac
+      mini, iMac, API-VPS, Strato DAX, Strato MT5; geen IP's) en een lege
+      productstudio. Adressen in de ene tabel `domain/sphere/scene3d.ts`; de
+      resolver (`scene3dResolver.ts`) herkent "laat de core in 3D zien" / "laat
+      de opstelling zien" / "toon de studio" / "de wereldbol" en wordt nu ook
+      door de vraagrouter van Home en notch gebruikt (één herkenning). In rust
+      staat de core-scène achter de tegels in plaats van de canvas-bol; praat
+      iemand, dan komt de bol terug (volgt de microfoon). Bij een scène op
+      verzoek gaat de canvas-bol weg (stak anders door de kaart). IN DE PREVIEW
+      GEZIEN 1 dec op 1440 px (stage-ingang): core in rust, en alle vier op
+      verzoek. Nog niet: gezien in de gebouwde app op de Mac.
+      1 dec (later): de vier my.spline.design-pagina's EISEN WebGPU. Zonder
+      tonen ze op zwart alleen "This scene requires a WebGPU-capable browser"
+      -- en het podium liet de bol al wegvallen zodra het frame "geladen" was.
+      Nu vraagt de app eerst een WebGPU-adapter (`webgpuStandVan`,
+      `useWebGpu`): zonder blijft de canvas-bol staan, en een scène op verzoek
+      zegt in het vak dat dit venster WebGPU mist. Live: PWA draait `a27c293`
+      (bundel gemeten); Mac-build niet te zien vanuit de cloud.
+- [ ] **"AXE" staat verticaal op het iMac-scherm in de Opstelling** (Spline
+      brak de tekst per letter af). Geen Spline-koppeling in de cloudsessie van
+      1 dec -- Luka: in de Spline-editor de tekstlaag op het iMac-scherm
+      selecteren, Auto Width aan (of de breedte groter dan het woord), opnieuw
+      publiceren; het adres blijft gelijk.
+- [ ] **"Built with Spline" weg** = betaald Spline-plan. Luka's beslissing.
 
 ---
 
@@ -379,6 +433,12 @@ wat de andere deed:
       de rest via de AXON MCP.
 - [x] Bouwt op wat er al is (20 nov: log, lessen, verslagen en toestemming staan allemaal in core_manager_messages; geen tweede geheugen): core_manager_messages, memory (memory_schrijfhek,
       cap 120), de AXON-manager; niet een tweede geheugen ernaast.
+- [~] **AXON Memory in Models & Tests meet zichzelf** (1 dec): met een
+      sleutel doet de rij elke 10 min een context-pack van 1 token via de VPS
+      (`meetAxon`) en wordt groen of rood; zonder sleutel blijft hij "No key".
+      De Test op Instellingen zei bij een lege sleutel "does not look like an
+      AXON key" -- nu "No AXON key saved yet". Bewezen als Luka zijn sleutel
+      plakt en de rij groen wordt.
 - [ ] **AXON blijft een eigen app** (later met abonnement), maar Luka's eigen
       AXE koppelt eraan zodra AXON goed genoeg is: dan is AXON dat ene
       globale geheugen, en lezen/loggen gaat via de AXON-koppeling.
@@ -903,7 +963,66 @@ teller-van-vóór lezen omdat er nog niets in de historie staat.
       In de composer zit nu een knop met de stand erbij: groen of rood, en bij
       rood wat je eraan doet (`VermogensKnop.tsx`, `vermogenStand.test.ts`).
 - [ ] **4.2** Browser buiten de app — het losse venster bestaat, ongetest.
-- [ ] **4.3** Code-editor op het niveau van Cursor. *Groot; eerst opsplitsen.*
+### 4.3 — Code-editor op het niveau van Cursor
+
+Opgesplitst op 1 dec 2026, na de code te hebben gelezen in plaats van te
+raden. De verrassing: dit is géén leeg veld. Er staat al Monaco, een echte
+xterm-terminal, motorkeuze per agent, OpenHands, Claude-runs, en in
+`localCodeAgent.ts` een complete agentlus — vooraf een plan, patches die echt
+worden toegepast, een commando dat hij zelf kan draaien, de uitvoer terug in
+het gesprek, en de leerlus die er een oordeel over velt.
+
+Wat ontbreekt is dus niet "een agent die code schrijft". Dat is er. Wat
+ontbreekt is dat je hem kunt vertrouwen. De eerste drie punten hieronder zijn
+geen features maar gebreken: zolang die er zijn, maakt de rest niet uit.
+
+`CodeEditorPage.tsx`, `codeEditorAgent.ts`, `localCodeAgent.ts` en
+`components/editor/**` zijn van CLAUDE-SESSIE 3 (zie `WERKVERDELING.md`).
+
+- [x] **4.3a — GEDAAN 1 dec 2026.** `pasPatchToe` geeft nu een uitkomst met
+  een reden (`niet-gevonden` / `meerdere-treffers` met het aantal), weigert
+  bij meer dan één treffer, en de lus stuurt de reden terug naar het model in
+  plaats van de patch stil over te slaan. Een beurt met een overgeslagen patch
+  kan niet meer `done` zijn. `applyPatch` blijft als dunne laag bestaan voor
+  `CodeEditorPage`.
+  **Onderweg een tweede, ergere bug gevonden en meegerepareerd:**
+  `String.replace` met een string behandelt `$&`, `` $` ``, `$'` en `$1` in de
+  VERVANGING als patroonverwijzing. Gemeten: `'const a=1'` met vervanging
+  ``'a=$` x'`` werd `const a=const  x`. Elke patch met een `$` erin — een
+  regex, een template string, een Tailwind-waarde — verminkte dus stil het
+  bestand. De nieuwe versie knipt met `slice` en is letterlijk.
+  15 tests in `localCodeAgent.patch.test.ts`; 9 vallen om tegen de oude code.
+
+- [x] **4.3b — GEDAAN 1 dec 2026.** `COMMANDO_LIMIET_S = 300`, per lus
+  instelbaar via `commandoLimietSeconden`, in plaats van hard 60. De lus droeg
+  het model op zijn werk te verifiëren met een typecheck of testrun, terwijl
+  `npx vitest run` op deze repo ~90 s duurt — die stap liep dus per definitie
+  af, en een afgelopen commando leest voor het model als een kapotte build.
+  De uitvoer houdt nu het **einde** vast in plaats van het begin
+  (`laatsteUitvoer`), want bij een testrun staat de banner bovenaan en staan
+  de fouten onderaan.
+
+- [ ] **4.3c — de context is een grep van vier woorden.**
+  `gatherContext` geeft het model het open bestand (10k tekens) plus maximaal
+  drie "verwante" bestanden. Die drie komen uit een zoekopdracht die wordt
+  gebouwd uit een regex op CamelCase-namen, en als die niets vindt uit de
+  eerste vier woorden van je instructie. Geen index, geen symbolen — terwijl
+  de RAG (`rag_memories`) en een echte zoekfunctie er al zijn.
+  **Af:** de verwante bestanden komen uit de bestaande index in plaats van die
+  grep, gemeten op een rij instructies waarvan je weet welk bestand erbij
+  hoort: nu mist hij ze, daarna niet.
+
+De vier hieronder staan al als doel bij CLAUDE-SESSIE 3 en zijn daar
+uitgewerkt; ze staan hier zodat de lijst compleet is.
+
+- [ ] **4.3d** Meerdere bestanden open, en snel wisselen.
+- [ ] **4.3e** Zoeken door de hele map, niet één bestand.
+- [ ] **4.3f** De agent laten bewerken met een diff die je kunt afwijzen. Nu
+  worden patches meteen weggeschreven ("de gebruiker koos hier zelf voor door
+  Agent Mode aan te zetten"); het plan vooraf is het enige moment waarop je
+  nog kunt bijsturen.
+- [ ] **4.3g** Terugdraaien wat de agent deed. Faalt beurt 3, dan staat de
+  boom nu half bewerkt zonder weg terug.
 
 ## 5 — Luka kan het zelf
 
@@ -912,7 +1031,7 @@ teller-van-vóór lezen omdat er nog niets in de historie staat.
 - [x] **5.3** `axe-status` bij elke rode regel zeggen wát je eraan doet.
   *(22 nov: live gedraaid tegen de echte VPS. Vier valse rode regels weg -- de anon-sleutel zag door RLS niets en meldde core_tasks "niet leesbaar" en de leerlus "0 episodes"; nu wordt er bij leeg opnieuw via de VPS gemeten. AGENTS en DIENSTEN lezen ook via de VPS als de kluis-SSD er niet is. Ollama's 401 = beveiligd, groen. "Liggen eruit" zegt per soort de echte stap: alleen echte units herstarten (ollama, axe-terminal, gemeten), providers = sleutel testen, n8n draait niet op de VPS, axe_intel = Supabase-functie, trading niet aanraken. Lege kopjes zeggen dat ze leeg zijn.)*
 - [~] **Minder goedkeuren** (22 nov, Luka: "ik moet nog heel veel approven"): gemeten in 72 uur -- bijna alles was kijken (crontab -l, df, docker compose ps, docker network inspect, supabase functions list, systemctl status ... || echo, kijken via ssh strato-dax, a; b van leescommando's). Die mogen nu zonder ok (`beslis_beleid.EXTRA_LEES_RE`, `EIGEN_SSH_RE`); starten/stoppen/prune/POST/inspect-zonder-format blijven gevraagd. En dezelfde NorthSea-dealvraag kwam 2x per dag terug (6x goedgekeurd): een deal waar Luka in 7 dagen over besliste wordt niet opnieuw gevraagd (`recent_beslist_deal`). Tests groen.
-- [ ] **NorthSea-dealbesluit echt laten landen**: een ok op "Yes needed: <deal>" in AXE verandert niets aan de deal in de desk (daarom vroeg de cron het steeds opnieuw). Het besluit moet naar de NorthSea Desk (MCP), anders is de knop leeg.
+- [~] **NorthSea-dealbesluit echt laten landen**: een ok op "Yes needed: <deal>" in AXE verandert niets aan de deal in de desk (daarom vroeg de cron het steeds opnieuw). Het besluit moet naar de NorthSea Desk (MCP), anders is de knop leeg. *(1 dec gebouwd: gemeten -- de vraag bestond twee keer: als deal-taak in de desk (eigenaar Luka, in "Wacht op jou" met Approve step / Cancel step, die landt via mens_goedkeuren.beslis_item) én als AXE-kopie `northsea_notice` uit de cron-uitvoer. Op die kopie zei Luka 182 keer ja (laatste 1 dec 19:00) en geen enkele landde. Nu maakt `northsea_crew_zichtbaar` geen kopie meer: één plek, de deal-taak. De 182 oude ja's NIET alsnog doorgestuurd -- daar zitten 'Yes sends the pending mail' en 'start commission protection' tussen. Tests 1255 groen, live gedeployd. Bewezen als Luka een deal-stap in Wacht op jou goedkeurt en die in de desk dicht gaat.)*
 - [~] **Wachtrij-taken zonder pogingen** (25 nov): 17 taken stonden sinds 24 nov 01:35 op queued met attempt 3/3 -- door mijn eigen terugzetting van die nacht zonder de teller -- en de worker pakt alleen attempt < max_attempts: 31 uur niets opgepakt. Nu geeft projectsmgr zo'n taak elke ronde een poging terug (2fef0f20). LIVE BEWEZEN 25 nov 09:15: 17x task.unstuck, binnen een minuut 17 opgepakt; daarna 14 ok-vragen bij Luka, 1 klaar, 2 blocked, 1 mislukt (40 stappen). Gevonden: 'Ik kon ... geen ... vinden om ...' heette klaar -- nu toegegeven falen (klaar_regels).
 - [~] **Mac-CLI als denkhoofd stuurt het hele log als werkbon** (25 nov gebouwd, 0536f8d1: een denk-aanroep is nu een eigen pad -- geen werkbon, geen worktree, lege tmp-map, alleen lezen; het prompt geeft het doel altijd mee plus de tools van de werkplek en vraagt één JSON-actie; Codex' laatste bericht via -o. Echt gemeten op de Mac mini: Codex gaf in 18 s `{"name":"run_shell",...}` (eerst: minuten per stap, alleen tekst). Bewezen als een echte taak via het stoel-brein acties doet.) (gevonden 22 nov): als de API-modellen falen, stuurt `provider_router.seat_prompt` het lus-transcript via `claude_code.run` naar de Mac; daar komt de werkbon omheen en draait het in een eigen worktree, dus Claude weigert ("transcript niet van deze sessie, verkeerde map"). Een denk-aanroep is geen codeeropdracht: eigen pad zonder werkbon/worktree, of geen CLI als brein.
 - [~] **5.4** Strato: waarom valt de VPS uit? Op 7 sep was het ollama; op 9 sep

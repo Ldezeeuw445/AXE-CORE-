@@ -482,10 +482,10 @@ export function backtestGoldOrb(
       }
 
       const entry = bars[next.i]!.open;
-      const stop = side === 'buy' ? orbLow : orbHigh;
+      const stop: number = side === 'buy' ? orbLow : orbHigh;
       const risk = Math.abs(entry - stop);
       if (!(risk > 0)) continue;
-      const tp = side === 'buy' ? entry + risk * config.tpR : entry - risk * config.tpR;
+      const tp: number = side === 'buy' ? entry + risk * config.tpR : entry - risk * config.tpR;
       open = {
         side,
         entry,

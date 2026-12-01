@@ -3,7 +3,7 @@
  * Account allowlist fail-closed on MT5 DEMO 500K only.
  * Default: propose-only. Set AXE_TRADING_TEAM_AUTO_EXECUTE=1 to place on the allowlisted demo via MetaAPI.
  */
-import { getAccounts } from '@/infrastructure/persistence/tradingAccountsService';
+import { getAccounts, type AccountsState } from '@/infrastructure/persistence/tradingAccountsService';
 import { metaApiAccountInfoFor, type MetaApiConfig } from '@/infrastructure/gateways/metaApiService';
 import { brokerPlaceOrder } from '@/infrastructure/gateways/brokerConnector';
 import { assessPreTrade } from '@/application/tradingIntel/preTradeGateService';
@@ -72,7 +72,9 @@ export async function runTradingTeamCycle(opts?: {
   };
 
   try {
-    const state = await getAccounts().catch(() => ({ accounts: [], activeId: null }));
+    // Zonder type werd de terugval `{ accounts: never[] }` en elk `.find` op de
+    // unie gaf een `never`-account: accountId bestond voor tsc niet meer.
+    const state: AccountsState = await getAccounts().catch((): AccountsState => ({ accounts: [], activeId: null }));
     const brokerIndex = await loadCompanionBrokerIndex(state.accounts.map(a => a.accountId));
     const candidates = [
       ...candidatesFromTradingAccounts(state.accounts, brokerIndex),

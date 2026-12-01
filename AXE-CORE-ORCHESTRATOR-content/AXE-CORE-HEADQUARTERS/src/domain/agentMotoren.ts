@@ -86,6 +86,7 @@ export const MOTOR_LABEL: Record<HoofdMotor, string> = {
   opencode: 'OpenCode Free',
   kilo: 'Kilo Auto Free',
   agy: 'Google Antigravity',
+  kimi: 'Kimi subscription (Kimi Code)',
   sleutels: 'API keys',
 };
 

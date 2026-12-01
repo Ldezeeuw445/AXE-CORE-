@@ -81,3 +81,70 @@ def test_offline(monkeypatch):
 def test_echte_tcp_meting_tegen_een_dichte_poort():
     ok, ms = asyncio.run(mb.tcp_open("127.0.0.1", 9, timeout=1))
     assert ok is False and ms is None
+
+
+# ── Bridge-wacht in de Companion-manager (1 dec 2026) ───────────────────────
+from datetime import datetime as _dt, timedelta as _td, timezone as _tz  # noqa: E402
+
+import grok_managers as _gm  # noqa: E402
+import mt5_bridge_status as _mbs  # noqa: E402
+from test_projecten_bewaker import FakeDb as _FakeDb  # noqa: E402
+
+_NU = _dt(2026, 12, 1, 9, 14, tzinfo=_tz.utc)
+_OK = {"bridge": "ok", "detail": "bridge healthy · trading on"}
+_WEG = {"bridge": "down", "detail": "bridge health HTTP 502"}
+_UIT = {"bridge": "ok", "detail": "bridge healthy · trading off"}
+
+
+def test_wacht_weg_zegt_sinds_en_watchdog():
+    b = _mbs.wacht(_WEG, "", _NU)
+    assert b == [("mt5_bridge_weg", "MetaTrader 5-bridge antwoordt niet sinds 09:14 UTC",
+                  "de watchdog herstart hem binnen 2 min (bridge health HTTP 502)")]
+
+
+def test_wacht_houdt_het_oude_sinds_aan():
+    vorige = "Vaste jobs: MetaTrader 5-bridge antwoordt niet sinds 08:50 UTC."
+    assert _mbs.wacht(_WEG, vorige, _NU)[0][1] == "MetaTrader 5-bridge antwoordt niet sinds 08:50 UTC"
+
+
+def test_wacht_terug_is_rustig_en_trading_uit_apart():
+    assert _mbs.wacht(_OK, "MetaTrader 5-bridge antwoordt niet sinds 08:50 UTC", _NU) == []
+    assert [c for c, _t, _d in _mbs.wacht(_UIT, "", _NU)] == ["mt5_bridge_trading_uit"]
+    assert _mbs.wacht({"bridge": "unmeasured"}, "", _NU) == []
+
+
+def test_companionmgr_meldt_weg_eenmaal_als_info_en_daarna_terug(monkeypatch):
+    db = _FakeDb()
+    db.db["core_schedules"] = []
+    monkeypatch.setattr(_gm, "_bridge_meting", lambda: _WEG)
+    uit = _gm.run_companionmgr(db, _NU)
+    assert uit["bevindingen"] == ["mt5_bridge_weg"] and uit["voor_luka"] == []
+    # Geen goedkeuringskaart: info komt onder "zie ik".
+    assert not db.rows("core_approvals")
+
+    def rapporten():
+        return [r["body"] for r in db.rows("core_manager_messages")
+                if r["from_agent"] == "companionmgr" and r["to_agent"] == _gm.BAAS]
+    assert "MetaTrader 5-bridge antwoordt niet sinds 09:14 UTC" in rapporten()[-1]
+    # Vijf minuten later nog steeds weg: zelfde "sinds", dus geen tweede rapport.
+    _gm.run_companionmgr(db, _NU + _td(minutes=20))
+    assert len(rapporten()) == 1
+    # Terug: de normale rustige melding.
+    monkeypatch.setattr(_gm, "_bridge_meting", lambda: _OK)
+    _gm.run_companionmgr(db, _NU + _td(minutes=40))
+    assert len(rapporten()) == 2 and "alles draait" in rapporten()[-1]
+    # Trading uit: apart gemeld.
+    monkeypatch.setattr(_gm, "_bridge_meting", lambda: _UIT)
+    uit = _gm.run_companionmgr(db, _NU + _td(minutes=60))
+    assert uit["bevindingen"] == ["mt5_bridge_trading_uit"]
+    assert "trading staat uit" in rapporten()[-1]
+
+
+def test_meetfout_breekt_de_pulse_niet(monkeypatch):
+    db = _FakeDb()
+    db.db["core_schedules"] = []
+
+    def stuk():
+        raise OSError("tunnel weg")
+    monkeypatch.setattr(_gm, "_bridge_meting", stuk)
+    assert _gm.run_companionmgr(db, _NU)["bevindingen"] == []

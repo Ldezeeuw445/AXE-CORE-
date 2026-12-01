@@ -11,6 +11,7 @@
 import { createElement, useEffect, useState } from 'react';
 import type { ProjectionPayload } from '@/domain/sphere/projectionTypes';
 import { isSplineUrl, splineVorm } from '@/domain/sphere/scene3d';
+import { useWebGpu } from '@/presentation/hooks/useWebGpu';
 
 const VIEWER = 'https://unpkg.com/@splinetool/viewer@1.10.57/build/spline-viewer.js';
 let laden: Promise<void> | null = null;
@@ -43,6 +44,7 @@ export function Scene3dProjection({ payload }: { payload: ProjectionPayload }) {
   const geldig = isSplineUrl(url);
   const scene = geldig && splineVorm(url) === 'scene';
   const [stand, setStand] = useState<'laden' | 'klaar' | 'fout'>('laden');
+  const webgpu = useWebGpu();
 
   useEffect(() => {
     if (!scene) return;
@@ -52,6 +54,10 @@ export function Scene3dProjection({ payload }: { payload: ProjectionPayload }) {
   }, [scene]);
 
   if (!geldig) return <Leeg tekst="This 3D scene has no published Spline address." />;
+  // Zonder WebGPU toont Spline alleen een zwart vlak met een regel linksboven;
+  // zeg het dan zelf, leesbaar, in plaats van een leeg vak te tonen.
+  if (webgpu === 'onbekend') return <Leeg tekst="Loading the 3D scene…" />;
+  if (webgpu === 'nee') return <Leeg tekst="This 3D scene needs WebGPU, which this window does not have. Update macOS / Safari to show it." />;
   if (!scene) {
     return <iframe title={payload.title} src={url} sandbox="allow-scripts allow-same-origin" className="absolute inset-0 h-full w-full border-0" style={{ background: '#0a0a0b' }} data-axe-scene3d />;
   }

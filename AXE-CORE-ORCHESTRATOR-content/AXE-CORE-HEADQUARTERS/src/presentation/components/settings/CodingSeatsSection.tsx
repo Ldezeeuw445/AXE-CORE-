@@ -9,11 +9,13 @@ import { CompactStatusRow } from '@/presentation/components/widgets/ModelStatusW
  * Default ~/.claude uitgelogd is een kleine 'not used'-kaart.
  */
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { FixKaart, PaginaKop, StatusKaart, geleden, kort } from '@/presentation/components/settings/StatusKaart';
 import {
   abonnementKaartStand,
   groepeerAbonnementen,
   kaartMelding,
+  loginPad,
   metGedeeldeQuota,
   resetTekst,
   somGebruik,
@@ -106,6 +108,7 @@ const ACCENT: Record<string, string> = {
   opencode: '#a78bfa',
   kilo: '#facc15',
   agy: '#60a5fa',
+  kimi: '#e5e7eb',
 };
 
 export function CodingSeatsSection({ compact = false }: { compact?: boolean } = {}) {
@@ -147,7 +150,37 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
   const verspild = verspildeStoelen(stoelen ?? []);
   const gebruiktDoor = (ids: string[]) => HOOFD_AGENTS.filter((a) => ids.includes(toewijzing[a])).map((a) => AGENT_LABEL[a]);
 
+  // Vast account zonder eigen login (1 dec): rood, met de knop die Luka moet
+  // drukken. Geen verbruikscijfers -- er is geen account om ze van te tellen.
+  const loginKaart = (groep: AbonnementGroep) => {
+    const a = groep.loginOp!;
+    const dubbel = /same account/i.test(groep.reden || '');
+    const tekst = dubbel ? 'Same account' : 'Needs login';
+    if (compact) {
+      return <CompactStatusRow key={groep.key} icon="Terminal" accent={ACCENT[groep.provider]} label={a.naam} status={tekst} tone="fail" />;
+    }
+    return (
+      <StatusKaart
+        key={groep.key}
+        naam={a.naam}
+        accent={ACCENT[groep.provider] || 'var(--text-secondary)'}
+        rol={`${a.machine} · ${groep.reden ?? ''}`}
+        stand={{ toon: 'bad', tekst }}
+        keuze={(
+          <Link
+            to="/terminals"
+            // Op de telefoon toont Terminals één vak; zet het vak met de knop vooraan.
+            onClick={() => { try { localStorage.setItem('axe_terminal_gekozen', JSON.stringify(a.hostId)); } catch { /* privémodus */ } }}
+            title={loginPad(a)}
+            style={{ display: 'block', fontSize: 11, color: 'var(--error)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+          >Log in: {loginPad(a)}</Link>
+        )}
+      />
+    );
+  };
+
   const kaartVoor = (groep: AbonnementGroep) => {
+    if (groep.loginOp) return loginKaart(groep);
     const stoel = groep.stoel;
     const v = groep.seatIds.map((id) => verbruik[id]).find(Boolean);
     const g = somGebruik(groep.seatIds, gebruik);
@@ -236,10 +269,18 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       actie: verifieer ? undefined : <code title={actie || ''}>{actie}</code>,
     }];
   });
+  for (const groep of groepen.uitgelogd) {
+    fixRegels.push({
+      id: groep.key,
+      wat: groep.loginOp!.naam,
+      waarom: groep.reden ?? '',
+      actie: <code title={loginPad(groep.loginOp!)}>{loginPad(groep.loginOp!)}</code>,
+    });
+  }
   const werkend = groepen.kaarten.filter((g) => !g.nietGebruikt && g.bruikbaarOp.length > 0).length;
 
-  if (compact) return <>{groepen.kaarten.length
-    ? groepen.kaarten.map(kaartVoor)
+  if (compact) return <>{groepen.kaarten.length || groepen.uitgelogd.length
+    ? [...groepen.kaarten, ...groepen.uitgelogd].map(kaartVoor)
     : <CompactStatusRow label="Coding seats" status={fout ? 'Unavailable' : 'Not checked'} tone="idle" />}</>;
 
   return (
@@ -257,6 +298,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       {fout && <p className="axe-agentkaart-melding">{fout}</p>}
       <div className="axe-agent-raster axe-agent-raster--ruim" data-axe-seats-raster data-axe-gelijk="seats">
         {groepen.kaarten.map(kaartVoor)}
+        {groepen.uitgelogd.map(kaartVoor)}
         {stoelen?.length === 0 && (
           <StatusKaart
             naam="No seats reported"

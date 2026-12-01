@@ -27,6 +27,15 @@ type Doel = { id: string; naam: string };
 const WAAR_IK_BEN: Doel = { id: 'alle', naam: 'Waar ik ben' };
 
 export default function PortalPage() {
+  return <PortalPaneel />;
+}
+
+/**
+ * Hetzelfde Portal, ook in de Device Manager (2 dec, Luka: "Portal erin").
+ * Eén component op twee plekken, geen kopie: `ingebed` haalt alleen de
+ * paginamarges weg en maakt de kop kleiner.
+ */
+export function PortalPaneel({ ingebed = false }: { ingebed?: boolean }) {
   const [kaarten, setKaarten] = useState<Kaart[]>([]);
   const [doelen, setDoelen] = useState<Doel[]>([WAAR_IK_BEN]);
   const [doel, setDoel] = useState<string>(() => {
@@ -128,9 +137,9 @@ export default function PortalPage() {
   const doelNaam = doelen.find((d) => d.id === doel)?.naam ?? 'je Mac';
 
   return (
-    <div className="axe-portal">
+    <div className={ingebed ? 'axe-portal is-ingebed' : 'axe-portal'} data-axe-portal={ingebed ? 'ingebed' : 'pagina'}>
       <header className="axe-portal__kop">
-        <AxeGezicht kleur={AXE_CYAAN} stemming={onderweg.length ? 'werkt' : 'rust'} size={44} label="AXE" />
+        <AxeGezicht kleur={AXE_CYAAN} stemming={onderweg.length ? 'werkt' : 'rust'} size={ingebed ? 30 : 44} label="AXE" />
         <div>
           <h1>Portal</h1>
           <p>Veeg naar links — het landt op {doel === 'alle' ? 'de Mac waar je zit' : doelNaam}.</p>

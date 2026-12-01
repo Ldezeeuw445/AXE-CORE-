@@ -1242,6 +1242,21 @@
       ]
     },
     {
+      "id": "coding-seat:kimi",
+      "kind": "coding-seat",
+      "label": "kimi",
+      "appId": "app:axe_code",
+      "description": "CLI coding seat (kimi)",
+      "details": {
+        "engine": "kimi",
+        "family": "kimi",
+        "mode": "plan-in-chat"
+      },
+      "sources": [
+        "src/domain/abonnementChat.ts"
+      ]
+    },
+    {
       "id": "coding-seat:opencode",
       "kind": "coding-seat",
       "label": "opencode",
@@ -1579,6 +1594,19 @@
       "details": {
         "providerId": "hermes",
         "defaultModel": "hermes3:8b"
+      },
+      "sources": [
+        "src/domain/providers.ts"
+      ]
+    },
+    {
+      "id": "provider:moonshot",
+      "kind": "provider",
+      "label": "Kimi (Moonshot)",
+      "appId": "app:axe_core",
+      "details": {
+        "providerId": "moonshot",
+        "defaultModel": "kimi-k2.6"
       },
       "sources": [
         "src/domain/providers.ts"
@@ -4661,6 +4689,16 @@
       ]
     },
     {
+      "id": "has-seat:app:axe_code:coding-seat:kimi",
+      "source": "app:axe_code",
+      "target": "coding-seat:kimi",
+      "relation": "has-seat",
+      "label": "has-seat",
+      "sources": [
+        "src/domain/abonnementChat.ts"
+      ]
+    },
+    {
       "id": "has-seat:app:axe_code:coding-seat:opencode",
       "source": "app:axe_code",
       "target": "coding-seat:opencode",
@@ -6605,6 +6643,16 @@
       ]
     },
     {
+      "id": "uses-provider:app:axe_core:provider:moonshot",
+      "source": "app:axe_core",
+      "target": "provider:moonshot",
+      "relation": "uses-provider",
+      "label": "uses-provider",
+      "sources": [
+        "src/domain/providers.ts"
+      ]
+    },
+    {
       "id": "uses-provider:app:axe_core:provider:ollama",
       "source": "app:axe_core",
       "target": "provider:ollama",
@@ -6768,6 +6816,16 @@
       "id": "uses-seat:agent:developer:coding-seat:kilo",
       "source": "agent:developer",
       "target": "coding-seat:kilo",
+      "relation": "uses-seat",
+      "label": "uses-seat",
+      "sources": [
+        "src/domain/abonnementChat.ts"
+      ]
+    },
+    {
+      "id": "uses-seat:agent:developer:coding-seat:kimi",
+      "source": "agent:developer",
+      "target": "coding-seat:kimi",
       "relation": "uses-seat",
       "label": "uses-seat",
       "sources": [

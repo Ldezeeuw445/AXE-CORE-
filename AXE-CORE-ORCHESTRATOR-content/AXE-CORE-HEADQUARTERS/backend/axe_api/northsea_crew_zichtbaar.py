@@ -147,11 +147,12 @@ def schrijf_zichtbaar(db: Any, job: str, data: dict[str, Any] | None) -> dict[st
             continue
         try:
             if b.get("akkoord_nodig"):
-                from beslis_beleid import bestaande_deal_vraag, recent_beslist_deal
-                if bestaande_deal_vraag(db, deal_code=b.get("deal_code"), deal_id=b.get("deal_id")):
-                    continue
-                if recent_beslist_deal(db, deal_code=b.get("deal_code"), deal_id=b.get("deal_id")):
-                    continue
+                # 1 dec: een deal-vraag ("Yes needed: ...") staat al in de desk als
+                # deal-taak van Luka, en die zit in "Wacht op jou" (NorthSea-items);
+                # een ja daar rondt hem echt af (mens_goedkeuren.beslis_item). De kopie
+                # hier als AXE-goedkeuring (northsea_notice) deed niets in de desk:
+                # 182 keer ja gezegd, 0 keer geland. Dus geen kopie meer: één plek.
+                continue
             rij = core_task_rij(b)
             rij.setdefault("id", str(uuid4()))
             gemaakt = db.table("core_tasks").insert(rij).execute().data[0]

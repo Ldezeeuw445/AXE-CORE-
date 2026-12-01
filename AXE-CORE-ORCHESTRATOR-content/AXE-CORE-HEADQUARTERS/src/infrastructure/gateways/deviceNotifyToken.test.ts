@@ -37,13 +37,13 @@ describe('deviceNotifyToken', () => {
   });
 
   it('schrijft de hash, niet het token', async () => {
-    const upsert = vi.fn(async () => ({ error: null }));
+    const upsert = vi.fn<(row: { device_token_hash: string; device_id: string }) => Promise<{ error: null }>>(async () => ({ error: null }));
     sessie.mockResolvedValue({ from: () => ({ upsert }) } as never);
     const poll = await registreerDeviceNotifyToken();
     expect(poll?.apiOrigin).toBe('https://api.axecompanion.com');
     expect(poll?.deviceToken.startsWith(DEVICE_TOKEN_PREFIX)).toBe(true);
     expect(poll?.deviceId).toBe('samsung-a17');
-    const payload = upsert.mock.calls[0]?.[0] as { device_token_hash: string; device_id: string };
+    const payload = upsert.mock.calls[0]![0];
     expect(payload.device_id).toBe('samsung-a17');
     expect(payload.device_token_hash).toBe(await hashDeviceToken(poll!.deviceToken));
     expect(JSON.stringify(payload)).not.toContain(poll!.deviceToken);

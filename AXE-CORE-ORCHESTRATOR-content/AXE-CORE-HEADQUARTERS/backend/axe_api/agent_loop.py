@@ -144,6 +144,19 @@ _GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 _OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 _CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions"
 _XAI_URL = "https://api.x.ai/v1/chat/completions"
+# Kimi (Moonshot), 1 dec 2026: alleen voor managers in AXE_MANAGER_KIMI (manager_werk.kimi_managers).
+KIMI_MODEL = os.environ.get("KIMI_MODEL", "kimi-k2.6")
+_KIMI_URL = os.environ.get("KIMI_BASE_URL", "https://api.moonshot.ai/v1").rstrip("/") + "/chat/completions"
+
+
+def _kimi_gekozen(agent: Any) -> bool:
+    """Heeft Luka Kimi als brein gekozen voor deze manager (of een oude DAX-botnaam ervan)?"""
+    try:
+        import manager_identiteit as _mi
+        from manager_werk import kimi_managers
+        return _mi.normaliseer_manager(agent) in kimi_managers()
+    except Exception:  # noqa: BLE001
+        return False
 # OpenRouter: OpenAI-compat gateway to many models (incl. free Claude/Gemini
 # routes when the key has balance). Already configured on the VPS for probes.
 OPENROUTER_MODEL = os.environ.get("AXE_AGENT_OPENROUTER_MODEL", "openrouter/auto")
@@ -1601,6 +1614,11 @@ async def _call_model(contents: list[dict[str, Any]], api_key: str | None) -> di
     def api_aan(naam: str) -> bool:
         return naam in toegestaan
 
+    # Kimi eerst als Luka hem voor deze manager koos: dat is een keuze, geen terugval.
+    # Betaald, dus nooit in een alleen-gratis-taak.
+    kimi_key = (os.environ.get("MOONSHOT_API_KEY") or "").strip()
+    if kimi_key and not gratis and _kimi_gekozen(agent):
+        attempts.append((f"kimi/{KIMI_MODEL}", lambda: _call_openai_compat(contents, _KIMI_URL, kimi_key, KIMI_MODEL)))
     if gratis and groq_light_key and api_aan("groq"):
         attempts.append((f"groq/light/{GROQ_KLEIN_MODEL}",
                          lambda: _call_openai_compat(contents, _GROQ_URL, groq_light_key, GROQ_KLEIN_MODEL)))

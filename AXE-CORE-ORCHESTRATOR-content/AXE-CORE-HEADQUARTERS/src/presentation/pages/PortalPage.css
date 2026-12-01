@@ -55,3 +55,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .axe-portal__kaart { transition: none; } }
 .axe-portal > * { flex-shrink: 0; }
+
+/* In de Device Manager (2 dec): zelfde Portal, zonder paginamarges. */
+.axe-portal.is-ingebed { min-height: 0; padding: 0; gap: 12px; }
+.axe-portal.is-ingebed .axe-portal__kop h1 { font-size: 15px; }
+.axe-portal.is-ingebed .axe-portal__kop p { font-size: 12px; }
+.axe-portal.is-ingebed .axe-portal__knoppen button { min-height: 64px; font-size: 13px; }
