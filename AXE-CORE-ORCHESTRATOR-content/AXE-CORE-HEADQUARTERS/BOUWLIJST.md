@@ -1,7 +1,7 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 97 gebouwd maar nog niet bewezen, 41 open (van 219).
+**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 98 gebouwd maar nog niet bewezen, 40 open (van 219).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
@@ -16,7 +16,7 @@ Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datu
 | 2 — Agents | 6 (86%) | 0 | 1 |
 | 3 — Trading | 12 (75%) | 0 | 4 |
 | 4 — Computer use, browser, code-editor | 3 (33%) | 0 | 6 |
-| 5 — Luka kan het zelf | 3 (38%) | 4 | 1 |
+| 5 — Luka kan het zelf | 3 (38%) | 5 | 0 |
 | 6 — AXE als baas (Jarvis-route, niet letterlijk Jarvis) | 23 (92%) | 1 | 1 |
 | 7 — axe-commandolaag (CLI + hek, geen tweede agent) | 6 (55%) | 5 | 0 |
 <!-- stand:end -->
@@ -985,7 +985,7 @@ uitgewerkt; ze staan hier zodat de lijst compleet is.
 - [x] **5.3** `axe-status` bij elke rode regel zeggen wát je eraan doet.
   *(22 nov: live gedraaid tegen de echte VPS. Vier valse rode regels weg -- de anon-sleutel zag door RLS niets en meldde core_tasks "niet leesbaar" en de leerlus "0 episodes"; nu wordt er bij leeg opnieuw via de VPS gemeten. AGENTS en DIENSTEN lezen ook via de VPS als de kluis-SSD er niet is. Ollama's 401 = beveiligd, groen. "Liggen eruit" zegt per soort de echte stap: alleen echte units herstarten (ollama, axe-terminal, gemeten), providers = sleutel testen, n8n draait niet op de VPS, axe_intel = Supabase-functie, trading niet aanraken. Lege kopjes zeggen dat ze leeg zijn.)*
 - [~] **Minder goedkeuren** (22 nov, Luka: "ik moet nog heel veel approven"): gemeten in 72 uur -- bijna alles was kijken (crontab -l, df, docker compose ps, docker network inspect, supabase functions list, systemctl status ... || echo, kijken via ssh strato-dax, a; b van leescommando's). Die mogen nu zonder ok (`beslis_beleid.EXTRA_LEES_RE`, `EIGEN_SSH_RE`); starten/stoppen/prune/POST/inspect-zonder-format blijven gevraagd. En dezelfde NorthSea-dealvraag kwam 2x per dag terug (6x goedgekeurd): een deal waar Luka in 7 dagen over besliste wordt niet opnieuw gevraagd (`recent_beslist_deal`). Tests groen.
-- [ ] **NorthSea-dealbesluit echt laten landen**: een ok op "Yes needed: <deal>" in AXE verandert niets aan de deal in de desk (daarom vroeg de cron het steeds opnieuw). Het besluit moet naar de NorthSea Desk (MCP), anders is de knop leeg.
+- [~] **NorthSea-dealbesluit echt laten landen**: een ok op "Yes needed: <deal>" in AXE verandert niets aan de deal in de desk (daarom vroeg de cron het steeds opnieuw). Het besluit moet naar de NorthSea Desk (MCP), anders is de knop leeg. *(1 dec gebouwd: gemeten -- de vraag bestond twee keer: als deal-taak in de desk (eigenaar Luka, in "Wacht op jou" met Approve step / Cancel step, die landt via mens_goedkeuren.beslis_item) én als AXE-kopie `northsea_notice` uit de cron-uitvoer. Op die kopie zei Luka 182 keer ja (laatste 1 dec 19:00) en geen enkele landde. Nu maakt `northsea_crew_zichtbaar` geen kopie meer: één plek, de deal-taak. De 182 oude ja's NIET alsnog doorgestuurd -- daar zitten 'Yes sends the pending mail' en 'start commission protection' tussen. Tests 1255 groen, live gedeployd. Bewezen als Luka een deal-stap in Wacht op jou goedkeurt en die in de desk dicht gaat.)*
 - [~] **Wachtrij-taken zonder pogingen** (25 nov): 17 taken stonden sinds 24 nov 01:35 op queued met attempt 3/3 -- door mijn eigen terugzetting van die nacht zonder de teller -- en de worker pakt alleen attempt < max_attempts: 31 uur niets opgepakt. Nu geeft projectsmgr zo'n taak elke ronde een poging terug (2fef0f20). LIVE BEWEZEN 25 nov 09:15: 17x task.unstuck, binnen een minuut 17 opgepakt; daarna 14 ok-vragen bij Luka, 1 klaar, 2 blocked, 1 mislukt (40 stappen). Gevonden: 'Ik kon ... geen ... vinden om ...' heette klaar -- nu toegegeven falen (klaar_regels).
 - [~] **Mac-CLI als denkhoofd stuurt het hele log als werkbon** (25 nov gebouwd, 0536f8d1: een denk-aanroep is nu een eigen pad -- geen werkbon, geen worktree, lege tmp-map, alleen lezen; het prompt geeft het doel altijd mee plus de tools van de werkplek en vraagt één JSON-actie; Codex' laatste bericht via -o. Echt gemeten op de Mac mini: Codex gaf in 18 s `{"name":"run_shell",...}` (eerst: minuten per stap, alleen tekst). Bewezen als een echte taak via het stoel-brein acties doet.) (gevonden 22 nov): als de API-modellen falen, stuurt `provider_router.seat_prompt` het lus-transcript via `claude_code.run` naar de Mac; daar komt de werkbon omheen en draait het in een eigen worktree, dus Claude weigert ("transcript niet van deze sessie, verkeerde map"). Een denk-aanroep is geen codeeropdracht: eigen pad zonder werkbon/worktree, of geen CLI als brein.
 - [~] **5.4** Strato: waarom valt de VPS uit? Op 7 sep was het ollama; op 9 sep
