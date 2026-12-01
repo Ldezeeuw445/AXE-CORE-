@@ -7,8 +7,8 @@ import {
   evaluateGoldOrb,
   nyParts,
   DEFAULT_GOLD_ORB_CONFIG,
-  type StrategyBar,
 } from './goldOrb1amNy';
+import type { StrategyBar } from './types';
 
 /** Winter EST: NY = UTC-5 */
 function isoAtNy(y: number, m: number, d: number, h: number, min: number): string {

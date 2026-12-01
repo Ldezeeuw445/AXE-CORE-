@@ -1,10 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   tierKolommen, namespaceVan, teltMeeOpDezeTab, tellersVoor, aantalWerkend,
-  grokManagerLeden, WEERGAVEN, LADE_TABS,
+  grokManagerLeden, WEERGAVEN, LADE_TABS, type GeheugenTelling,
 } from './agentsTab';
 import { AXE_AGENTS, type AxeAgentId } from './roster';
 import type { SchedulePlan, AgentQueue } from './activity';
+
+/** Wat de app echt doorgeeft (NamespaceCount): eigen rijen plus die van de desk.
+ *  tellersVoor ziet alleen `own`; de desk-rijen moeten er dus wél in zitten
+ *  om te bewijzen dat ze níét meetellen. */
+type MetDesk = GeheugenTelling & { desk: number | null };
+const tel = (c: Record<string, MetDesk>): Record<string, GeheugenTelling> => c;
 
 describe('tierKolommen', () => {
   it('geeft drie kolommen in de volgorde van de roster', () => {
@@ -90,17 +96,17 @@ describe('tellersVoor', () => {
   // 4.300 rijen in. Zou de kaart `own + desk` tonen, dan claimt AXE andermans
   // geheugen. `own` is wat van hem is.
   it('telt alleen het eigen geheugen, niet wat de desk in die namespace schreef', () => {
-    const t = tellersVoor('axe', [], [], { global: { own: 789, desk: 4300 } });
+    const t = tellersVoor('axe', [], [], tel({ global: { own: 789, desk: 4300 } }));
     expect(t.episodes).toBe(789);
   });
 
   it('een namespace die niet te lezen was telt als nul, niet als NaN', () => {
-    const t = tellersVoor('memory', [], [], { axe_memory: { own: null, desk: null } });
+    const t = tellersVoor('memory', [], [], tel({ axe_memory: { own: null, desk: null } }));
     expect(t.episodes).toBe(0);
   });
 
   it('echte episodes gaan voor de geheugentelling zodra die er zijn', () => {
-    const t = tellersVoor('finance', [], [], { axe_finance: { own: 2, desk: 0 } }, { finance: 379 });
+    const t = tellersVoor('finance', [], [], tel({ axe_finance: { own: 2, desk: 0 } }), { finance: 379 });
     expect(t.episodes).toBe(379);
   });
 });

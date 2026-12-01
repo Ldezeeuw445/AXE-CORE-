@@ -1,7 +1,7 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 37% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 99 gebouwd maar nog niet bewezen, 40 open (van 220).
+**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 100 gebouwd maar nog niet bewezen, 42 open (van 223).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
@@ -9,9 +9,9 @@ Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datu
 |---|---|---|---|
 | Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (5%) | 19 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
-| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 31 | 4 |
+| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 31 | 6 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
-| Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (17%) | 23 | 17 |
+| Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (16%) | 24 | 17 |
 | 1 — Tabs kloppend maken | 4 (57%) | 0 | 3 |
 | 2 — Agents | 6 (86%) | 0 | 1 |
 | 3 — Trading | 12 (75%) | 0 | 4 |
@@ -306,6 +306,19 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       verzoek gaat de canvas-bol weg (stak anders door de kaart). IN DE PREVIEW
       GEZIEN 1 dec op 1440 px (stage-ingang): core in rust, en alle vier op
       verzoek. Nog niet: gezien in de gebouwde app op de Mac.
+      1 dec (later): de vier my.spline.design-pagina's EISEN WebGPU. Zonder
+      tonen ze op zwart alleen "This scene requires a WebGPU-capable browser"
+      -- en het podium liet de bol al wegvallen zodra het frame "geladen" was.
+      Nu vraagt de app eerst een WebGPU-adapter (`webgpuStandVan`,
+      `useWebGpu`): zonder blijft de canvas-bol staan, en een scène op verzoek
+      zegt in het vak dat dit venster WebGPU mist. Live: PWA draait `a27c293`
+      (bundel gemeten); Mac-build niet te zien vanuit de cloud.
+- [ ] **"AXE" staat verticaal op het iMac-scherm in de Opstelling** (Spline
+      brak de tekst per letter af). Geen Spline-koppeling in de cloudsessie van
+      1 dec -- Luka: in de Spline-editor de tekstlaag op het iMac-scherm
+      selecteren, Auto Width aan (of de breedte groter dan het woord), opnieuw
+      publiceren; het adres blijft gelijk.
+- [ ] **"Built with Spline" weg** = betaald Spline-plan. Luka's beslissing.
 
 ---
 
@@ -395,6 +408,12 @@ wat de andere deed:
       de rest via de AXON MCP.
 - [x] Bouwt op wat er al is (20 nov: log, lessen, verslagen en toestemming staan allemaal in core_manager_messages; geen tweede geheugen): core_manager_messages, memory (memory_schrijfhek,
       cap 120), de AXON-manager; niet een tweede geheugen ernaast.
+- [~] **AXON Memory in Models & Tests meet zichzelf** (1 dec): met een
+      sleutel doet de rij elke 10 min een context-pack van 1 token via de VPS
+      (`meetAxon`) en wordt groen of rood; zonder sleutel blijft hij "No key".
+      De Test op Instellingen zei bij een lege sleutel "does not look like an
+      AXON key" -- nu "No AXON key saved yet". Bewezen als Luka zijn sleutel
+      plakt en de rij groen wordt.
 - [ ] **AXON blijft een eigen app** (later met abonnement), maar Luka's eigen
       AXE koppelt eraan zodra AXON goed genoeg is: dan is AXON dat ene
       globale geheugen, en lezen/loggen gaat via de AXON-koppeling.

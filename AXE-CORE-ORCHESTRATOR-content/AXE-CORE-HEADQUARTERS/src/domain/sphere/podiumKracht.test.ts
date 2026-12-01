@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { podiumKrachtVan, webglBeschikbaar } from './podiumKracht';
+import { podiumKrachtVan, webglBeschikbaar, webgpuStandVan } from './podiumKracht';
 
 describe('podiumKrachtVan', () => {
   it('plat bij reduced-motion, ook op een sterke machine', () => {
@@ -25,5 +25,21 @@ describe('webglBeschikbaar', () => {
     expect(webglBeschikbaar()).toBe(false);
     expect(webglBeschikbaar(() => { throw new Error('nope'); })).toBe(false);
     expect(webglBeschikbaar((type) => (type === 'webgl2' ? {} : null))).toBe(true);
+  });
+});
+
+describe('webgpuStandVan', () => {
+  it('nee zonder navigator.gpu (oudere macOS-webview)', async () => {
+    expect(await webgpuStandVan(undefined)).toBe('nee');
+  });
+  it('nee als er geen adapter komt, of als de vraag faalt', async () => {
+    expect(await webgpuStandVan({ requestAdapter: async () => null })).toBe('nee');
+    expect(await webgpuStandVan({ requestAdapter: async () => { throw new Error('x'); } })).toBe('nee');
+  });
+  it('nee als de adapter niet op tijd komt', async () => {
+    expect(await webgpuStandVan({ requestAdapter: () => new Promise(() => {}) }, 10)).toBe('nee');
+  });
+  it('ja met een echte adapter', async () => {
+    expect(await webgpuStandVan({ requestAdapter: async () => ({}) })).toBe('ja');
   });
 });

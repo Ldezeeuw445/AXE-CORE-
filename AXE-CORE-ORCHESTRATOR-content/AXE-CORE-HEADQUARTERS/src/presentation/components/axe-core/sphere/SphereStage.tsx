@@ -26,6 +26,7 @@ import {
 import { podiumKrachtVan, webglBeschikbaar, type PodiumKracht } from '@/domain/sphere/podiumKracht';
 import { CORE_SCENE_URL, rustScene } from '@/domain/sphere/scene3d';
 import { RustScene } from '@/presentation/components/axe-core/sphere/RustScene';
+import { useWebGpu } from '@/presentation/hooks/useWebGpu';
 import { useVoiceStore } from '@/presentation/store/voiceStore';
 import { useNavigate } from 'react-router';
 import { usePodiumAandacht } from '@/presentation/store/podiumAandachtStore';
@@ -225,7 +226,8 @@ export function SphereStage({
   const heeftInhoud = !!hoofd || !!uitgegroeid;
   /* Rust (27 nov): de core-scène uit Spline vervangt de canvas-bol zodra hij
      geladen is; praat iemand, dan komt de bol terug (die volgt de microfoon). */
-  const rust = rustScene({ heeftInhoud, spraakActief: voiceStatus !== 'idle', kracht });
+  const webgpu = useWebGpu();
+  const rust = rustScene({ heeftInhoud, spraakActief: voiceStatus !== 'idle', kracht, webgpu });
   const [sceneKlaar, setSceneKlaar] = useState(false);
   /* Een Spline-scène is zelf het beeld: de canvas-bol erachter staakt in het
      3D-toneel door de bovenkant van de kaart heen (gezien 1 dec, stippenkoepel

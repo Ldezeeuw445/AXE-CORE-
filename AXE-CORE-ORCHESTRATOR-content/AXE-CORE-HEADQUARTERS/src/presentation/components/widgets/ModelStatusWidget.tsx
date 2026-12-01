@@ -17,7 +17,7 @@ import { standTekst, standKleur, type KaartStand } from '@/domain/providerCardSt
 import type { ProviderConn } from '@/domain/providerConnections';
 import { providerIcoon } from '@/presentation/components/settings/providerIcoon';
 import { leesProviderOpslag } from '@/domain/providers';
-import { LIVE_VPS_PROVIDERS, meetVpsProviders, type LiveVpsProvider } from '@/application/system/vpsProviderMeting';
+import { LIVE_VPS_PROVIDERS, meetAxon, meetVpsProviders, type LiveVpsProvider } from '@/application/system/vpsProviderMeting';
 
 const VERVERS_MS = 60_000;
 /** Een "Testing…" die zo oud is, is een test die nooit terugkwam (Abonnement en Hermes hingen sinds 17 okt). */
@@ -96,7 +96,11 @@ export function ModelStatusWidget({ hideSummary = false }: { hideSummary?: boole
       const conns = leesProviderOpslag() as Record<string, ProviderConn>;
       const instelling = Object.fromEntries(LIVE_VPS_PROVIDERS.map(id => [id, { baseUrl: conns[id]?.baseUrl, model: conns[id]?.model }])) as
         Partial<Record<LiveVpsProvider, { baseUrl?: string; model?: string }>>;
-      void meetVpsProviders(instelling).then(uit => { if (!weg) setLive(uit); });
+      void meetVpsProviders(instelling).then(uit => { if (!weg) setLive(v => ({ ...v, ...uit })); });
+      // AXON: alleen met een sleutel; zonder blijft de rij "No key".
+      void meetAxon(conns.axon?.key ?? '').then(axon => {
+        if (!weg && axon !== 'idle') setLive(v => ({ ...v, axon }));
+      });
     };
     meet();
     const t = window.setInterval(meet, VERVERS_MS);

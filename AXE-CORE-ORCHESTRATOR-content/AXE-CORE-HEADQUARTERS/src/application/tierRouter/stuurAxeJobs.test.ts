@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { splitsAxeBeurten, jobStukkenVan } from '@/domain/tierRouter/splitsAxeBeurten';
-import { jobsVanStukken, startJobsParallel } from './stuurAxeJobs';
+import { jobsVanStukken, startJobsParallel, type JobStartInput } from './stuurAxeJobs';
 import { classifyAxeTier } from '@/domain/tierRouter/axeRoute';
 import { skillDef } from '@/domain/tierRouter/axeSkills';
 
@@ -80,8 +80,8 @@ describe('startJobsParallel', () => {
    axeSkills.ts. Deze tests leggen vast dat het nu écht doorkomt, inclusief het
    hek: alle vijf lezen alleen. */
 describe('een benoemde skill', () => {
-  const gestuurd: Array<Record<string, unknown>> = [];
-  const create = async (input: Record<string, unknown>) => {
+  const gestuurd: JobStartInput[] = [];
+  const create = async (input: JobStartInput) => {
     gestuurd.push(input);
     return { task: { id: `t-${gestuurd.length}` } };
   };

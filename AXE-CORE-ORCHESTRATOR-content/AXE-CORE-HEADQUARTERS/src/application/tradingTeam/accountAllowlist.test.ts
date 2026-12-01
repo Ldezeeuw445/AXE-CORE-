@@ -104,9 +104,9 @@ describe('demoTradeModeGuard', () => {
   it('rejects ACCOUNT_TRADE_MODE_REAL and live-like values', () => {
     expect(demoTradeModeGuard('ACCOUNT_TRADE_MODE_REAL').ok).toBe(false);
     expect(demoTradeModeGuard('REAL').ok).toBe(false);
-    if (!demoTradeModeGuard('ACCOUNT_TRADE_MODE_REAL').ok) {
-      expect(demoTradeModeGuard('ACCOUNT_TRADE_MODE_REAL').reason).toMatch(/not demo/i);
-    }
+    const echt = demoTradeModeGuard('ACCOUNT_TRADE_MODE_REAL');
+    expect(echt.ok).toBe(false);
+    if (!echt.ok) expect(echt.reason).toMatch(/not demo/i);
   });
   it('rejects missing or unknown tradeMode (fail closed)', () => {
     expect(demoTradeModeGuard(undefined).ok).toBe(false);

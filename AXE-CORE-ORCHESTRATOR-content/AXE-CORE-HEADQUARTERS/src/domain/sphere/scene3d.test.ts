@@ -63,12 +63,19 @@ describe('de vier vaste scènes zijn gepubliceerd (1 dec)', () => {
 describe('het podium in rust', () => {
   const url = 'https://my.spline.design/axecore-1/';
   it('core-scène alleen in rust, met volle kracht, en verborgen tijdens een spraakbeurt', () => {
-    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', url })).toEqual({ laden: true, zichtbaar: true });
-    expect(rustScene({ heeftInhoud: false, spraakActief: true, kracht: 'vol', url })).toEqual({ laden: true, zichtbaar: false });
-    expect(rustScene({ heeftInhoud: true, spraakActief: false, kracht: 'vol', url }).laden).toBe(false);
-    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'plat', url }).laden).toBe(false);
-    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', url: null }).laden).toBe(false);
-    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', url: 'https://evil.com/' }).laden).toBe(false);
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', webgpu: 'ja', url })).toEqual({ laden: true, zichtbaar: true });
+    expect(rustScene({ heeftInhoud: false, spraakActief: true, kracht: 'vol', webgpu: 'ja', url })).toEqual({ laden: true, zichtbaar: false });
+    expect(rustScene({ heeftInhoud: true, spraakActief: false, kracht: 'vol', webgpu: 'ja', url }).laden).toBe(false);
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'plat', webgpu: 'ja', url }).laden).toBe(false);
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', webgpu: 'ja', url: null }).laden).toBe(false);
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', webgpu: 'ja', url: 'https://evil.com/' }).laden).toBe(false);
+  });
+
+  // 1 dec: zonder WebGPU toont Spline alleen "requires a WebGPU-capable browser"
+  // op zwart, en de bol was dan al weg. Geen WebGPU (of nog onbekend) = de bol blijft.
+  it('laadt de scène niet zonder WebGPU, en ook niet zolang dat nog onbekend is', () => {
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', webgpu: 'nee', url })).toEqual({ laden: false, zichtbaar: false });
+    expect(rustScene({ heeftInhoud: false, spraakActief: false, kracht: 'vol', webgpu: 'onbekend', url })).toEqual({ laden: false, zichtbaar: false });
   });
 });
 

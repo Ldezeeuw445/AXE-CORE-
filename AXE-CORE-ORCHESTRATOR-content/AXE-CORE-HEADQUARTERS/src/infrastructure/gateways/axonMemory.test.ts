@@ -111,6 +111,15 @@ describe('axonTestKey', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // 1 dec: leeg gaf "does not look like an AXON key" -- alsof er een foute stond.
+  it('says plainly that no key is saved when there is none', async () => {
+    const r = await axonTestKey('   ');
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/No AXON key saved/);
+    expect(r.error).not.toMatch(/does not look like/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('uses the cheapest call it can', async () => {
     fetchMock.mockResolvedValueOnce(ok({}));
     await axonTestKey('axon_live_abcd1234');

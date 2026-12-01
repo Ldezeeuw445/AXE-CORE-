@@ -178,10 +178,15 @@ function distanceAtBestAngle(points: GesturePoint[], template: GesturePoint[]): 
 
 export class UnistrokeRecognizer {
   private normalized: Array<{ name: string; points: GesturePoint[] }> = [];
+  // Geen parameter-eigenschap: tsconfig.app.json staat erasableSyntaxOnly aan,
+  // en `readonly options` in de constructor is TS-only syntax die esbuild moet
+  // herschrijven. Een gewoon veld betekent hetzelfde.
+  readonly options: UnistrokeOptions;
   constructor(
     templates: UnistrokeTemplate[],
-    readonly options: UnistrokeOptions = LOCK_OPTIONS,
+    options: UnistrokeOptions = LOCK_OPTIONS,
   ) {
+    this.options = options;
     this.setTemplates(templates);
   }
 

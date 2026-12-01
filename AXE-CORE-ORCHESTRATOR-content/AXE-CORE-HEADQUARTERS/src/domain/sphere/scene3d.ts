@@ -102,9 +102,11 @@ export function rustScene(input: {
   heeftInhoud: boolean;
   spraakActief: boolean;
   kracht: 'vol' | 'licht' | 'plat';
+  /** Alleen 'ja' laadt: de Spline-scènes eisen WebGPU (zie webgpuStandVan). */
+  webgpu: 'ja' | 'nee' | 'onbekend';
   url?: string | null;
 }): { laden: boolean; zichtbaar: boolean } {
   const url = input.url === undefined ? CORE_SCENE_URL : input.url;
-  const laden = !!url && isSplineUrl(url) && input.kracht === 'vol' && !input.heeftInhoud;
+  const laden = !!url && isSplineUrl(url) && input.kracht === 'vol' && input.webgpu === 'ja' && !input.heeftInhoud;
   return { laden, zichtbaar: laden && !input.spraakActief };
 }

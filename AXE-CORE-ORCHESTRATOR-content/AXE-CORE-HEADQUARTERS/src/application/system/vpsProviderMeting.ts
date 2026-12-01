@@ -14,6 +14,7 @@
 import { vpsAgentStatus } from '@/application/system/systemService';
 import { ollamaHeaders, ollamaUrl } from '@/infrastructure/config/ollamaSleutel';
 import type { KaartStand } from '@/domain/providerCardStand';
+import { axonTestKey } from '@/infrastructure/gateways/axonMemoryService';
 
 export const LIVE_VPS_PROVIDERS = ['ollama', 'hermes', 'openhands', 'openclaw', 'crewai'] as const;
 export type LiveVpsProvider = typeof LIVE_VPS_PROVIDERS[number];
@@ -57,4 +58,29 @@ export async function meetVpsProviders(
     brug('openhands'), brug('openclaw'), brug('crewai'),
   ]);
   return { ollama, hermes, openhands, openclaw, crewai };
+}
+
+/**
+ * AXON Memory, live (1 dec). Tot nu toe werd de rij in Models & Tests pas groen
+ * als Luka op Instellingen zelf op Test drukte; een sleutel die werkte bleef
+ * "Ready". AXON kost per context-pack van één token niets, dus met een sleutel
+ * meten we het gewoon -- via de VPS (/proxy/axon), dezelfde weg als het lezen.
+ *
+ * Geen sleutel = 'idle': de rij zegt dan eerlijk "No key" en niet "Failed".
+ * Om de tien minuten, niet elke ronde: het is een dienst van iemand anders.
+ */
+const AXON_ELKE_MS = 10 * 60_000;
+let axonLaatst: { sleutel: string; at: number; stand: KaartStand } | null = null;
+
+export async function meetAxon(
+  sleutel: string,
+  test: (k: string) => Promise<{ ok: boolean }> = axonTestKey,
+  nu: number = Date.now(),
+): Promise<KaartStand> {
+  const k = sleutel.trim();
+  if (!k) return 'idle';
+  if (axonLaatst && axonLaatst.sleutel === k && nu - axonLaatst.at < AXON_ELKE_MS) return axonLaatst.stand;
+  const stand: KaartStand = (await test(k).catch(() => ({ ok: false }))).ok ? 'ok' : 'fail';
+  axonLaatst = { sleutel: k, at: nu, stand };
+  return stand;
 }

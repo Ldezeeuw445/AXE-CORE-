@@ -50,7 +50,9 @@ describe('collectAllSlots', () => {
 
   it('laat een provider die providers.ts niet kent staan zoals hij staat', () => {
     zetVerbindingen({ eigenserver: { key: 'sleutel-1234', model: 'iets-eigens' } });
-    const eigen = collectAllSlots().find(s => s.provider === 'eigenserver');
+    // Het type belooft een bekende ProviderId, maar zelf ingetypte ids komen er
+    // met een cast in (chatSlots.ts): vergelijk daarom als tekst.
+    const eigen = collectAllSlots().find(s => (s.provider as string) === 'eigenserver');
     expect(eigen?.model).toBe('iets-eigens');
   });
 

@@ -209,9 +209,9 @@ weer meer zijn — kijk daar dus eerst of er iemand anders loopt.
 
 ```bash
 cd AXE-CORE-ORCHESTRATOR-content/AXE-CORE-HEADQUARTERS
-npx tsc --noEmit          # 6 fouten — voeg er geen toe. LET OP: niet hetzelfde
-                          # als `npm run typecheck`, zie hieronder
-npx vitest run            # 3854 tests, 530 bestanden; allemaal groen
+npx tsc --noEmit          # 0 fouten (1 dec) — houd het zo
+npm run typecheck         # 0 fouten (1 dec) — beide configuraties, zie hieronder
+npx vitest run            # 3902 tests, 535 bestanden; allemaal groen
 npm run lint              # poort t.o.v. eslint-baseline.json — faalt alleen op NIEUWE
                           # vondsten, en staat nu al rood: 14 nieuw / 462 bekend
 npx eslint src            # volle backlog (~443 fouten, 34 waarschuwingen); na een echte fix: npm run lint:baseline
@@ -243,21 +243,13 @@ Lint in de bouwlus (`npm run lint`) faalt alleen op vondsten die niet in
 `npx eslint src`. Na een echte fix krimpt de basis met `npm run lint:baseline`;
 groeien verbergt nieuwe fouten.
 
-### De twee typechecks zijn het oneens, en dat is geen detail
+### De twee typechecks
 
-`npx tsc --noEmit` geeft **3** fouten. `npm run typecheck` geeft er **18**,
-want dat script draait twee configuraties achter elkaar:
-`tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.json --noEmit`.
-
-Wie dit bestand volgt ziet dus 3 en denkt dat het klopt; wie het npm-script
-draait ziet 18 en denkt dat hij iets gebroken heeft. Beide zijn waar en geen
-van beide is het hele verhaal. De vijftien extra zitten vrijwel allemaal in
-testbestanden (`stuurAxeJobs.test.ts`, `goldOrb1amNy.test.ts`,
-`agentsTab.test.ts`, `deviceNotifyToken.test.ts`, `agentMemoryHek.test.ts`,
-`chatSlots.test.ts`) plus `goldOrb1amNy.ts` en `unistrokeRecognizer.ts`.
-
-Tot iemand die achttien opruimt: **noem altijd welk commando je draaide.**
-"Typecheck groen" zonder het commando erbij zegt niets.
+`npx tsc --noEmit` en `npm run typecheck` (dat draait `tsconfig.app.json` én
+`tsconfig.json`) gaven lang 6 en 22 fouten, vooral in testbestanden. Op 1 dec
+zijn ze allemaal bij de oorzaak opgelost (geen `@ts-ignore`): beide staan op
+**0**. Draai ze allebei; een nieuwe fout is dus altijd van jou. Noem bij
+"typecheck groen" welk commando je draaide.
 
 ### De rode test, bij naam
 
