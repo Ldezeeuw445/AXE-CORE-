@@ -211,7 +211,7 @@ weer meer zijn — kijk daar dus eerst of er iemand anders loopt.
 cd AXE-CORE-ORCHESTRATOR-content/AXE-CORE-HEADQUARTERS
 npx tsc --noEmit          # 6 fouten — voeg er geen toe. LET OP: niet hetzelfde
                           # als `npm run typecheck`, zie hieronder
-npx vitest run            # 3839 tests, 529 bestanden; allemaal groen
+npx vitest run            # 3854 tests, 530 bestanden; allemaal groen
 npm run lint              # poort t.o.v. eslint-baseline.json — faalt alleen op NIEUWE
                           # vondsten, en staat nu al rood: 14 nieuw / 462 bekend
 npx eslint src            # volle backlog (~443 fouten, 34 waarschuwingen); na een echte fix: npm run lint:baseline

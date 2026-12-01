@@ -919,26 +919,28 @@ geen features maar gebreken: zolang die er zijn, maakt de rest niet uit.
 `CodeEditorPage.tsx`, `codeEditorAgent.ts`, `localCodeAgent.ts` en
 `components/editor/**` zijn van CLAUDE-SESSIE 3 (zie `WERKVERDELING.md`).
 
-- [ ] **4.3a — de agent patcht de verkeerde kopie en noemt dat geslaagd.**
-  `applyPatch` is `content.replace(patch.search, patch.replace)`. Met een
-  string-argument vervangt `replace` alléén de eerste treffer, en er is geen
-  enkele controle of de zoektekst vaker voorkomt. In déze codebase is dat geen
-  theorie: val 3 in `AGENTS.md` zegt dat in `axe-look.css` dezelfde token soms
-  drie keer staat, honderden regels uit elkaar. De agent patcht dan de
-  bovenste, meldt succes, en jij ziet geen verschil.
-  **Af:** `applyPatch` geeft `null` bij meer dan één treffer, de beurt noteert
-  waaróm hij oversloeg (nu verdwijnt dat stil in `continue`), en een test valt
-  om tegen de huidige code.
+- [x] **4.3a — GEDAAN 1 dec 2026.** `pasPatchToe` geeft nu een uitkomst met
+  een reden (`niet-gevonden` / `meerdere-treffers` met het aantal), weigert
+  bij meer dan één treffer, en de lus stuurt de reden terug naar het model in
+  plaats van de patch stil over te slaan. Een beurt met een overgeslagen patch
+  kan niet meer `done` zijn. `applyPatch` blijft als dunne laag bestaan voor
+  `CodeEditorPage`.
+  **Onderweg een tweede, ergere bug gevonden en meegerepareerd:**
+  `String.replace` met een string behandelt `$&`, `` $` ``, `$'` en `$1` in de
+  VERVANGING als patroonverwijzing. Gemeten: `'const a=1'` met vervanging
+  ``'a=$` x'`` werd `const a=const  x`. Elke patch met een `$` erin — een
+  regex, een template string, een Tailwind-waarde — verminkte dus stil het
+  bestand. De nieuwe versie knipt met `slice` en is letterlijk.
+  15 tests in `localCodeAgent.patch.test.ts`; 9 vallen om tegen de oude code.
 
-- [ ] **4.3b — zijn eigen controle past niet binnen zijn eigen tijdslimiet.**
-  De lus draait `execCommand(..., 60)`, dus 60 seconden. `npx vitest run` op
-  deze repo duurt ~90 seconden (gemeten 8 nov: 89,8 s voor 3266 tests). De
-  stap waarmee de agent zijn werk hoort te verifiëren, loopt dus per definitie
-  af op het project waar hij in woont. En de uitvoer wordt afgekapt op de
-  eerste 4000 tekens — bij een testrun is dat de banner, niet de fouten.
-  **Af:** de tijdslimiet is per commando instelbaar en ruim genoeg voor de
-  eigen suite, de uitvoer houdt het *einde* vast in plaats van het begin, en
-  je kunt aantonen dat een echte `vitest run` er heel doorheen komt.
+- [x] **4.3b — GEDAAN 1 dec 2026.** `COMMANDO_LIMIET_S = 300`, per lus
+  instelbaar via `commandoLimietSeconden`, in plaats van hard 60. De lus droeg
+  het model op zijn werk te verifiëren met een typecheck of testrun, terwijl
+  `npx vitest run` op deze repo ~90 s duurt — die stap liep dus per definitie
+  af, en een afgelopen commando leest voor het model als een kapotte build.
+  De uitvoer houdt nu het **einde** vast in plaats van het begin
+  (`laatsteUitvoer`), want bij een testrun staat de banner bovenaan en staan
+  de fouten onderaan.
 
 - [ ] **4.3c — de context is een grep van vier woorden.**
   `gatherContext` geeft het model het open bestand (10k tekens) plus maximaal
