@@ -58,14 +58,16 @@ PLEK_LABEL = {
 def _k(naam: str, apps: tuple[str, ...], plek: str, doel: str, feeds: tuple[str, ...] = (),
        publiek: bool = False, nodig: str = "required", provider: str | None = None,
        bewijs: tuple[str, str, int] | None = None, alias: tuple[str, ...] = (),
-       project: str = "companion") -> dict[str, Any]:
+       project: str = "companion", proef: str | None = None) -> dict[str, Any]:
     """nodig: required | optional | unused. provider: id in Models & Tests (de
     app vult daar de status mee in). bewijs: (tabel, tijdkolom, max dagen).
     alias: andere namen waaronder de code dezelfde sleutel ook leest.
-    project: bij plek "edge": welk Supabase-project (companion | commodities)."""
+    project: bij plek "edge": welk Supabase-project (companion | commodities).
+    proef: provider-id in de edge-functie sleutel-proef; dan telt een echte
+    aanvraag met de sleutel als bewijs (works / broken / limiet / plan)."""
     return {"naam": naam, "apps": apps, "plek": plek, "doel": doel, "feeds": feeds, "publiek": publiek,
             "nodig": nodig, "provider": provider, "bewijs": bewijs, "alias": alias,
-            "project": project}
+            "project": project, "proef": proef}
 
 
 C, T, A, N = "AXE Companion", "Trading OS", "AXE Core", "NorthSea"
@@ -74,9 +76,11 @@ CATALOGUS: tuple[dict[str, Any], ...] = (
     # ── marktdata en intel (VPS: de staande intel-diensten + /market) ────────
     _k("ALPHAVANTAGE_API_KEY", (C, T), "vps", "Congress trades (daily)", ("congressTrades",)),
     _k("EIA_API_KEY", (C, T), "vps", "Energy flows: oil, gas, WTI, Brent (daily)", ("energyFlows",)),
-    _k("FINNHUB_API_KEY", (A, T), "vps", "Quotes and news on the AXE Core API"),
-    _k("TWELVEDATA_API_KEY", (A, T), "vps", "Price history (candles)"),
-    _k("FRED_API_KEY", (A, T), "vps", "Macro series"),
+    # 1 dec: deze drie op de VPS zijn van de AXE Core API zelf. De engine van
+    # Trading OS leest zijn eigen exemplaren uit de edge-geheimen (hieronder).
+    _k("FINNHUB_API_KEY", (A,), "vps", "Quotes and news on the AXE Core API"),
+    _k("TWELVEDATA_API_KEY", (A,), "vps", "Price history (candles)"),
+    _k("FRED_API_KEY", (A,), "vps", "Macro series"),
     _k("AISSTREAM_API_KEY", (C, T), "vps", "Vessel tracking (free key at aisstream.io)", ("vesselTracking",),
        nodig="optional"),
     _k("UNUSUAL_WHALES_API_KEY", (C, T), "vps", "Options flow, tide, dark pool (paid; 401 since Aug)",
@@ -141,9 +145,27 @@ CATALOGUS: tuple[dict[str, Any], ...] = (
        alias=("X_RAPIDAPI_KEY",)),
     _k("ACLED_PASSWORD", (C,), "edge", "Armed conflict events (ACLED)", nodig="optional"),
     _k("QUIVER_API_KEY", (C,), "edge", "Old congress route (replaced by Alpha Vantage)", nodig="unused"),
-    _k("FMP_API_KEY", (C, T), "edge", "Old congress/fundamentals route", nodig="unused"),
     # ── Trading OS (browser + engine-proxy) ─────────────────────────────────
     _k("INTEL_CRON_SECRET", (T,), "edge", "engine-proxy cron"),
+    # 1 dec 2026: de markt-data-sleutels van engine-proxy (Supabase-project van
+    # Companion/Trading OS). Namen zoals engine-proxy ze leest: X_API_KEYS
+    # (komma), X_API_KEY_n of X_API_KEY, anders X_KEY*. `getEngineOpsHealth`
+    # zei "22/22 healthy" terwijl Twelve Data, NewsData (401), FMP (403) en
+    # Massive (429) weigerden -- daarom bewijst sleutel-proef het met een echte
+    # aanvraag. FMP was hier "unused", maar engine-proxy gebruikt hem wel.
+    *(_k(f"{stam}_API_KEY", (T,), "edge", doel, nodig=nodig, proef=proef,
+         alias=(f"{stam}_API_KEYS", f"{stam}_KEY", f"{stam}_KEYS", *extra))
+      for stam, proef, doel, nodig, extra in (
+          ("TWELVEDATA", "twelvedata", "Engine: live prices and candles", "required", ()),
+          ("MASSIVE", "polygon", "Engine: Massive (ex-Polygon) prices, also read as POLYGON_API_KEY", "required",
+           ("POLYGON_API_KEY", "POLYGON_API_KEYS", "POLYGON_KEY", "POLYGON_KEYS")),
+          ("FMP", "fmp", "Engine: quotes and fundamentals (FMP)", "optional", ()),
+          ("FINNHUB", "finnhub", "Engine: quotes and company news", "required", ()),
+          ("FRED", "fred", "Engine: macro series (FRED)", "required", ()),
+          ("NEWSDATA", "newsdata", "Engine: news (NewsData)", "optional", ()),
+          ("THENEWS", "thenews", "Engine: news (TheNewsAPI)", "optional", ()),
+          ("PERIGON", "perigon", "Engine: news (Perigon)", "optional", ()),
+      )),
     # 20 nov in de TRADING-OS-code nagekeken: Polygon en Twelve Data worden nog
     # gelezen (server ook onder de naam zonder VITE_), FRED/FMP/Alpha Vantage niet meer.
     _k("VITE_POLYGON_API_KEY", (T,), "build", "Polygon prices (candle engine)", publiek=True,
@@ -217,7 +239,8 @@ def status(sync_rijen: list[dict[str, Any]], nu: datetime, env: Mapping[str, str
            dax: list[dict[str, Any]] | None = None,
            instellingen: Mapping[str, bool] | None = None,
            vercel: Mapping[str, set[str] | frozenset[str]] | None = None,
-           edge: Mapping[str, set[str] | frozenset[str]] | None = None) -> dict[str, Any]:
+           edge: Mapping[str, set[str] | frozenset[str]] | None = None,
+           proef: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Per app de sleutels met een eerlijke status. Nooit een waarde.
 
     instellingen: per provider-id of hij in AXE Core Settings → Keys is
@@ -226,6 +249,11 @@ def status(sync_rijen: list[dict[str, Any]], nu: datetime, env: Mapping[str, str
     edge: per Supabase-project (companion | commodities) de NAMEN van de
     edge-geheimen. Zonder: "unseen". Een naam die geen variabelenaam is (spatie,
     e-mailadres) komt erbij als "broken": de code vindt hem zo nooit.
+
+    proef: uitslag van de edge-functie sleutel-proef ({"checked_at", "keys":
+    [{name, provider, status, http}]}). Een geweigerde sleutel is "broken";
+    limiet of plan blijft in de statuslijst wat hij was, maar krijgt een
+    "warning" en telt mee in problemen() (veld "proof_problem").
 
     status: works | present | missing | broken | unseen | optional | unused
     - optional: niet gezet, en dat mag (alleen nodig als je die functie wilt)
@@ -262,7 +290,7 @@ def status(sync_rijen: list[dict[str, Any]], nu: datetime, env: Mapping[str, str
         elif k["plek"] == "edge" and edge is not None and k.get("project") in edge:
             label = EDGE_PROJECT_LABEL[k["project"]]
             namen = edge[k["project"]]
-            raak = next((n for n in (k["naam"], *k.get("alias", ())) if n in namen), None)
+            raak = _edge_raak(k, namen)
             if raak is None:
                 st, detail = "missing", f"Not set in Supabase edge secrets ({label})"
             elif raak == k["naam"]:
@@ -283,6 +311,9 @@ def status(sync_rijen: list[dict[str, Any]], nu: datetime, env: Mapping[str, str
                     detail += "; the browser build has no VITE_ copy"
         else:
             st, detail = "unseen", f"Lives in {PLEK_LABEL[k['plek']]}; not visible from the VPS"
+        waarschuwing, proef_probleem = None, False
+        if k.get("proef") and proef:
+            st, detail, waarschuwing, proef_probleem = _met_proef(k, proef, st, detail)
         if st == "missing" and k["nodig"] == "unused":
             st, detail = "unused", "Not needed: " + k["doel"]
         elif st == "missing" and k["nodig"] == "optional":
@@ -292,6 +323,10 @@ def status(sync_rijen: list[dict[str, Any]], nu: datetime, env: Mapping[str, str
                "need": k["nodig"], "provider": k.get("provider")}
         if k["publiek"]:
             rij["warning"] = "VITE_ key: ends up in the browser bundle, readable by anyone with the app"
+        if waarschuwing:
+            rij["warning"] = waarschuwing
+        if proef_probleem:
+            rij["proof_problem"] = True
         for app in k["apps"]:
             per_app[app].append(rij)
     per_app["AXE Core"].extend(_dax_rijen(dax or []))
@@ -302,6 +337,62 @@ def status(sync_rijen: list[dict[str, Any]], nu: datetime, env: Mapping[str, str
                for a, rows in per_app.items()}
     return {"generated_at": nu.isoformat(), "apps": [
         {"app": a, "manager": MANAGER[a], "counts": tellers[a], "keys": per_app[a]} for a in APPS]}
+
+
+_GENUMMERD = __import__("re").compile(r"^(?P<stam>.+)_\d+$")
+
+
+def _edge_raak(k: Mapping[str, Any], namen: set[str] | frozenset[str]) -> str | None:
+    """De naam waaronder deze sleutel in de edge-geheimen staat. Ook X_n: zo
+    leest engine-proxy ze (parseKeyList), dus FMP_API_KEY_2 is er ook één."""
+    eigen = (k["naam"], *k.get("alias", ()))
+    raak = next((n for n in eigen if n in namen), None)
+    if raak is None:
+        raak = next((n for n in sorted(namen)
+                     if (m := _GENUMMERD.match(n)) and m.group("stam") in eigen), None)
+    return raak
+
+
+_PROEF_UITLEG = {"refused": "refused", "rate_limited": "at its limit", "plan": "not on your plan",
+                 "unreachable": "provider not reachable", "works": "works"}
+
+
+def _proef_rijen(k: Mapping[str, Any], proef: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [r for r in (proef.get("keys") or []) if isinstance(r, dict) and r.get("provider") == k.get("proef")]
+
+
+def _met_proef(k: Mapping[str, Any], proef: Mapping[str, Any], st: str,
+               detail: str) -> tuple[str, str, str | None, bool]:
+    """Wat een echte aanvraag met de sleutel zei. Alleen namen, statussen en
+    http-codes -- de edge-functie geeft niets anders terug.
+
+    Volgorde: geweigerd wint (die moet Luka vervangen, ook als een andere
+    sleutel van dezelfde provider nog werkt), dan werkt, dan limiet/plan."""
+    rijen = _proef_rijen(k, proef)
+    if not rijen:
+        return st, detail, None, False
+    op = str(proef.get("checked_at") or "")[:16].replace("T", " ")
+
+    def lijst(status: str) -> str:
+        return ", ".join(f"{r.get('name')} (HTTP {r.get('http')})" if r.get("http") else str(r.get("name"))
+                         for r in rijen if r.get("status") == status)
+
+    per = {s: [r for r in rijen if r.get("status") == s] for s in _PROEF_UITLEG}
+    lastig = [f"{_PROEF_UITLEG[s]}: {lijst(s)}" for s in ("rate_limited", "plan") if per[s]]
+    waarschuwing = ("Live check: " + "; ".join(lastig)) if lastig else None
+    if per["refused"]:
+        rest = f"; works: {lijst('works')}" if per["works"] else ""
+        return "broken", f"Refused by the provider on a live check {op} UTC: {lijst('refused')}{rest}", \
+            waarschuwing, False
+    if per["works"]:
+        return "works", f"Live check {op} UTC: {lijst('works')} works", waarschuwing, bool(lastig)
+    if lastig:
+        # Gezet en niet geweigerd, maar de engine krijgt er nu niets mee: geen
+        # "works", en ook geen "broken" (de sleutel zelf klopt). De UI houdt
+        # zijn statuslijst; de waarschuwing zegt wat er is.
+        return ("present" if st in ("missing", "optional", "unused") else st), \
+            f"Set; live check {op} UTC: " + "; ".join(lastig), waarschuwing, True
+    return st, f"{detail}; live check {op} UTC could not reach the provider", None, False
 
 
 def _rare_edge_namen(edge: Mapping[str, set[str] | frozenset[str]]) -> list[dict[str, Any]]:
@@ -329,14 +420,22 @@ def problemen(overzicht: dict[str, Any], app: str) -> list[str]:
     verplichte sleutel die ontbreekt. Optioneel en ongebruikt is geen melding."""
     for blok in overzicht.get("apps") or []:
         if blok.get("app") == app:
-            return [f"{r['name']} {'broken' if r['status'] == 'broken' else 'missing'} ({r['detail']})"
+            return [f"{r['name']} {_probleem_woord(r)} ({r.get('warning') if r['status'] not in ('broken', 'missing') else r['detail']})"
                     for r in blok.get("keys") or []
                     # DAX-rijen zijn geen sleutel maar een server (20 nov: Strato
                     # onbereikbaar → 5x "sleutel werkt niet" → 5 zelf-fix-taken die
                     # nooit konden slagen). DAX meldt zichzelf apart.
                     if r.get("where") != PLEK_LABEL["dax"]
-                    and (r["status"] == "broken" or (r["status"] == "missing" and r.get("need") == "required"))]
+                    and (r["status"] == "broken" or r.get("proof_problem")
+                         or (r["status"] == "missing" and r.get("need") == "required"))]
     return []
+
+
+def _probleem_woord(r: Mapping[str, Any]) -> str:
+    if r["status"] in ("broken", "missing"):
+        return str(r["status"])
+    # Limiet of plan: geen dode sleutel, wel iets waar Luka over beslist.
+    return "limited"
 
 
 def lees(db: Any, nu: datetime | None = None) -> dict[str, Any]:
@@ -359,7 +458,45 @@ def lees(db: Any, nu: datetime | None = None) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         dax = []
     return status(rijen, nu, tabel_bewijs=tabel_bewijs, dax=dax, instellingen=_instellingen(db),
-                  vercel=_vercel_namen(), edge=_edge_namen())
+                  vercel=_vercel_namen(), edge=_edge_namen(), proef=_proef(nu))
+
+
+# Drie uur: de proef van NewsData en FMP kost credits, en een sleutel gaat
+# zelden binnen het uur stuk. Mislukt de proef zelf, dan een half uur wachten
+# in plaats van elke pulse opnieuw.
+PROEF_GELDIG = timedelta(hours=3)
+PROEF_OPNIEUW_NA_FOUT = timedelta(minutes=30)
+_PROEF_CACHE: dict[str, Any] = {"t": None, "uitslag": None, "geldig": PROEF_GELDIG}
+
+
+def _proef(nu: datetime | None = None, haal: Any = None) -> dict[str, Any] | None:
+    """Uitslag van de edge-functie sleutel-proef: per sleutelNAAM een status.
+
+    De servicesleutel gaat alleen in de header naar het eigen Supabase-project;
+    terug komen namen, statussen en http-codes, nooit een waarde."""
+    nu = nu or datetime.now(timezone.utc)
+    if _PROEF_CACHE["t"] and nu - _PROEF_CACHE["t"] < _PROEF_CACHE["geldig"]:
+        return _PROEF_CACHE["uitslag"]
+    basis = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    sleutel = (os.environ.get("SUPABASE_SERVICE_ROLE") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    if not (basis and sleutel):
+        return None
+    if haal is None:
+        import json
+        import urllib.request
+
+        def haal(url: str, headers: dict[str, str]) -> Any:
+            req = urllib.request.Request(url, data=b"{}", headers={**headers, "Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 -- eigen Supabase-project
+                return json.load(r)
+    try:
+        uit = haal(f"{basis}/functions/v1/sleutel-proef", {"apikey": sleutel, "Authorization": f"Bearer {sleutel}"})
+        if not isinstance(uit, dict) or not isinstance(uit.get("keys"), list):
+            raise ValueError("geen keys")
+        _PROEF_CACHE.update(t=nu, uitslag=uit, geldig=PROEF_GELDIG)
+    except Exception:  # noqa: BLE001 -- zonder proef: het oude bewijs (aanwezig/ontbreekt)
+        _PROEF_CACHE.update(t=nu, uitslag=None, geldig=PROEF_OPNIEUW_NA_FOUT)
+    return _PROEF_CACHE["uitslag"]
 
 
 _EDGE_CACHE: dict[str, Any] = {"t": None, "namen": None}

@@ -72,6 +72,17 @@ AXE-API rechtstreeks; Commodities gaat via de NorthSea MCP
 (`/internal/edge-key-names`), want die heeft die sleutel al. Er is dus geen
 sleutel verplaatst.
 
+**Werkt hij ook?** (1 dec) De edge-functie `sleutel-proef` (Companion-project,
+zelfde toegang) doet per markt-data-sleutel van engine-proxy één goedkope
+echte aanvraag: Twelve Data, Massive/Polygon, FMP, Finnhub, FRED, NewsData,
+TheNewsAPI, Perigon -- met de naamregels van engine-proxy (`X_API_KEYS`,
+`X_API_KEY_n`, `X_API_KEY`, anders `X_KEY*`, plus de JSON-blob
+`EDGE_PROVIDER_KEYS_JSON`). Terug komt per naam alleen `works`, `refused`,
+`rate_limited`, `plan` of `unreachable` met de http-code. De VPS bewaart de
+uitslag drie uur (NewsData en FMP kosten credits). Geweigerd = "broken" in
+Keys per app en één melding van de Trading OS-manager; limiet of plan = een
+waarschuwing en ook gemeld.
+
 ## Hoe je iets terugvindt
 
 ```bash

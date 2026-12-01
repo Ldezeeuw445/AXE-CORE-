@@ -810,6 +810,39 @@ def _herkans_vroeg(db: Any, rijen: list[dict[str, Any]], nu: datetime) -> list[d
     return gedaan
 
 
+def _bridge_meting() -> dict[str, Any]:
+    """Eén echte meting (mt5_bridge_status.meet): health-adres, geen sleutel."""
+    import asyncio
+
+    import httpx
+
+    import mt5_bridge_status as mbs
+
+    async def _meet() -> dict[str, Any]:
+        async with httpx.AsyncClient() as client:
+            return await mbs.meet(client)
+    return asyncio.run(_meet())
+
+
+def _bridge_wacht(db: Any, nu: datetime) -> list[Any]:
+    """MT5-bridge: weg, terug, of trading uit (mt5_bridge_status.wacht).
+
+    Alleen lezen; aan de bridge zelf verandert niets. Een meetfout mag de
+    pulse nooit breken: dan zeggen we niets."""
+    import roosters_bewaker as rb
+    import mt5_bridge_status as mbs
+    try:
+        meting = _bridge_meting()
+        eerdere = (db.table("core_manager_messages").select("body").eq("from_agent", "companionmgr")
+                   .eq("to_agent", BAAS).eq("kind", "report").order("created_at", desc=True)
+                   .limit(1).execute().data) or []
+        vorige = str((eerdere[0] if eerdere else {}).get("body") or "")
+        return [rb.Bevinding(code=c, voor="info", titel=t, detail=d) for c, t, d in mbs.wacht(meting, vorige, nu)]
+    except Exception as exc:  # noqa: BLE001
+        log.warning("companionmgr: bridge-wacht mislukt (%s)", exc)
+        return []
+
+
 def run_companionmgr(db: Any, nu: datetime) -> dict[str, Any]:
     """Eigenaar van de vaste jobs: ziet wat faalt of blijft liggen, herkanst
     na een tijdelijke storing, roept Luka alleen als het blijft falen."""
@@ -825,6 +858,7 @@ def run_companionmgr(db: Any, nu: datetime) -> dict[str, Any]:
         trading = rb.trading_ronde(db, rijen, nu)
     except Exception as exc:  # noqa: BLE001 — mag de pulse nooit breken
         trading = {"error": str(exc)[:200]}
+    bevindingen = bevindingen + _bridge_wacht(db, nu)
     overzicht = _dagoverzicht(db, nu, "Vaste jobs", bevindingen)
 
     delen = [b.titel for b in bevindingen]

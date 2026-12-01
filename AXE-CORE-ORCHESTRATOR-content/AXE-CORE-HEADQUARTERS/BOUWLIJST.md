@@ -1,7 +1,7 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 101 gebouwd maar nog niet bewezen, 42 open (van 224).
+**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 102 gebouwd maar nog niet bewezen, 42 open (van 225).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
@@ -9,7 +9,7 @@ Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datu
 |---|---|---|---|
 | Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (4%) | 20 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
-| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 31 | 6 |
+| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 32 | 6 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
 | Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (16%) | 24 | 17 |
 | 1 — Tabs kloppend maken | 4 (57%) | 0 | 3 |
@@ -288,6 +288,18 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       namen in Companion-edge (`MARKETSTACK _API_KEY` met spatie, en een geheim
       waarvan de naam een e-mailadres is) -- Luka moet die in Supabase hernoemen of
       weghalen. Over: de 5 DAX-logins (Luka) en de 2 Cursor-sleutels op de Mac.
+- [~] **Sleutelwachter: werkt de sleutel echt, en is de MT5-bridge er** (1 dec): engine-proxy
+      zei "22/22 providers healthy" terwijl op 26 nov Twelve Data en NewsData (401), FMP (403)
+      en Massive (429) weigerden -- hij keek alleen óf een sleutel gezet was. Nu: edge-functie
+      `sleutel-proef` (live op `pqnngpcg…`, alleen met de eigen servicesleutel) doet per
+      markt-data-sleutel één echte aanvraag en geeft per naam alleen een status terug;
+      `sleutels.py` gebruikt dat als bewijs (3 u cache): geweigerd = broken, limiet/plan =
+      waarschuwing, beide gemeld door de Trading OS-manager. De engine-sleutels staan nu als
+      edge-sleutels van Trading OS in Keys per app (FMP niet meer "unused"). De Companion-manager
+      meet elke pulse de bridge: weg = "MetaTrader 5-bridge antwoordt niet sinds HH:MM UTC" (info,
+      geen kaart), terug = de rustige melding, trading uit = apart. Gevonden onderweg: de
+      VPS-uitrol stond sinds 27 nov stil op een rode `test_vps_sync` (3 modules niet in het
+      manifest) -- gerepareerd. Bewezen als de Trading OS-manager de kapotte sleutels meldt.
 - [~] **Minder dure abonnementen** (gemeten 20 nov: op de iMac deden de stoelen in 30 dagen 0 minuten echt werk -- alle 992 aanroepen waren loginchecks van 0,02 s; het echte coderen loopt via de Mac mini (23 taken/week). Opzeggen is Luka's keuze; hij gebruikt Claude Code zelf ook.): managers en DAX blijven alles kunnen met
       minder Claude/ChatGPT/Cursor-stoelen (eigen lus + goedkope API's/Ollama
       als basis, stoelen als terugval).
