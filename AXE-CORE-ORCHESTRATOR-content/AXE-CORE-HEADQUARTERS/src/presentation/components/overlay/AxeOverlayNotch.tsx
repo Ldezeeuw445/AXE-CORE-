@@ -205,6 +205,7 @@ export function AxeOverlayNotch({
   onInklappen,
   onPeekChange,
   onGrootteChange,
+  onHoverChange,
 }: {
   onHome?: () => void;
   onSend?: (text: string) => void;
@@ -215,6 +216,16 @@ export function AxeOverlayNotch({
   onPeekChange?: (aan: boolean) => void;
   /** Compact of groot open (27 nov): FloatAxe zet het venster op die hoogte. */
   onGrootteChange?: (g: NotchGrootte) => void;
+  /**
+   * De muis komt op de notch of gaat eraf (1 dec).
+   *
+   * In rust is de notch een pil van 190x34 (`notchStand`), en daar passen de
+   * knoppen niet in. Hover rekt hem uit tot de strook. Het is niet de enige
+   * uitweg: klikken en een binnenkomende peek doen het ook, want een
+   * niet-focusable venster op niveau 25 krijgt niet op elke macOS-versie
+   * mouse-enter en dan zou de pil klemzitten.
+   */
+  onHoverChange?: (aan: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   /* 27 nov: openvouwen = Home, compact. Hier stond 'chat', en dan opende de
@@ -1118,7 +1129,12 @@ export function AxeOverlayNotch({
       data-axe-overlay
       ref={wortelRef}
       onMouseMove={volgMuis}
-      onMouseLeave={() => { wortelRef.current?.style.setProperty('--axe-kijk-x', '0'); wortelRef.current?.style.setProperty('--axe-kijk-y', '0'); }}
+      onMouseEnter={() => onHoverChange?.(true)}
+      onMouseLeave={() => {
+        wortelRef.current?.style.setProperty('--axe-kijk-x', '0');
+        wortelRef.current?.style.setProperty('--axe-kijk-y', '0');
+        onHoverChange?.(false);
+      }}
       onDragEnter={(e: DragEvent) => {
         e.preventDefault();
         dragDepth.current += 1;
@@ -1216,7 +1232,10 @@ export function AxeOverlayNotch({
               }}
             >
               {leven.telling !== null && <b>{leven.telling}</b>}
-              {leven.woord}
+              {/* Het woord in een eigen span: in de pil (34px hoog) past
+                  alleen het getal, en een los tekstknooppunt is met CSS niet
+                  te verbergen. */}
+              <span className="axe-ov__leven-woord">{leven.woord}</span>
             </button>
           )}
         </div>

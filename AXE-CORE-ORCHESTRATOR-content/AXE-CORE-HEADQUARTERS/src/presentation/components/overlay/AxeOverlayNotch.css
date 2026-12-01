@@ -29,6 +29,10 @@ html[data-axe-notch] {
   --axe-notch-ink: #E8EAED;
   --axe-notch-scale: 1;
   --axe-notch-h: 80px;
+  /* Hetzelfde getal als PIL_VEER_MS in domain/overlay/notchStand.ts. De
+     JS-kant moet weten wanneer de schil klaar is met krimpen voordat hij het
+     venster verkleint; `notchVeerKlopt.test.ts` houdt ze gelijk. */
+  --axe-notch-veer: 260ms;
   --axe-notch-radius: calc(28px * var(--axe-notch-scale));
   position: relative;
   width: 100%;
@@ -699,6 +703,16 @@ html[data-axe-notch] .axe-ov__handvat {
   margin: 0 var(--axe-notch-schouder);
   width: calc(100% - 2 * var(--axe-notch-schouder));
 }
+/* Dezelfde breedte, maar in px zodat hij kan schuiven (1 dec).
+   `100%` is hier de vensterbreedte, en die verandert op hetzelfde moment als
+   de schil: een overgang tussen twee percentages van een container die zelf
+   meegroeit is geen overgang maar een sprong. FloatAxe zet `--axe-notch-b`
+   uit dezelfde `notchMaten` waarmee het venster wordt gezet, dus het is
+   hetzelfde getal — alleen eentje waar de browser mee kan rekenen. De
+   terugval op 100% houdt de notch heel zonder die variabele (ontwerpmodus). */
+html[data-axe-notch] .axe-ov {
+  width: calc(var(--axe-notch-b, 100%) - 2 * var(--axe-notch-schouder));
+}
 html[data-axe-notch] .axe-ov__handvat { width: calc(100vw - 2 * var(--axe-notch-schouder)); }
 html[data-axe-notch] .axe-ov { border-left-color: transparent; border-right-color: transparent; }
 .axe-ov::after {
@@ -1351,4 +1365,92 @@ button.axe-ov__pil { cursor: pointer; }
   .axe-ov__compact .axe-ov__c-kaart::after, .axe-ov__compact .axe-ov__c-pil::after,
   .axe-ov__glinster i, .axe-ov__blob { animation: none !important; }
   .axe-ov__compact .axe-ov__vlak, .axe-ov__c-pil, .axe-ov__ico, .axe-ov__c-knop { transition: none !important; }
+}
+
+
+/* ── De pil: de notch in rust (Luka, 1 dec 2026) ─────────────────────────── */
+/**
+ * Waarom dit bestaat.
+ *
+ * De rusttoestand was de hele strook: 80px hoog, minstens 900 breed, vijf
+ * knoppen en een statuswoord, altijd hetzelfde. Dat is geen notch maar een
+ * balk — en een balk die altijd alles toont heeft geen rust, want er is geen
+ * verschil te zien tussen "er gebeurt niets" en "er gebeurt iets".
+ *
+ * In rust is hij nu de maat van een echte MacBook-notch (190x34, zie
+ * PIL_BREEDTE/PIL_HOOGTE). Luka werkt op een iMac en een Mac mini, waar geen
+ * fysieke notch zit: de pil is er zelf een.
+ *
+ * Er blijft precies twee dingen staan: het gezicht van AXE, en een getal als
+ * er iets op hem wacht. Het getal houdt zijn kleur (`--axe-ov__leven--wacht`
+ * is amber) — kleur in letters, niet in vlakken.
+ *
+ * De onderhoeken worden ronder in plaats van minder rond: 17px op 34px hoog
+ * is een halve cirkel, en dát is wat een notch van een afgesneden balk
+ * onderscheidt.
+ */
+.axe-ov {
+  transition:
+    width var(--axe-notch-veer) cubic-bezier(0.22, 1, 0.36, 1),
+    min-height var(--axe-notch-veer) cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius var(--axe-notch-veer) ease;
+}
+html[data-axe-notch][data-axe-notch-stand='pil'] {
+  --axe-notch-radius: 17px;
+}
+html[data-axe-notch-stand='pil'] .axe-ov {
+  --axe-notch-radius: 17px;
+  /* Min de schouders: die staan bínnen het venster (zie de notitie bij
+     `--axe-notch-schouder`), dus een pil die de volle 190px pakt steekt er
+     aan de rechterkant precies een schouderbreedte buiten. Gemeten op
+     1 dec: left 10, right 200 in een venster van 190. */
+  width: calc(var(--axe-notch-pil-b, 190px) - 2 * var(--axe-notch-schouder));
+  min-height: var(--axe-notch-pil-h, 34px);
+}
+html[data-axe-notch-stand='pil'] .axe-ov__top {
+  /* Flex in plaats van het raster van drie kolommen (1fr auto 1fr).
+     Een item op `display: none` doet niet mee aan de plaatsing in een grid,
+     dus met de icoongroepen weg schoof het hart naar kolom 1 en stond de bol
+     40px links van het midden (gemeten 1 dec: bolmidden 55, vensterrmidden
+     95). Het raster centreert alleen zolang er links en rechts iets staat. */
+  display: flex;
+  justify-content: center;
+  min-height: var(--axe-notch-pil-h, 34px);
+  padding: 0 calc(10px * var(--axe-notch-scale));
+  gap: calc(6px * var(--axe-notch-scale));
+}
+/* De knoppen links en rechts passen niet in 34px en hebben in rust ook geen
+   werk: je gaat er met de muis op, of je klikt, en dan is de strook er. */
+html[data-axe-notch-stand='pil'] .axe-ov__icons,
+html[data-axe-notch-stand='pil'] .axe-ov__claude,
+html[data-axe-notch-stand='pil'] .axe-ov__leven-woord {
+  display: none;
+}
+/**
+ * Het gezicht is op 34px getekend, en de pil is 34px hoog: zonder ingrijpen
+ * raakt het precies de boven- en onderrand (gemeten 1 dec: svg-onderkant op
+ * 34,1px in een pil van 34).
+ *
+ * Dit moet via de MAAT van de svg en niet via `transform: scale()` op de
+ * knop. De bol ademt (`axe-ov-adem`, en vier andere per toestand), en die
+ * keyframes zetten `transform`. Een lopende animatie wint in de cascade van
+ * een gewone declaratie, dus een statische schaal op `.axe-ov__blob` wordt
+ * elk frame overschreven en doet niets — hij leek te werken tot de meting
+ * zei dat het gezicht nog steeds 35px was. Op de svg raken we de animatie
+ * niet aan: de knop blijft ademen, het gezicht erin is alleen kleiner.
+ */
+html[data-axe-notch-stand='pil'] .axe-ov__blob svg {
+  width: calc(21px * var(--axe-notch-scale));
+  height: calc(21px * var(--axe-notch-scale));
+}
+html[data-axe-notch-stand='pil'] .axe-ov__hart {
+  gap: calc(4px * var(--axe-notch-scale));
+}
+/* Sterretjes uit: op 190x34 staan ze zo dicht op elkaar dat het ruis wordt in
+   plaats van een detail dat je pas ziet als je kijkt. */
+html[data-axe-notch-stand='pil'] .axe-ov__stars {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .axe-ov { transition: none; }
 }
