@@ -10,6 +10,7 @@ mod omzetten;
 #[cfg(desktop)]
 mod notchknoppen;
 mod gesture_lock;
+mod scherm_slot;
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -1041,6 +1042,7 @@ pub fn run() {
         gesture_lock::gesture_lock_load,
         gesture_lock::gesture_lock_save,
         gesture_lock::gesture_lock_clear,
+        scherm_slot::scherm_op_slot,
     ]);
     #[cfg(not(desktop))]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -1085,6 +1087,14 @@ pub fn run() {
         .plugin(gesture_lock::plugin())
         .setup(|app| {
             let handle = app.handle().clone();
+
+            /* Zit het scherm op slot? (1 dec 2026)
+               Een eigen draad die elke 1,5 s kijkt en alleen een verandering
+               meldt. Zonder deze meting wist AXE nergens dat het scherm
+               vergrendeld was, en dan kan "praten terwijl het op slot zit"
+               geen grens kennen: de webview zou niet weten wanneer hij hoort
+               te beperken. Zie scherm_slot.rs en domain/voice/opSlotBeleid.ts. */
+            scherm_slot::start(app.handle().clone());
 
             // ── Waarom de vervaging hier zit en niet in CSS ──────────────
             //

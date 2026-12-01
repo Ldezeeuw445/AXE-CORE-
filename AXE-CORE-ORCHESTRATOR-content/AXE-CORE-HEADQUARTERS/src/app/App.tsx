@@ -199,6 +199,13 @@ export default function App() {
     import('@/application/system/axeBootstrap')
       .then(({ runAxeBootstrap }) => runAxeBootstrap())
       .catch((e) => console.error('[AXE] opstartroutine niet geladen', e));
+    /* Zit het scherm op slot? (1 dec) Zonder deze meting blijft de stand
+       `onbekend`, en dan verandert er niets: geen beperkingen en ook geen
+       microfoon. Stil opvangen is dus goed -- een oudere build zonder het
+       Rust-commando hoort zich te gedragen zoals hij zich altijd gedroeg. */
+    void import('@/infrastructure/gateways/schermSlot')
+      .then(({ startSchermSlot }) => startSchermSlot())
+      .catch(() => undefined);
     if (!isAndroidShellRuntime()) {
       import('@/infrastructure/persistence/pushAanmelding')
         .then(({ herstelAanmelding }) => herstelAanmelding())
