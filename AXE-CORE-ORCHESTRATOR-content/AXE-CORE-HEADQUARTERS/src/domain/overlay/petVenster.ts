@@ -8,6 +8,8 @@
  * hetzelfde patroon bij de notch.
  */
 
+import type { NotchToestand } from '@/domain/overlay/notchLeven';
+
 /** Vierkant venster; het gezicht zelf is ~150px, de rest is sleepruimte. */
 export const PET_VENSTER_B = 220;
 export const PET_VENSTER_H = 220;
@@ -56,4 +58,34 @@ export function petPlek(scherm: PetScherm): { x: number; y: number } {
 /** Klik of sleep? Alleen de afstand telt; de pagina meet, deze beslist. */
 export function isSleep(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= PET_SLEEP_DREMPEL;
+}
+
+/** Hoe vaak de pet de status opvraagt. Dezelfde bronnen als de notch
+ *  (taken + approvals + bereikbaarheid), maar alleen als aantallen — de pet
+ *  toont een gezicht, geen lijst. */
+export const PET_STATUS_MS = 5000;
+
+/**
+ * Dezelfde vertaling als AXE_STEMMING in AxeOverlayNotch: luistert is voor
+ * de pet gewoon rust (hij heeft zelf geen microfoon), denkt telt als werkt,
+ * en onbereikbaar is de enige echte fout die hij kent.
+ */
+export function petStemming(t: NotchToestand): 'rust' | 'werkt' | 'wacht' | 'fout' {
+  switch (t) {
+    case 'werkt':
+    case 'denkt':
+      return 'werkt';
+    case 'wacht':
+      return 'wacht';
+    case 'onbereikbaar':
+      return 'fout';
+    default:
+      return 'rust';
+  }
+}
+
+/** Waar een klik heen gaat: wacht er iets óp Luka, dan meteen naar die
+ *  vraag. Anders naar het gesprek. */
+export function petKlikDoel(t: NotchToestand): 'approvals' | 'chat' {
+  return t === 'wacht' ? 'approvals' : 'chat';
 }

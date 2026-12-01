@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  petKlikDoel,
+  petStemming,
   PET_BLIJ_MS,
   PET_RAND_X,
   PET_RAND_Y,
@@ -86,5 +88,34 @@ describe('petVenster-bedrading', () => {
     const pagina = readFileSync(resolve(SRC, 'presentation/pages/FloatPet.tsx'), 'utf8');
     expect(pagina).toContain('AxeGezicht');
     expect(pagina).toContain('levend');
+  });
+});
+
+describe('pet-status en praten', () => {
+  it('vertaalt de toestand zoals de notch dat doet', () => {
+    expect(petStemming('rust')).toBe('rust');
+    expect(petStemming('luistert')).toBe('rust');
+    expect(petStemming('denkt')).toBe('werkt');
+    expect(petStemming('werkt')).toBe('werkt');
+    expect(petStemming('wacht')).toBe('wacht');
+    expect(petStemming('onbereikbaar')).toBe('fout');
+  });
+
+  it('stuurt een klik naar approvals als er iets op Luka wacht, anders naar de chat', () => {
+    expect(petKlikDoel('wacht')).toBe('approvals');
+    expect(petKlikDoel('werkt')).toBe('chat');
+    expect(petKlikDoel('rust')).toBe('chat');
+  });
+
+  it('deelt de statusbeslissing met de notch (geen eigen oordeel)', () => {
+    const pagina = readFileSync(resolve(SRC, 'presentation/pages/FloatPet.tsx'), 'utf8');
+    expect(pagina).toContain('beoordeelNotch');
+    expect(pagina).toContain("emit('axe-pet:praat'");
+  });
+
+  it('de notch luistert naar de pet en opent het gesprek', () => {
+    const notch = readFileSync(resolve(SRC, 'presentation/pages/FloatAxe.tsx'), 'utf8');
+    expect(notch).toContain("'axe-pet:praat'");
+    expect(notch).toContain("dockTop(true)");
   });
 });

@@ -2,39 +2,97 @@
  * De desktop-pet: het AXE-driehoekje, los op het bureaublad.
  *
  * Eigen randloos transparant venster (zwevendeVensters.ts, type 'pet'), zodat
- * hij óver andere apps heen kan en op elke Space zichtbaar is — iets in de
- * DOM van het hoofdvenster kan dat niet, zoals de notities en de telefoon
- * al eerder bewezen.
+ * hij óver andere apps heen kan en op elke Space zichtbaar is.
  *
  * Gedrag:
- *  - slepen verplaatst hem (OS-sleep, vanaf 6 px — minder is een klik);
- *  - een klik maakt hem even blij;
+ *  - zijn gezicht volgt wat AXE doet: hij pollt dezelfde twee bronnen als de
+ *    notch (open taken en pending approvals) en zet die om via
+ *    beoordeelNotch — dus "werkt", "wacht op jou" en "geen verbinding" zie je
+ *    zonder de app te openen;
+ *  - een klik opent de notch om te praten — wacht er iets óp je, dan meteen
+ *    op die vraag (petKlikDoel);
  *  - dubbelklik haalt het hoofdvenster naar voren;
- *  - zijn plek wordt onthouden (localStorage is gedeeld tussen de vensters).
- *
- * Het gezicht is AxeGezicht met `levend` — hetzelfde ademen, knipperen en
- * rondkijken als de notch, want twee gezichten van AXE die verschillen zou
- * meteen opvallen.
+ *  - rechtsklik geeft een klein menu (praten / openen / verbergen);
+ *  - slepen verplaatst hem (OS-sleep vanaf 6 px); zijn plek en aan/uit-worden
+ *    onthouden.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AxeGezicht, type Stemming } from '@/presentation/components/axe-core/AxeGezicht';
-import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
+import { isTauriRuntime, vpsAuthHeaders, VPS_API_ORIGIN } from '@/infrastructure/config/apiUrl';
+import { listPendingApprovals } from '@/infrastructure/gateways/axeCoreApiService';
+import { beoordeelNotch, type NotchToestand } from '@/domain/overlay/notchLeven';
 import {
   PET_BLIJ_MS,
+  PET_STATUS_MS,
   PET_VENSTER_B,
   PET_VENSTER_H,
   bewaarPetAan,
   isSleep,
+  petKlikDoel,
+  petStemming,
 } from '@/domain/overlay/petVenster';
-import { bewaarFrame } from '@/infrastructure/gateways/zwevendeVensters';
+import { bewaarFrame, openZwevend } from '@/infrastructure/gateways/zwevendeVensters';
+
+/** Aantal lopende taken, mét of de VPS antwoordde — een lege lijst en een
+ *  dode server mogen er niet hetzelfde uitzien (dezelfde les als bij de
+ *  notch: "niets te doen" naast een uur oude data is de ergste melding). */
+async function telOpenTaken(): Promise<{ ok: boolean; n: number }> {
+  try {
+    const url = `${VPS_API_ORIGIN}/tasks?limit=12`;
+    const r = await fetch(url, { headers: { ...vpsAuthHeaders(url) } });
+    if (!r.ok) return { ok: false, n: 0 };
+    const data = (await r.json()) as { tasks?: Array<{ status?: string }> };
+    const n = (data.tasks || []).filter((t) => /running|queued|active|in_progress|waiting/i.test(String(t.status || ''))).length;
+    return { ok: true, n };
+  } catch {
+    return { ok: false, n: 0 };
+  }
+}
+
+/** Ook approvals: ok=false betekent "weet het niet", niet "niets open". */
+async function telApprovals(): Promise<{ ok: boolean; n: number }> {
+  try {
+    return { ok: true, n: (await listPendingApprovals(12)).length };
+  } catch {
+    return { ok: false, n: 0 };
+  }
+}
 
 export default function FloatPet() {
-  const [stemming, zetStemming] = useState<Stemming>('rust');
+  const [blij, zetBlij] = useState(false);
+  const [toestand, zetToestand] = useState<NotchToestand>('rust');
+  const [uitleg, zetUitleg] = useState('AXE');
+  const [menu, zetMenu] = useState<{ x: number; y: number } | null>(null);
   const blijTimer = useRef<number | null>(null);
+  const toestandRef = useRef<NotchToestand>('rust');
   /* Waar de aanwijzer neerkwam, en of het inmiddels een sleep is. Start de
    * OS-sleep eenmaal, dan neemt macOS het over tot de knop losgaat. */
   const neer = useRef<{ x: number; y: number } | null>(null);
   const aanHetSlepen = useRef(false);
+
+  useEffect(() => { toestandRef.current = toestand; }, [toestand]);
+
+  /* De statuspoll. Bewust dezelfde beslissing (beoordeelNotch) als de notch,
+   * zodat pet en notch nooit twee verschillende verhalen vertellen. */
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      const [taken, approvals] = await Promise.all([telOpenTaken(), telApprovals()]);
+      if (stop) return;
+      const leven = beoordeelNotch({
+        luistert: false,
+        denkt: false,
+        bereikbaar: taken.ok && approvals.ok,
+        approvals: approvals.n,
+        taken: taken.n,
+      });
+      zetToestand(leven.toestand);
+      zetUitleg(leven.uitleg);
+    };
+    void tick();
+    const id = window.setInterval(() => { void tick(); }, PET_STATUS_MS);
+    return () => { stop = true; window.clearInterval(id); };
+  }, []);
 
   useEffect(() => {
     document.documentElement.style.background = 'transparent';
@@ -71,11 +129,11 @@ export default function FloatPet() {
   }, []);
 
   const klikBlij = () => {
-    zetStemming('klaar');
+    zetBlij(true);
     if (blijTimer.current !== null) window.clearTimeout(blijTimer.current);
     blijTimer.current = window.setTimeout(() => {
       blijTimer.current = null;
-      zetStemming('rust');
+      zetBlij(false);
     }, PET_BLIJ_MS);
   };
 
@@ -100,11 +158,40 @@ export default function FloatPet() {
     } catch { /* hoofdvenster is er niet of weigert: dan niet */ }
   };
 
+  /**
+   * Praten via de notch — die heeft het gesprek, de stem en de approvals al;
+   * een tweede chat in de pet zou een tweede waarheid worden. De pet stuurt
+   * een event, FloatAxe klapte open op de juiste tab. De vertraging dekt het
+   * geval dat het notch-venster net pas gemaakt is en zijn listener nog moet
+   * aanzetten.
+   */
+  const praatMetAxe = async () => {
+    if (!isTauriRuntime()) return;
+    const doel = petKlikDoel(toestandRef.current);
+    try {
+      await openZwevend('axe');
+      const { emit } = await import('@tauri-apps/api/event');
+      window.setTimeout(() => { void emit('axe-pet:praat', doel); }, 600);
+    } catch { /* dan blijft het bij het blije gezichtje */ }
+  };
+
+  const verstop = async () => {
+    zetMenu(null);
+    bewaarPetAan(false);
+    if (!isTauriRuntime()) return;
+    try {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      await getCurrentWindow().close();
+    } catch { /* dan blijft hij staan */ }
+  };
+
+  const stemming: Stemming = blij ? 'klaar' : petStemming(toestand);
+
   return (
     <div
       role="img"
-      aria-label="AXE desktop pet"
-      title="Drag to move · double-click to open AXE"
+      aria-label={`AXE desktop pet — ${uitleg}`}
+      title={`${uitleg} · Click to talk · double-click to open AXE`}
       style={{
         width: '100vw',
         height: '100vh',
@@ -112,12 +199,15 @@ export default function FloatPet() {
         alignItems: 'center',
         justifyContent: 'center',
         background: 'transparent',
-        cursor: aanHetSlepen.current ? 'grabbing' : 'grab',
+        cursor: 'grab',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         touchAction: 'none',
+        position: 'relative',
       }}
       onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        zetMenu(null);
         neer.current = { x: e.clientX, y: e.clientY };
         aanHetSlepen.current = false;
       }}
@@ -132,12 +222,63 @@ export default function FloatPet() {
         const wasSleep = aanHetSlepen.current;
         neer.current = null;
         aanHetSlepen.current = false;
-        if (!wasSleep) klikBlij();
+        if (wasSleep) return;
+        klikBlij();
+        void praatMetAxe();
       }}
       onPointerCancel={() => { neer.current = null; aanHetSlepen.current = false; }}
       onDoubleClick={() => { void openHoofdvenster(); }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        zetMenu({ x: e.clientX, y: e.clientY });
+      }}
     >
       <AxeGezicht stemming={stemming} size={150} label="AXE" levend fase={0.7} />
+      {menu && (
+        <div
+          role="menu"
+          aria-label="Pet menu"
+          style={{
+            position: 'fixed',
+            left: Math.min(menu.x, PET_VENSTER_B - 150),
+            top: Math.min(menu.y, PET_VENSTER_H - 110),
+            background: 'rgba(16,19,25,0.96)',
+            border: '1px solid rgba(255,255,255,0.14)',
+            borderRadius: 10,
+            padding: 4,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            zIndex: 10,
+          }}
+        >
+          {[
+            { id: 'praat', label: 'Talk to AXE', doe: () => { zetMenu(null); void praatMetAxe(); } },
+            { id: 'open', label: 'Open AXE Core', doe: () => { zetMenu(null); void openHoofdvenster(); } },
+            { id: 'weg', label: 'Hide pet', doe: () => { void verstop(); } },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitem"
+              onClick={item.doe}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'rgba(255,255,255,0.88)',
+                fontSize: 12,
+                textAlign: 'left',
+                padding: '6px 10px',
+                borderRadius: 7,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
