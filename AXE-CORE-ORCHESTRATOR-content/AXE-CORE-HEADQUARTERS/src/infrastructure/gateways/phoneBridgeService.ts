@@ -117,7 +117,7 @@ export interface PhoneResult {
   stdout?: string;
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(path: string, init?: RequestInit, wachtMs = 90_000): Promise<T> {
   const res = await fetch(`${BRIDGE_URL}${path}`, {
     ...init,
     headers: {
@@ -127,7 +127,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     },
     // uiautomator on a busy page is the slow one; nothing here should ever
     // outlast a chat turn's patience.
-    signal: AbortSignal.timeout(90_000),
+    signal: AbortSignal.timeout(wachtMs),
   });
   const body = await res.json().catch(() => ({ error: res.statusText }));
   if (!res.ok) throw new Error(body?.error ?? `bridge ${res.status}`);
@@ -144,7 +144,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
  */
 export async function phoneDevices(): Promise<{ adb: string | null; devices: PhoneDevice[] }> {
   if (isPhoneDemo()) return demoDevices();
-  return call('/adb/devices');
+  // `adb devices` is direct; 90 s wachten op een brug die er niet is liet de
+  // Device Manager anderhalve minuut op "connecting…" staan (2 dec).
+  return call('/adb/devices', undefined, 8_000);
 }
 
 export async function phoneIsReady(): Promise<boolean> {

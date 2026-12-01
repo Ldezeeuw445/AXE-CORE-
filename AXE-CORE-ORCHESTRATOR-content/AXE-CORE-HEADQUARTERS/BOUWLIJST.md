@@ -1,7 +1,7 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 102 gebouwd maar nog niet bewezen, 42 open (van 225).
+**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 104 gebouwd maar nog niet bewezen, 42 open (van 227).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
@@ -9,7 +9,7 @@ Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datu
 |---|---|---|---|
 | Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (4%) | 20 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
-| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 32 | 6 |
+| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 34 | 6 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
 | Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (16%) | 24 | 17 |
 | 1 — Tabs kloppend maken | 4 (57%) | 0 | 3 |
@@ -241,7 +241,19 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       over de achtergrond en was Home het hele scherm. Terug zoals het was,
       tot de Device Manager echt beter wordt.
 - [ ] **De Device Manager echt veel beter** (Luka: "uiteindelijk sowieso"). Eerst
-      samen bepalen wat dat is.
+      samen bepalen wat dat is. 2 dec Luka: "Portal erin en sneller laden" -- zie hieronder.
+- [~] **Portal in de Device Manager** (2 dec): hetzelfde Portal-paneel als /portal
+      (`PortalPaneel`, één component), breed rechts bovenaan, op telefoonmaat
+      boven het toestelbeeld. In de preview gezien op 1440 px en Galaxy-maat.
+      Bewezen als Luka vanuit de Device Manager iets naar de Mac gooit.
+- [~] **Device Manager sneller** (2 dec): de 1,5 s-verversing liep met
+      setInterval, ook als de vorige ronde nog liep -- rondes stapelden op de brug
+      (elk tot 90 s). Nu `startSchermLus`: 1,5 s ná elke ronde, nooit twee
+      tegelijk, stil als het venster verborgen is. Foto en elementen tegelijk
+      gevraagd i.p.v. na elkaar; schermmaat niet meer vóór het eerste scherm;
+      toestellenlijst geeft na 8 s op i.p.v. 90 s; de lockscreen-glance laadt pas
+      na het eerste scherm. Niet gemeten tegen de echte brug (cloud); bewezen als
+      de pagina op de Mac/Samsung merkbaar sneller het scherm toont.
 - [~] **Telefoon-update vanzelf** (19 nov): ophalen via SSH, bouwkopie altijd op
       main, npm gevonden (`android_bijwerken.py`). Alleen de Mac mini heeft de
       sleutel van de telefoon-app; bewezen als daar "updated" komt.
