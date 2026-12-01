@@ -25,11 +25,11 @@
 
 export type StrategyId =
   | 'mean-reversion' | 'trend-follow' | 'pdh' | 'golden-pocket' | 'fib-retracement'
-  | 'smc-structure' | 'volumetric-ob' | 'ifvg' | 'crew-hybrid';
+  | 'smc-structure' | 'volumetric-ob' | 'ifvg' | 'orb' | 'crew-hybrid';
 
 export const DISTINCT_STRATEGIES: ReadonlySet<StrategyId> = new Set([
   'mean-reversion', 'trend-follow', 'pdh', 'golden-pocket', 'fib-retracement',
-  'smc-structure', 'volumetric-ob', 'ifvg',
+  'smc-structure', 'volumetric-ob', 'ifvg', 'orb',
 ]);
 
 export type StrategySignal = 'buy' | 'sell' | 'hold';
@@ -136,6 +136,90 @@ function pdhSignal(s: StrategySeries, i: number): StrategySignal {
   if (prevClose <= pdh && c > pdh) return 'buy';
   if (prevClose >= pdl && c < pdl) return 'sell';
   return 'hold';
+}
+
+/* ── ORB: opening-range breakout op de New Yorkse opening ─────────────────
+ *
+ * Overgenomen uit de day-trader-skill (trader-scanner / trader-entry): de
+ * opening range is 09:30–09:45 New Yorkse tijd, en de instap is de EERSTE
+ * candle die erboven (buy) of eronder (sell) SLUIT — een lont erdoorheen telt
+ * niet. Eén keer per dag: na de eerste uitbraak is de setup verbruikt, ook als
+ * de prijs daarna terugvalt en opnieuw uitbreekt. Alleen tot 11:30: wat later
+ * uitbreekt is geen opening-uitbraak meer maar gewone middagbeweging.
+ *
+ * Alleen op candles van 15 minuten of korter. Op h1 valt de range samen met
+ * het halve uur ervoor, en dan meet hij iets anders dan hij beweert — 'hold'
+ * is dan het eerlijke antwoord, niet een signaal op een verzonnen range.
+ *
+ * Dezelfde tijden voor goud, indices en dollarparen: dat is het moment dat
+ * het Amerikaanse volume binnenkomt. Of het per paar werkt, beslist het ledger
+ * uit de backtests, niet deze functie. */
+const ORB_START_MIN = 9 * 60 + 30;
+const ORB_END_MIN = 9 * 60 + 45;
+const ORB_LAST_ENTRY_MIN = 11 * 60 + 30;
+
+const nyFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+/** Datum en minuut-van-de-dag in New York, met zomertijd. Null bij een onleesbare tijd. */
+export function nyClock(iso: string | undefined): { date: string; min: number } | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const parts: Record<string, string> = {};
+  for (const p of nyFmt.formatToParts(t)) parts[p.type] = p.value;
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, min: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+function barMinutes(s: StrategySeries, i: number): number | null {
+  for (let j = i; j > 0 && j > i - 5; j--) {
+    const d = (Date.parse(s.times[j]) - Date.parse(s.times[j - 1])) / 60_000;
+    if (Number.isFinite(d) && d > 0) return d;
+  }
+  return null;
+}
+
+/** De opening range van de dag van bar i, of null als die er (nog) niet is. */
+export function openingRange(s: StrategySeries, i: number): { high: number; low: number; date: string } | null {
+  const now = nyClock(s.times[i]);
+  const tf = barMinutes(s, i);
+  if (!now || tf == null || tf > 15) return null;
+  let high = -Infinity, low = Infinity, seen = 0;
+  for (let j = i; j >= 0; j--) {
+    const c = nyClock(s.times[j]);
+    if (!c || c.date !== now.date) break;
+    // Een bar hoort bij de range als hij er helemaal binnen valt (begint op of
+    // na 09:30 en eindigt uiterlijk 09:45). Tijden zijn de START van de bar.
+    if (c.min >= ORB_START_MIN && c.min + tf <= ORB_END_MIN) {
+      high = Math.max(high, s.highs[j]);
+      low = Math.min(low, s.lows[j]);
+      seen += 1;
+    }
+  }
+  // De hele range moet er zijn: met 2 van de 3 m5-bars is het een andere range.
+  if (seen < Math.round(15 / tf) || !(high > low)) return null;
+  return { high, low, date: now.date };
+}
+
+function orbSignal(s: StrategySeries, i: number): StrategySignal {
+  const now = nyClock(s.times[i]);
+  const tf = barMinutes(s, i);
+  if (!now || tf == null) return 'hold';
+  // De bar moet NA de range beginnen en vóór het einde van het instapvenster.
+  if (now.min < ORB_END_MIN || now.min >= ORB_LAST_ENTRY_MIN) return 'hold';
+  const range = openingRange(s, i);
+  if (!range) return 'hold';
+  const side = (c: number): StrategySignal => (c > range.high ? 'buy' : c < range.low ? 'sell' : 'hold');
+  const here = side(s.closes[i]);
+  if (here === 'hold') return 'hold';
+  // Eerste uitbraak van de dag? Elke eerdere slot buiten de range verbruikt de setup.
+  for (let j = i - 1; j >= 0; j--) {
+    const c = nyClock(s.times[j]);
+    if (!c || c.date !== now.date || c.min < ORB_END_MIN) break;
+    if (side(s.closes[j]) !== 'hold') return 'hold';
+  }
+  return here;
 }
 
 function meanReversionSignal(s: StrategySeries, i: number): StrategySignal {
@@ -350,6 +434,7 @@ export function computeStrategySignal(strategy: StrategyId, s: StrategySeries, i
     case 'smc-structure': return smcStructureSignal(s, i);
     case 'ifvg': return ifvgSignal(s, i);
     case 'volumetric-ob': return volumetricObSignal(s, i);
+    case 'orb': return orbSignal(s, i);
     default: return proxySignal(s, i);
   }
 }

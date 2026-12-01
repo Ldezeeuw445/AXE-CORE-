@@ -51,6 +51,7 @@ import {
 import { readAccountRiskSnapshot } from '@/infrastructure/gateways/accountRiskSnapshot';
 import { sizeLotsForRisk } from '@/domain/tradingIntel/positionSizing';
 import { LIVE_REWARD_RISK, LIVE_SL_ATR_MULTIPLE, protectiveLevels } from '@/domain/tradingIntel/strategyLab/tradePlan';
+import { timeMachineVerdict, seedFrom } from '@/domain/tradingIntel/timeMachine';
 import { trailingBreakerThreshold } from '@/domain/tradingIntel/accountRules';
 import { evidencePolicyFor, type EvidencePolicy } from '@/domain/tradingIntel/evidence';
 import { accountEnvironment } from '@/infrastructure/persistence/tradingAccountsService';
@@ -798,11 +799,26 @@ export async function runTradingAgent(input: {
     const plan = protectiveLevels({ side: opensLong ? 'buy' : 'sell', entry: last, atr: atr14 });
     stopLoss = plan.stopLoss;
     takeProfit = plan.takeProfit;
-    const [spec, snap] = await Promise.all([
+    // TIME MACHINE (uit de day-trader-skill): deze stop en dit doel, 2000 keer
+    // nagespeeld op de eigen recente candles. Het ledger koos de strategie op
+    // maanden backtest; dit kijkt of DEZE order in DEZE markt meer dan een
+    // muntworp is. Draait vóór de broker-specificatie en het account-snapshot,
+    // zodat een nee geen MetaAPI-aanroep kost.
+    const tm = timeMachineVerdict({
+      bars, side: opensLong ? 'buy' : 'sell', entry: last, stop: plan.stopLoss, target: plan.takeProfit,
+      seed: seedFrom(`${symbol}|${bars[bars.length - 1]?.t ?? ''}|${input.strategy ?? ''}`),
+    });
+    steps.push(step('risk', tm.allow ? 'Time Machine: OK' : 'Time Machine: blocked', tm.detail, tm.allow ? 1 : 0));
+    if (!tm.allow) blockedByRisk = `Time Machine: ${tm.detail}`;
+    const [spec, snap] = blockedByRisk
+      ? [{ ok: false as const, error: 'skipped' }, { ok: false as const, error: 'skipped' }]
+      : await Promise.all([
       loadInstrumentSpec(orderAccount, symbol),
       readAccountRiskSnapshot(orderAccount, risk),
     ]);
-    if (!spec.ok) {
+    if (!tm.allow) {
+      // De reden staat al in blockedByRisk; spec en snapshot zijn niet opgevraagd.
+    } else if (!spec.ok) {
       blockedByRisk = `Instrument spec unreadable (${spec.error}) — cannot size by risk`;
     } else if (!snap.ok) {
       blockedByRisk = `Account rules unreadable (${snap.error}) — refusing to open blind`;
