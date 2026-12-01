@@ -85,6 +85,16 @@ export interface TradingAccount {
   liveFrameworks?: FrameworkId[];
   /** Mag een framework meedingen op een instrument dat het maar gedeeltelijk dekt (TradingAgents buiten aandelen)? */
   allowPartialCoverage?: boolean;
+  /**
+   * Welke broker. Ontbreekt = MetaAPI (MT4/MT5), zoals elk account van vóór dit
+   * veld. 'alpaca' = Amerikaanse aandelen; dan is `accountId` de API key id en
+   * `token` de secret.
+   */
+  provider?: 'metaapi' | 'alpaca';
+  /** Alleen Alpaca: false = live geld. Ontbreekt = paper. */
+  paper?: boolean;
+  /** Alleen Alpaca: de aandelen die de scan bekijkt. Ontbreekt = de standaardlijst. */
+  stockUniverse?: string[];
   addedAt: string;
 }
 
@@ -263,15 +273,61 @@ export async function addAccount(input: {
   return persist(next);
 }
 
+/**
+ * Een Alpaca-account erbij. Het wordt NOOIT het actieve account: "actief"
+ * schrijft metaapi_config, en dat lezen de grafiek, de handmatige order en
+ * twintig andere plekken als MetaAPI-sleutel. Een Alpaca-sleutel daarin zou
+ * elke MetaAPI-aanroep laten falen. Handelen doet het via `enabled`, zoals
+ * elk tweede account: de autopilot geeft elk ingeschakeld account zijn eigen
+ * beslissing.
+ *
+ * Paper tenzij `paper: false` expliciet gezegd wordt.
+ */
+export async function addAlpacaAccount(input: {
+  label: string;
+  keyId: string;
+  secret: string;
+  paper?: boolean;
+  stockUniverse?: string[];
+}): Promise<AccountsState> {
+  const keyId = input.keyId.trim();
+  const secret = input.secret.trim();
+  if (!keyId || !secret) throw new Error('Alpaca needs both the API key id and the secret');
+  const state = await getAccounts();
+  if (state.accounts.some(a => a.accountId === keyId)) {
+    throw new Error('this Alpaca key is already in the list');
+  }
+  const universe = (input.stockUniverse ?? []).map(s => s.trim().toUpperCase()).filter(Boolean);
+  const account: TradingAccount = {
+    id: uid(),
+    label: input.label.trim() || (input.paper === false ? 'Alpaca live' : 'Alpaca paper'),
+    token: secret,
+    accountId: keyId,
+    region: 'new-york',
+    provider: 'alpaca',
+    paper: input.paper !== false,
+    ...(universe.length ? { stockUniverse: universe } : {}),
+    enabled: true,
+    addedAt: new Date().toISOString(),
+  };
+  return persist({ ...state, accounts: [...state.accounts, account] });
+}
+
+export function isAlpacaAccount(a: Pick<TradingAccount, 'provider'>): boolean {
+  return a.provider === 'alpaca';
+}
+
 export async function removeAccount(id: string): Promise<AccountsState> {
   const state = await getAccounts();
   const remaining = state.accounts.filter(a => a.id !== id);
   const wasActive = state.activeId === id;
+  // Alleen een MetaAPI-account kan actief worden — zie addAlpacaAccount.
+  const opvolger = remaining.find(a => !isAlpacaAccount(a));
   const next: AccountsState = {
     accounts: remaining,
-    activeId: wasActive ? remaining[0]?.id ?? null : state.activeId,
+    activeId: wasActive ? opvolger?.id ?? null : state.activeId,
   };
-  if (wasActive && remaining[0]) await pointMetaApiAt(remaining[0]);
+  if (wasActive && opvolger) await pointMetaApiAt(opvolger);
   return persist(next);
 }
 
@@ -320,11 +376,17 @@ export async function activateAccount(id: string): Promise<AccountsState> {
   const state = await getAccounts();
   const account = state.accounts.find(a => a.id === id);
   if (!account) return state;
+  if (isAlpacaAccount(account)) {
+    throw new Error('an Alpaca account trades when enabled; it cannot be the active MetaAPI account');
+  }
   await pointMetaApiAt(account);
   return persist({ ...state, activeId: id });
 }
 
 async function pointMetaApiAt(account: TradingAccount): Promise<MetaApiConfig> {
+  // Laatste slot op de deur: een Alpaca-sleutel in metaapi_config breekt elke
+  // MetaAPI-aanroep in de app, ook als een nieuwe aanroeper de check vergeet.
+  if (isAlpacaAccount(account)) throw new Error('refusing to write an Alpaca key into metaapi_config');
   return saveMetaApiConfig({
     token: account.token,
     accountId: account.accountId,
@@ -390,15 +452,34 @@ export function selectTradeable(accounts: TradingAccount[]): MetaApiConfig[] {
     if (!(a.enabled && a.token && a.accountId)) continue;
     if (seen.has(a.accountId)) continue;
     seen.add(a.accountId);
-    out.push({
-      token: a.token,
-      accountId: a.accountId,
-      region: a.region,
-      enabled: true,
-      updatedAt: a.addedAt,
-    });
+    out.push(accountConfig(a));
   }
   return out;
+}
+
+/**
+ * Eén account als de config die de brokerlaag leest.
+ *
+ * Dit stond op zes plekken met de hand uitgeschreven (token, accountId,
+ * region). Toen Alpaca erbij kwam viel `provider` op elk van die plekken weg,
+ * en dan stuurt de scorekaart een Alpaca-sleutel naar MetaAPI — een 404 die
+ * MetaAPI meetelt voor de throttle die de echte accounts platlegt. Eén functie,
+ * zodat een volgend veld niet weer zes keer vergeten kan worden.
+ */
+export function accountConfig(
+  a: Pick<TradingAccount, 'token' | 'accountId' | 'region' | 'addedAt' | 'provider' | 'paper' | 'stockUniverse'>,
+  updatedAt: string = a.addedAt,
+): MetaApiConfig {
+  return {
+    token: a.token,
+    accountId: a.accountId,
+    region: a.region,
+    enabled: true,
+    updatedAt,
+    ...(a.provider ? { provider: a.provider } : {}),
+    ...(a.provider === 'alpaca' ? { paper: a.paper !== false } : {}),
+    ...(a.stockUniverse?.length ? { stockUniverse: a.stockUniverse } : {}),
+  };
 }
 
 /** Which experiment round an account belongs to. Unset means run-1. */
@@ -449,9 +530,7 @@ export async function accountEnvironment(accountId: string): Promise<{
     return { env: hit.env, source: hit.env ? 'broker' : 'unknown' };
   }
   if (!row) return { env: null, source: 'unknown' };
-  const info = await metaApiAccountInfoFor({
-    token: row.token, accountId: row.accountId, region: row.region, enabled: true, updatedAt: row.addedAt,
-  }).catch(() => null);
+  const info = await metaApiAccountInfoFor(accountConfig(row)).catch(() => null);
   const env = info?.ok ? environmentFromBrokerTradeMode(info.info.tradeMode) : null;
   if (info?.ok) brokerEnvCache.set(accountId, { at: Date.now(), env });
   return { env, source: env ? 'broker' : 'unknown' };

@@ -80,12 +80,21 @@ async function prijsRekeningVoor(sym: string): Promise<KandelRekening | null> {
   const kies = async (): Promise<KandelRekening | null> => {
     const standaard = await getMetaApiConfig();
     if (!standaard?.enabled) return null;
+    const rest = await tradeableAccounts().catch(() => []);
+    // Een aandeel uit de lijst van een Alpaca-account wordt door dat account
+    // geprijsd, ook als het standaard-MT5-account een gelijknamig CFD voert:
+    // de order gaat naar Alpaca, dus de koers moet ook van Alpaca komen.
+    for (const a of rest) {
+      if (a.provider !== 'alpaca') continue;
+      if (await accountSupportsSymbol(a, vraag).catch(() => false)) {
+        return { token: a.token, accountId: a.accountId, provider: 'alpaca', paper: a.paper };
+      }
+    }
     if (await accountSupportsSymbol(standaard, vraag).catch(() => true)) {
       return { token: standaard.token, accountId: standaard.accountId, region: standaard.region };
     }
-    const rest = await tradeableAccounts().catch(() => []);
     for (const a of rest) {
-      if (a.accountId === standaard.accountId) continue;
+      if (a.accountId === standaard.accountId || a.provider === 'alpaca') continue;
       if (await accountSupportsSymbol(a, vraag).catch(() => false)) {
         return { token: a.token, accountId: a.accountId, region: a.region };
       }
