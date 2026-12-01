@@ -14,8 +14,8 @@ describe('registry', () => {
   it('kent elke strategie die een kleur heeft, en niets meer', () => {
     expect(STRATEGY_CAPABILITIES.map(c => c.id).sort()).toEqual(Object.keys(STRATEGY_COLORS).sort());
   });
-  it('negentien geïmplementeerd, drie placeholders', () => {
-    expect(STRATEGY_CAPABILITIES.filter(c => c.implemented)).toHaveLength(19);
+  it('twintig geïmplementeerd, drie placeholders', () => {
+    expect(STRATEGY_CAPABILITIES.filter(c => c.implemented)).toHaveLength(20);
     expect(STRATEGY_CAPABILITIES.filter(c => c.kind === 'placeholder').map(c => c.id))
       .toEqual(['pa:impulse-pullback', 'pa:bos-retest', 'pa:liquidity-sweep']);
   });

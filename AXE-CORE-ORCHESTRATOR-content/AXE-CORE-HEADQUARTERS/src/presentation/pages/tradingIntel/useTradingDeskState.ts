@@ -110,6 +110,7 @@ export const STRATEGIES = [
   { id: 'golden-pocket', label: 'Golden Pocket', detail: '0.618–0.65 zone', backtestable: true },
   { id: 'mean-reversion', label: 'Mean Reversion', detail: 'RSI extremes + Bollinger', backtestable: true },
   { id: 'trend-follow', label: 'Trend Follow', detail: 'SMA20/50 cross + momentum', backtestable: true },
+  { id: 'orb', label: 'Opening Range Breakout', detail: 'First close outside 09:30–09:45 New York, m15 or shorter', backtestable: true },
   { id: 'crew-hybrid', label: 'Crew Hybrid', detail: 'Chart + research desk combined', backtestable: false },
 ] as const;
 
