@@ -7,13 +7,12 @@
  * altijd — die vragen horen bij hun eigen resolver, en een scène die niet
  * bij de vraag hoort is erger dan geen scène.
  *
- * Zonder gepubliceerd Spline-adres (scene3d.SCENE3D_TABEL, url: null) geeft
- * de resolver null terug: dan blijft het bij een eerlijk chatantwoord in
- * plaats van een leeg of fout vak.
+ * Sinds 2 dec tekent AXE Core de scènes zelf (Three.js); de projectie draagt
+ * alleen het scène-id (data.scene), geen adres.
  */
 import type { ProjectionPayload } from '@/domain/sphere/projectionTypes';
-import { scene3dById, scene3dGepubliceerd } from '@/domain/sphere/scene3d';
-import type { Scene3dDef } from '@/domain/sphere/scene3d';
+import { scene3dById } from '@/domain/sphere/scene3d';
+import type { Scene3dId } from '@/domain/sphere/scene3d';
 
 function id(): string {
   return `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -36,7 +35,7 @@ const GLOBE_3D_RE = /\b(northsea|routes?|handelsroutes?)\b/i;
 const CORE_RE = /\b(core|bol|orb|sphere)\b/i;
 
 /** Welke vaste scène de vraag bedoelt; null = geen scènevraag. */
-export function kiesScene3d(text: string): Scene3dDef['id'] | null {
+export function kiesScene3d(text: string): Scene3dId | null {
   const t = text.trim();
   if (!VRAAG_RE.test(t)) return null;
   if (ANDERE_PROJECTIE_RE.test(t)) return null;
@@ -58,23 +57,19 @@ export function wantsScene3d(text: string): boolean {
   return kiesScene3d(text) != null;
 }
 
-/**
- * De projectie voor een scènevraag, of null als die scène nog niet
- * gepubliceerd is. Null is bewust géén fallback naar kaart of grafiek:
- * liever eerlijk "die scène staat nog niet klaar" dan iets anders tonen.
- */
+/** De projectie voor een scènevraag; null = geen scènevraag (géén fallback naar kaart of grafiek). */
 export function resolveScene3d(text: string): ProjectionPayload | null {
   const keuze = kiesScene3d(text);
   if (!keuze) return null;
   const def = scene3dById(keuze);
-  if (!scene3dGepubliceerd(def)) return null;
+  if (!def) return null;
   return {
     id: id(),
     createdAt: Date.now(),
     mode: 'scene3d',
     title: def.titel,
     subtitle: def.omschrijving,
-    mediaUrl: def.url,
+    data: { scene: def.id },
     source: 'director',
   };
 }

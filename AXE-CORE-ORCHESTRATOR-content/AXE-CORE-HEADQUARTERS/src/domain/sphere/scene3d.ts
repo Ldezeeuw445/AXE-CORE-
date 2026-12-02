@@ -1,50 +1,25 @@
 /**
- * Een 3D-scène uit Spline in het vak (26 nov, Luka: "realistisch, echte goeie beelden").
+ * De vaste 3D-scènes van het vak (26 nov, Luka: "realistisch, echte goeie beelden").
  *
- * Spline bouwt scènes in zijn eigen editor (via de Spline-MCP, met Luka's account);
- * een gepubliceerde scène heeft een publiek adres. Alleen die adressen mogen in het
- * vak, zodat er nooit een willekeurige site in een frame op Home komt.
+ * Tot 2 dec waren dit vier gepubliceerde Spline-pagina's in een frame. Op het
+ * gratis plan stond in elke scène rechtsonder "Built with Spline", ze eisten
+ * WebGPU (anders een zwart vak), en in de opstelling stond "AXE" verticaal op
+ * het iMac-scherm omdat Spline de tekst per letter afbrak. Luka, 2 dec: "ja doe
+ * three.js". Nu tekent AXE Core ze zelf met Three.js
+ * (presentation/components/axe-core/sphere/eigenScene/), en staat hier alleen
+ * wat erin hoort: welke scènes er zijn, en de data die erin getekend wordt.
+ *
+ * Een scène wordt aangewezen met zijn id, nooit met een adres: er komt dus geen
+ * willekeurige site meer in een frame op Home, en een verzonnen scène bestaat niet.
  */
-const SPLINE = /^https:\/\/(?:my\.spline\.design\/[A-Za-z0-9_-]+\/?|prod\.spline\.design\/[A-Za-z0-9_-]+\/scene\.splinecode)(?:\?[^\s#]*)?$/;
+import { PLAATSEN } from '@/domain/northsea/plaatsen';
 
-export function isSplineUrl(url: unknown): url is string {
-  return typeof url === 'string' && SPLINE.test(url.trim());
-}
+export type Scene3dId = 'core' | 'northsea-globe' | 'fleet' | 'studio';
 
-/** my.spline.design is een viewerpagina (iframe); .splinecode heeft de viewer nodig. */
-export function splineVorm(url: string): 'pagina' | 'scene' {
-  return /\.splinecode(?:\?|$)/.test(url) ? 'scene' : 'pagina';
-}
-
-/**
- * De vaste scènes uit docs/SPLINE-OPDRACHT.md (26 nov). De adressen ontstaan in
- * de Spline-editor (Spline-MCP, Luka's account) en komen hier als enige plek in
- * de code — de resolver en het podium lezen alleen deze tabel, zodat een scène
- * nooit uit losse prompt-tekst of een verzonnen adres kan ontstaan.
- *
- * url: null = nog niet gepubliceerd. De resolver weigert die scène dan eerlijk
- * in plaats van een leeg of fout vak te tonen.
- *
- * Gebouwd en gepubliceerd 27 nov - 1 dec via de Spline-MCP (gratis plan: elke
- * pagina draagt rechtsonder "Built with Spline"). Wat erin staat moet kloppen,
- * dus per scène waar de inhoud vandaan komt:
- * - core: glazen bol met chromen kern en cyaan ring, ademt in rust. Geen data.
- * - northsea-globe: ALLEEN havens en corridors die op 26 nov in de NorthSea-deals
- *   stonden (northsea_list_deals): rijst Thailand -> Jebel Ali; koper Jebel Ali,
- *   Sohar, Mersin, Novorossiysk -> Duitsland (Hamburg, de enige Duitse haven in de
- *   data); koper Dar es Salaam -> Qinzhou (DEAL-002). Een momentopname, geen live
- *   kaart; "laat de NorthSea-routes zien" zonder 3D/wereldbol blijft de live kaart.
- * - fleet: Mac mini (brein) + iMac, en de drie VPS'en uit ECOSYSTEM/BOUWLIJST:
- *   API-VPS, Strato (Ollama + DAX), Strato MT5-bridge. Lijnen Mac mini-iMac
- *   (Tailscale), Mac mini-API, API-Strato, API-MT5. Geen IP's of hostnamen: de
- *   scène staat op een openbaar adres.
- * - studio: lege productstudio (plint met cyaan rand, twee softboxen). Geen data.
- */
 export interface Scene3dDef {
-  id: 'core' | 'northsea-globe' | 'fleet' | 'studio';
+  id: Scene3dId;
   titel: string;
   omschrijving: string;
-  url: string | null;
 }
 
 export const SCENE3D_TABEL: readonly Scene3dDef[] = [
@@ -52,61 +27,169 @@ export const SCENE3D_TABEL: readonly Scene3dDef[] = [
     id: 'core',
     titel: 'AXE core',
     omschrijving: 'De core-bol op een donkere vloer met studiolicht — de ruststand van het podium.',
-    url: 'https://my.spline.design/axecore-RxPT0m4fMU6JQN1aVzk0RcCS/',
   },
   {
     id: 'northsea-globe',
     titel: 'NorthSea trade corridors',
     omschrijving: 'Wereldbol met de NorthSea-handelsroutes.',
-    url: 'https://my.spline.design/northseaglobe-hrv1ZGHrOKMJiU8rDPezlHku/',
   },
   {
     id: 'fleet',
     titel: 'Macs and servers',
     omschrijving: "De Macs en de drie VPS'en als 3D-opstelling.",
-    url: 'https://my.spline.design/axesetup-XqFAXaRw2OsuHBwsJklLiunW/',
   },
   {
     id: 'studio',
     titel: 'Product studio',
     omschrijving: 'Lege studio voor productbeelden.',
-    url: 'https://my.spline.design/axestudio-s8epk5YgH1ABo3ZMdt5pWub8/',
   },
 ];
+
+export function isScene3dId(x: unknown): x is Scene3dId {
+  return typeof x === 'string' && SCENE3D_TABEL.some((s) => s.id === x);
+}
 
 export function scene3dById(id: string): Scene3dDef | null {
   return SCENE3D_TABEL.find((s) => s.id === id) ?? null;
 }
 
-/** Alleen een scène met een echt gepubliceerd Spline-adres mag het vak in. */
-export function scene3dGepubliceerd(def: Scene3dDef | null): def is Scene3dDef & { url: string } {
-  return def != null && typeof def.url === 'string' && isSplineUrl(def.url);
+/** Welke vaste scène een projectie toont (data.scene); null = geen of onbekend. */
+export function scene3dVanPayload(p: { data?: Record<string, unknown> }): Scene3dId | null {
+  const s = p.data?.scene;
+  return isScene3dId(s) ? s : null;
 }
-
-/** De core-scène als podium in rust (Home, geen antwoord of projectie in beeld). */
-export const CORE_SCENE_URL: string | null = (() => {
-  const core = scene3dById('core');
-  return scene3dGepubliceerd(core) ? core.url : null;
-})();
 
 /**
  * Het podium in rust: de core-scène staat achter de tegels zolang er geen antwoord
  * of projectie is en niemand praat. Praat Luka of AXE, dan komt de canvas-bol terug,
- * want die volgt de microfoon en het afspeelniveau; de Spline-scène doet dat niet.
+ * want die volgt de microfoon en het afspeelniveau; de core-scène doet dat niet.
  *
- * `laden`: het frame mag er staan (blijft staan tijdens een spraakbeurt, zodat de
- * scène niet bij elke beurt opnieuw laadt). Alleen bij een volle podiumkracht:
- * op een zwakke GPU of met reduced-motion blijft het plat.
+ * `laden`: de scène mag er staan (blijft staan tijdens een spraakbeurt, zodat hij
+ * niet bij elke beurt opnieuw opbouwt; verborgen tekent hij niet). Alleen bij een
+ * volle podiumkracht: op een zwakke GPU of met reduced-motion blijft het plat.
+ *
+ * Geen WebGPU-eis meer: dat was Spline's eis. De eigen scène heeft WebGL nodig,
+ * en zonder WebGL is de kracht al 'plat' (podiumKrachtVan).
  */
 export function rustScene(input: {
   heeftInhoud: boolean;
   spraakActief: boolean;
   kracht: 'vol' | 'licht' | 'plat';
-  /** Alleen 'ja' laadt: de Spline-scènes eisen WebGPU (zie webgpuStandVan). */
-  webgpu: 'ja' | 'nee' | 'onbekend';
-  url?: string | null;
 }): { laden: boolean; zichtbaar: boolean } {
-  const url = input.url === undefined ? CORE_SCENE_URL : input.url;
-  const laden = !!url && isSplineUrl(url) && input.kracht === 'vol' && input.webgpu === 'ja' && !input.heeftInhoud;
+  const laden = input.kracht === 'vol' && !input.heeftInhoud;
   return { laden, zichtbaar: laden && !input.spraakActief };
 }
+
+/* ------------------------------------------------------------------ */
+/* NorthSea-wereldbol                                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * De corridors op de wereldbol: ALLEEN wat op 26 nov in de NorthSea-deals stond
+ * (northsea_list_deals). Een momentopname, geen live kaart; "laat de NorthSea-
+ * routes zien" zonder 3D/wereldbol blijft de live kaart.
+ *
+ * - rijst Thailand -> Jebel Ali. De deal noemt alleen het land; de rijst-
+ *   leveranciers zitten in Bangkok, dus het punt staat daar, met "Thailand" als naam.
+ * - koper Jebel Ali, Sohar, Mersin, Novorossiysk -> Duitsland. Hamburg is de enige
+ *   Duitse haven in de data, dus daar komt de boog aan.
+ * - koper Dar es Salaam -> Qinzhou (DEAL-002).
+ *
+ * Coördinaten komen uit PLAATSEN (domain/northsea/plaatsen.ts), dezelfde lijst als
+ * de NorthSea-kaart: één plek voor waar een haven ligt.
+ */
+export type CorridorProduct = 'rijst' | 'koper';
+
+export interface Corridor {
+  product: CorridorProduct;
+  /** Sleutel in PLAATSEN. */
+  van: string;
+  naar: string;
+  /** Afwijkende naam op de bol (alleen Thailand). */
+  vanLabel?: string;
+}
+
+export const NORTHSEA_CORRIDORS: readonly Corridor[] = [
+  { product: 'rijst', van: 'bangkok', vanLabel: 'Thailand', naar: 'jebel ali' },
+  { product: 'koper', van: 'jebel ali', naar: 'hamburg' },
+  { product: 'koper', van: 'sohar', naar: 'hamburg' },
+  { product: 'koper', van: 'mersin', naar: 'hamburg' },
+  { product: 'koper', van: 'novorossiysk', naar: 'hamburg' },
+  { product: 'koper', van: 'dar es salaam', naar: 'qinzhou' },
+];
+
+export interface GlobePunt {
+  naam: string;
+  /** [lengtegraad, breedtegraad] */
+  lonlat: [number, number];
+}
+
+export interface GlobeBoog {
+  product: CorridorProduct;
+  van: GlobePunt;
+  naar: GlobePunt;
+}
+
+function punt(sleutel: string, label?: string): GlobePunt {
+  const p = PLAATSEN.get(sleutel);
+  if (!p) throw new Error(`NorthSea-plaats ontbreekt: ${sleutel}`);
+  return { naam: label ?? p.naam, lonlat: p.lonlat };
+}
+
+export function northseaBogen(): GlobeBoog[] {
+  return NORTHSEA_CORRIDORS.map((c) => ({ product: c.product, van: punt(c.van, c.vanLabel), naar: punt(c.naar) }));
+}
+
+/** Elke haven één keer, ook als hij begin- én eindpunt is (Jebel Ali). */
+export function northseaHavens(): GlobePunt[] {
+  const gezien = new Map<string, GlobePunt>();
+  for (const b of northseaBogen()) {
+    for (const p of [b.van, b.naar]) if (!gezien.has(p.naam)) gezien.set(p.naam, p);
+  }
+  return [...gezien.values()];
+}
+
+/**
+ * Lengte- en breedtegraad naar een punt op een bol met straal r (y omhoog,
+ * lengtegraad 0 richting +z). Zo ligt de bol in Three.js zoals een atlas.
+ */
+export function lonLatNaarXyz(lon: number, lat: number, r: number): [number, number, number] {
+  const phi = (lat * Math.PI) / 180;
+  const lambda = (lon * Math.PI) / 180;
+  return [r * Math.cos(phi) * Math.sin(lambda), r * Math.sin(phi), r * Math.cos(phi) * Math.cos(lambda)];
+}
+
+/* ------------------------------------------------------------------ */
+/* De opstelling                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * De Macs en de drie VPS'en uit ECOSYSTEM/BOUWLIJST. Geen IP's of hostnamen:
+ * de scène is een plaatje en zo'n plaatje gaat rond (schermdeling, screenshot).
+ */
+export type OpstellingSoort = 'mac-mini' | 'imac' | 'vps';
+
+export interface OpstellingKnoop {
+  id: 'mac-mini' | 'imac' | 'api' | 'strato' | 'mt5';
+  soort: OpstellingSoort;
+  naam: string;
+  rol: string;
+}
+
+export const OPSTELLING_KNOPEN: readonly OpstellingKnoop[] = [
+  { id: 'mac-mini', soort: 'mac-mini', naam: 'Mac mini', rol: 'Brain · local API · planner' },
+  { id: 'imac', soort: 'imac', naam: 'iMac', rol: 'Desk' },
+  { id: 'api', soort: 'vps', naam: 'API VPS', rol: 'Backend · proxy' },
+  { id: 'strato', soort: 'vps', naam: 'Strato', rol: 'Ollama + DAX' },
+  { id: 'mt5', soort: 'vps', naam: 'Strato MT5', rol: 'MT5 bridge' },
+];
+
+export const OPSTELLING_LIJNEN: readonly { van: OpstellingKnoop['id']; naar: OpstellingKnoop['id']; label?: string }[] = [
+  { van: 'mac-mini', naar: 'imac', label: 'Tailscale' },
+  { van: 'mac-mini', naar: 'api' },
+  { van: 'api', naar: 'strato' },
+  { van: 'api', naar: 'mt5' },
+];
+
+/** Wat op het iMac-scherm staat. Eén regel, horizontaal (Spline brak hem per letter af). */
+export const IMAC_SCHERM_TEKST = 'AXE';

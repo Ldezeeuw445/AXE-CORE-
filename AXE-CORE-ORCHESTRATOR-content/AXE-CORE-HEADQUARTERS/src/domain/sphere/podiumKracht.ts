@@ -33,30 +33,3 @@ export function webglBeschikbaar(
     return false;
   }
 }
-
-/**
- * Kan deze webview WebGPU? 'onbekend' zolang de vraag loopt.
- *
- * 1 dec: de gepubliceerde Spline-scènes (my.spline.design) eisen WebGPU. Zonder
- * WebGPU laden ze gewoon (onLoad vuurt) en tonen dan alleen "This scene requires
- * a WebGPU-capable browser." op zwart -- en het podium liet de bol al wegvallen
- * omdat het frame "geladen" was. WebGL zegt hier niets over: een oudere macOS-
- * webview heeft WebGL maar geen WebGPU. Een adapter vragen is de enige echte toets.
- */
-export type WebGpuStand = 'ja' | 'nee' | 'onbekend';
-
-export async function webgpuStandVan(
-  gpu: { requestAdapter: () => Promise<unknown> } | undefined | null,
-  wachtMs = 3000,
-): Promise<Exclude<WebGpuStand, 'onbekend'>> {
-  if (!gpu || typeof gpu.requestAdapter !== 'function') return 'nee';
-  try {
-    const adapter = await Promise.race([
-      gpu.requestAdapter(),
-      new Promise<null>((klaar) => setTimeout(() => klaar(null), wachtMs)),
-    ]);
-    return adapter ? 'ja' : 'nee';
-  } catch {
-    return 'nee';
-  }
-}

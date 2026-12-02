@@ -1,33 +1,31 @@
 /**
- * De core-scène uit Spline als achtergrond van het podium in rust (27 nov).
+ * De core-scène als achtergrond van het podium in rust (27 nov; sinds 2 dec
+ * door AXE Core zelf getekend met Three.js i.p.v. een Spline-frame).
  * Wanneer hij er staat beslist `rustScene` (domain/sphere/scene3d.ts).
  *
- * Een my.spline.design-pagina in een frame met eigen origin: Spline's viewer heeft
- * IndexedDB nodig, en zonder allow-same-origin bleef hij zwart (zie Scene3dProjection).
- * Het frame vangt geen muis: de tegels erboven moeten klikbaar blijven. Pas na het
- * laden plus een korte marge zichtbaar, anders zie je eerst Spline's eigen laadbeeld.
+ * Vangt geen muis: de tegels erboven moeten klikbaar blijven. Verborgen tekent
+ * hij niet (tijdens een spraakbeurt staat de canvas-bol er, die de microfoon volgt).
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { AxeScene } from './eigenScene/AxeScene';
 
-export function RustScene({ url, zichtbaar, onKlaar }: { url: string; zichtbaar: boolean; onKlaar: (klaar: boolean) => void }) {
-  const [geladen, setGeladen] = useState(false);
+export function RustScene({ zichtbaar, onKlaar }: { zichtbaar: boolean; onKlaar: (klaar: boolean) => void }) {
+  const [getekend, setGetekend] = useState(false);
+  const klaar = useCallback(() => setGetekend(true), []);
+  const fout = useCallback(() => setGetekend(false), []);
   useEffect(() => {
-    if (!geladen) return;
-    const t = window.setTimeout(() => onKlaar(true), 1200);
-    return () => { window.clearTimeout(t); onKlaar(false); };
-  }, [geladen, onKlaar]);
-  const toon = geladen && zichtbaar;
+    onKlaar(getekend);
+    return () => onKlaar(false);
+  }, [getekend, onKlaar]);
+  const toon = getekend && zichtbaar;
   return (
-    <iframe
-      title="AXE core"
-      src={url}
-      sandbox="allow-scripts allow-same-origin"
-      onLoad={() => setGeladen(true)}
+    <div
       className="axe-podium-rustscene"
       data-axe-rustscene={toon ? 'zichtbaar' : 'verborgen'}
-      tabIndex={-1}
       aria-hidden
       style={{ opacity: toon ? 1 : 0 }}
-    />
+    >
+      <AxeScene id="core" transparant actief={zichtbaar} onKlaar={klaar} onFout={fout} />
+    </div>
   );
 }

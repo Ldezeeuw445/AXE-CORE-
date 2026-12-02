@@ -1,7 +1,7 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 104 gebouwd maar nog niet bewezen, 42 open (van 227).
+**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 104 gebouwd maar nog niet bewezen, 40 open (van 225).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
@@ -9,7 +9,7 @@ Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datu
 |---|---|---|---|
 | Luka 22 nov -- deze week af: OS3, managers = Grokbot = DAX, NorthSea maakt deals | 1 (4%) | 20 | 2 |
 | Eerst — één doorlopend systeem (audit 19 nov 2026) | 9 (47%) | 10 | 0 |
-| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 34 | 6 |
+| Besproken 9-19 nov -- alles wat Luka vroeg, op één plek | 2 (5%) | 34 | 4 |
 | Nu — AXE als co-founder (Luka, 17 nov 2026) | 4 (36%) | 5 | 2 |
 | Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (16%) | 24 | 17 |
 | 1 — Tabs kloppend maken | 4 (57%) | 0 | 3 |
@@ -322,34 +322,24 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       minder Claude/ChatGPT/Cursor-stoelen (eigen lus + goedkope API's/Ollama
       als basis, stoelen als terugval).
 - [~] **Agenda: de week is leesbaar** (9 nov, `59ad161d`).
-- [~] **3D-vak: echte Spline-scènes, alleen als het gevraagd wordt** (1 dec,
-      SPLINE-OPDRACHT). Vier scènes gebouwd en gepubliceerd via de Spline-MCP
-      (Luka's gratis account, 20 calls/dag; elke pagina draagt "Built with
-      Spline"): de core (glas, chroom, cyaan ring, ademt), de NorthSea-wereldbol
-      (alleen havens en corridors uit de deals van 26 nov), de opstelling (Mac
-      mini, iMac, API-VPS, Strato DAX, Strato MT5; geen IP's) en een lege
-      productstudio. Adressen in de ene tabel `domain/sphere/scene3d.ts`; de
-      resolver (`scene3dResolver.ts`) herkent "laat de core in 3D zien" / "laat
-      de opstelling zien" / "toon de studio" / "de wereldbol" en wordt nu ook
-      door de vraagrouter van Home en notch gebruikt (één herkenning). In rust
-      staat de core-scène achter de tegels in plaats van de canvas-bol; praat
-      iemand, dan komt de bol terug (volgt de microfoon). Bij een scène op
-      verzoek gaat de canvas-bol weg (stak anders door de kaart). IN DE PREVIEW
-      GEZIEN 1 dec op 1440 px (stage-ingang): core in rust, en alle vier op
-      verzoek. Nog niet: gezien in de gebouwde app op de Mac.
-      1 dec (later): de vier my.spline.design-pagina's EISEN WebGPU. Zonder
-      tonen ze op zwart alleen "This scene requires a WebGPU-capable browser"
-      -- en het podium liet de bol al wegvallen zodra het frame "geladen" was.
-      Nu vraagt de app eerst een WebGPU-adapter (`webgpuStandVan`,
-      `useWebGpu`): zonder blijft de canvas-bol staan, en een scène op verzoek
-      zegt in het vak dat dit venster WebGPU mist. Live: PWA draait `a27c293`
-      (bundel gemeten); Mac-build niet te zien vanuit de cloud.
-- [ ] **"AXE" staat verticaal op het iMac-scherm in de Opstelling** (Spline
-      brak de tekst per letter af). Geen Spline-koppeling in de cloudsessie van
-      1 dec -- Luka: in de Spline-editor de tekstlaag op het iMac-scherm
-      selecteren, Auto Width aan (of de breedte groter dan het woord), opnieuw
-      publiceren; het adres blijft gelijk.
-- [ ] **"Built with Spline" weg** = betaald Spline-plan. Luka's beslissing.
+- [~] **3D-vak: vier eigen Three.js-scènes, alleen als het gevraagd wordt**
+      (2 dec, Luka: "ja doe three.js"; vervangt de Spline-scènes van 1 dec).
+      AXE Core tekent ze zelf (`sphere/eigenScene/`, plain three zoals de
+      canvas-bol): de core (glazen bol, chromen kern, ademende cyaan ring op
+      rastervloer), de NorthSea-wereldbol (landstippen; alleen de zes corridors
+      uit de deals van 26 nov, coördinaten uit `northsea/plaatsen.ts`), de
+      opstelling (iMac met "AXE" horizontaal op het scherm, Mac mini, drie
+      VPS'en in een rek, geen IP's) en de lege studio (cyclorama, plint met
+      cyaan rand, twee softboxen met echt licht). Daarmee weg: "Built with
+      Spline", de WebGPU-eis (`useWebGpu`/`webgpuStandVan` verwijderd) en het
+      verticale "AXE". De tabel `domain/sphere/scene3d.ts` kent alleen ids;
+      een marker is `{"mode":"scene3d","scene":"fleet"}`, een adres wordt
+      geweigerd. Rust: de core-scène achter de tegels; praat iemand, dan komt
+      de canvas-bol terug (volgt de microfoon). Max 30 fps, pixelratio <= 1,5,
+      verborgen = niet tekenen. IN DE PREVIEW GEZIEN 2 dec (stage-ingang,
+      1440 px en iPhone 15 Pro-maat): rust en alle vier op verzoek, geen
+      paginafouten. Nog niet: gezien in de gebouwde app op de Mac en in de
+      PWA op de telefoon (daar loopt een scène via dezelfde Scene3dProjection).
 
 ---
 
