@@ -50,7 +50,15 @@ describe('de inschrijving staat in de Keychain, nergens anders', () => {
     // een database staan waar hij hem nooit heeft neergezet.
     const sectie = lees('presentation/components/settings/GezichtInschrijvenSection.tsx');
     expect(sectie).toContain('gezichtBewaren');
-    expect(sectie).not.toContain('localStorage');
+    // Deze regel stond eerst op "geen localStorage in dit bestand". Dat was te
+    // grof: het dagboek van de laatste poging gebruikt localStorage, en dat
+    // hoort ook zo -- het zijn tellingen en een reden, en die horen op deze
+    // machine te blijven. Wat niet mag is biometrie. Dus toetsen we dát, net
+    // als bij saveSetting hieronder, in plaats van het woord te verbieden.
+    const regelsMetOpslag = sectie.split('\n').filter((r) => r.includes('localStorage'));
+    for (const r of regelsMetOpslag) {
+      expect(r, `gezichtsdata in localStorage: ${r.trim()}`).not.toMatch(/monsters|embedding|inschrijving/i);
+    }
     // De schuifjes mogen wel: dat zijn getallen, geen gezicht.
     const regelsMetSave = sectie.split('\n').filter((r) => r.includes('saveSetting'));
     expect(regelsMetSave.length).toBeGreaterThan(0);
@@ -113,5 +121,58 @@ describe('aangesloten in de app', () => {
 
   it('en het inschrijfscherm staat in Settings', () => {
     expect(lees('presentation/pages/SettingsPage.tsx')).toContain('<GezichtInschrijvenSection />');
+  });
+});
+
+describe('het video-element hangt in de pagina', () => {
+  const hook = lees('presentation/hooks/useGezichtUnlock.ts');
+
+  it('hij wordt toegevoegd aan de DOM', () => {
+    // Dit was de fout die het geheel brak (3 dec). `createElement('video')`
+    // zonder `appendChild`: de camera ging wel aan -- groen lampje -- maar een
+    // losgekoppeld element staat niet in de renderboom, dus WebKit levert er
+    // geen frames aan. `videoWidth` blijft 0, `human.detect()` krijgt een leeg
+    // beeld, en vijf seconden later gaat de camera uit zonder iets gezien te
+    // hebben. Het inschrijven werkte wél, want daar is de video een echt
+    // element in de kaart. Dat verschil was alles.
+    expect(hook).toContain('document.body.appendChild(video)');
+  });
+
+  it('en wordt verborgen zonder uit de renderboom te vallen', () => {
+    // `display: none` of `visibility: hidden` halen hem er net zo goed uit.
+    const stijl = hook.match(/video\.style\.cssText\s*=\s*\n?\s*'([^']*)'/);
+    expect(stijl, 'de stijlregel voor het verborgen videovenster staat er niet meer').not.toBeNull();
+    expect(stijl![1]).not.toMatch(/display\s*:\s*none/);
+    expect(stijl![1]).not.toMatch(/visibility\s*:\s*hidden/);
+    expect(stijl![1]).toMatch(/width:\s*\d+px/);
+  });
+
+  it('en er wordt gewacht tot er echt beeld is', () => {
+    // `play()` komt terug voordat de eerste frame binnen is. Meten op 0x0
+    // levert geen gezicht op -- dezelfde fout, maar dan een tik lang.
+    expect(hook).toContain('video.videoWidth === 0');
+  });
+
+  it('en hij wordt weer opgeruimd', () => {
+    expect(hook).toContain('video.remove()');
+  });
+});
+
+describe('een mislukte poging laat een spoor na', () => {
+  const hook = lees('presentation/hooks/useGezichtUnlock.ts');
+
+  it('elke uitkomst gaat het dagboek in, ook een fout', () => {
+    // Stil opvangen achter een vergrendeld scherm betekende dat er niets te
+    // onderzoeken was toen het niet werkte. Een fout die je niet kunt zien is
+    // geen opgevangen fout; het is een fout die je kwijt bent.
+    expect(hook).toContain('bewaarPoging(');
+    const staart = hook.slice(hook.indexOf('} finally {'));
+    expect(staart, 'bewaarPoging hoort in finally, zodat ook een worp geteld wordt')
+      .toContain('bewaarPoging(');
+  });
+
+  it('en Luka kan het teruglezen in Settings', () => {
+    const sectie = lees('presentation/components/settings/GezichtInschrijvenSection.tsx');
+    expect(sectie).toContain('pogingTekst(');
   });
 });

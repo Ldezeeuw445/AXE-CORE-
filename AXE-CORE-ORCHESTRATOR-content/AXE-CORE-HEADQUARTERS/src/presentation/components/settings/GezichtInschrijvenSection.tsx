@@ -16,6 +16,7 @@ import {
   type Levendheid,
 } from '@/domain/unlock/gezichtBeleid';
 import { gezichtBewaren, gezichtLezen, gezichtWissen } from '@/infrastructure/gateways/ontgrendelen';
+import { leesPoging, pogingTekst, type Poging } from '@/domain/unlock/gezichtDagboek';
 import { kijk, laadModel, openCamera, sluitCamera } from '@/infrastructure/gateways/gezichtHerkenning';
 
 /**
@@ -56,6 +57,7 @@ export function GezichtInschrijvenSection() {
   const [opnemen, setOpnemen] = useState(false);
   const [genomen, setGenomen] = useState(0);
   const [melding, setMelding] = useState<string | null>(null);
+  const [laatste, setLaatste] = useState<Poging | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stoppen = useRef(false);
 
@@ -77,6 +79,7 @@ export function GezichtInschrijvenSection() {
       setLevendheid(levendheidVan(lv));
       setDuur(duurKlopt(Number(d)));
       setIngeschreven(inschr?.monsters?.length ?? 0);
+      setLaatste(leesPoging(typeof localStorage === 'undefined' ? null : localStorage));
     })();
     return () => { levend = false; stoppen.current = true; sluitCamera(); };
   }, []);
@@ -220,6 +223,23 @@ export function GezichtInschrijvenSection() {
           </label>
 
           {melding && <span style={{ fontSize: 12, opacity: 0.8 }}>{melding}</span>}
+
+          {/* Wat er bij de laatste poging achter het vergrendelde scherm
+              gebeurde. Daar kan Luka geen melding zien, dus leest hij het
+              hier. Zonder dit was een mislukking alleen "er gebeurde niets",
+              en dan ga je drempels verschuiven terwijl de camera misschien
+              nul beelden gaf. */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <span style={{ fontSize: 11, opacity: 0.6, minWidth: 0, flex: 1 }}>
+              {pogingTekst(laatste)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLaatste(leesPoging(typeof localStorage === 'undefined' ? null : localStorage))}
+            >
+              Refresh
+            </button>
+          </div>
         </div>
       }
       stats={[

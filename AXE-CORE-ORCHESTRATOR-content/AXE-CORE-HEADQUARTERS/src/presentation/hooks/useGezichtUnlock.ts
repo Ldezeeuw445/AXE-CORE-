@@ -52,6 +52,7 @@ import {
   toegankelijkheidStaat,
   wachtwoordStaat,
 } from '@/infrastructure/gateways/ontgrendelen';
+import { bewaarPoging, type Poging } from '@/domain/unlock/gezichtDagboek';
 import {
   gelijkenisNu,
   kijk,
@@ -93,6 +94,12 @@ export function useGezichtUnlock() {
       if (bezig.current) return;
       bezig.current = true;
       let video: HTMLVideoElement | null = null;
+      /* Altijd wegschrijven, ook als er iets misgaat: juist dan wil je weten
+         waar het op vastliep. */
+      const poging: Poging = {
+        op: Date.now(), blikken: 0, gezichten: 0,
+        besteGelijkenis: null, reden: null, geprobeerd: false, fout: null,
+      };
       try {
         // Eerst de goedkope controles: heeft het überhaupt zin de camera te
         // openen? Het groene lampje aanzetten om daarna te ontdekken dat er
@@ -120,16 +127,43 @@ export function useGezichtUnlock() {
         // het groene lampje aangaat terwijl er nog 11 MB ingelezen wordt.
         await laadModel();
 
+        /* Het video-element MOET in de pagina hangen.
+           Hier stond `document.createElement('video')` zonder het ergens aan
+           toe te voegen. De camera ging dan wel aan -- Luka zag het groene
+           lampje -- maar een losgekoppeld element staat niet in de renderboom,
+           dus WebKit levert er geen frames aan: `videoWidth` blijft 0 en
+           `human.detect()` krijgt elke keer een leeg beeld. Vijf seconden lang
+           "geen gezicht", en de Mac bleef dicht. Het inschrijven werkte wel,
+           want daar is de video een echt element in de kaart; dat verschil was
+           de hele fout.
+
+           Niet `display: none` om hem te verbergen: dat haalt hem opnieuw uit
+           de renderboom. Buiten beeld schuiven met een echte grootte houdt de
+           frames komen. */
         video = document.createElement('video');
         video.muted = true;
         video.playsInline = true;
+        video.setAttribute('aria-hidden', 'true');
+        video.style.cssText =
+          'position:fixed;left:-10000px;top:0;width:160px;height:120px;opacity:0.01;pointer-events:none';
+        document.body.appendChild(video);
         await openCamera(video);
+
+        /* Wachten tot er echt beeld is. `play()` komt terug voordat de eerste
+           frame binnen is, en meten op een beeld van 0x0 levert geen gezicht
+           op -- dezelfde fout als hierboven, maar dan een tik lang. */
+        const beeldKlaar = Date.now() + 3000;
+        while (!gestopt && video.videoWidth === 0 && Date.now() < beeldKlaar) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
 
         const einde = Date.now() + duurS * 1000;
         let eersteHoek: { roll: number; yaw: number; pitch: number } | null = null;
         let s = stand;
         while (!gestopt && Date.now() < einde) {
           const { waarneming } = await kijk(video, eersteHoek);
+          poging.blikken += 1;
+          if (waarneming.embedding) poging.gezichten += 1;
           if (!eersteHoek && waarneming.hoek) eersteHoek = waarneming.hoek;
           const oordeel = beoordeelGezicht(
             waarneming,
@@ -137,12 +171,19 @@ export function useGezichtUnlock() {
             instellingen,
             gelijkenisNu,
           );
+          if (oordeel.gelijkenis !== null
+              && (poging.besteGelijkenis === null || oordeel.gelijkenis > poging.besteGelijkenis)) {
+            poging.besteGelijkenis = oordeel.gelijkenis;
+          }
+          poging.reden = oordeel.reden;
           if (oordeel.match) {
             if (magProberen(s) === null) {
+              poging.geprobeerd = true;
               try {
                 await ontgrendelNu();
                 s = naPoging(s, true);
-              } catch {
+              } catch (e) {
+                poging.fout = String(e);
                 s = naPoging(s, false);
               }
             }
@@ -150,13 +191,19 @@ export function useGezichtUnlock() {
           }
           await new Promise((r) => setTimeout(r, BLIK_MS));
         }
-      } catch {
-        /* geen camera, geen rechten, geen model: dan gebeurt er niets, en
-           Luka typt zijn wachtwoord zoals altijd. Geen melding achter een
-           vergrendeld scherm -- die ziet hij toch niet. */
+      } catch (e) {
+        /* Geen camera, geen rechten, geen model. Achter een vergrendeld scherm
+           kan Luka geen melding zien, dus die tonen we niet -- maar hij gaat
+           wel het dagboek in, zodat hij na het ontgrendelen kan lezen wat er
+           gebeurde. Stil opvangen zonder spoor was de vorige fout. */
+        poging.fout = String(e);
       } finally {
+        bewaarPoging(typeof localStorage === 'undefined' ? null : localStorage, poging);
         sluitCamera();
-        if (video) video.srcObject = null;
+        if (video) {
+          video.srcObject = null;
+          video.remove();
+        }
         bezig.current = false;
       }
     };
