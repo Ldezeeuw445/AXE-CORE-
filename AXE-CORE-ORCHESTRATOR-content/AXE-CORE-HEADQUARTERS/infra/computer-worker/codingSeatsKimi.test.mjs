@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SEATS, kimiCredentialFiles, kimiUsageToPercent, seatConfigured } from './codingSeats.mjs';
+import { SEATS, kimiCredentialFiles, kimiUsageToPercent, seatConfigured, kimiZonderPlan, probeKimi, KIMI_GEEN_PLAN } from './codingSeats.mjs';
 
 const ECHT = {
   usage: { limit: '100', used: '29', remaining: '71', resetTime: '2026-10-02T12:58:51Z' },
@@ -45,5 +45,24 @@ describe('Kimi-stoel', () => {
     const seat = SEATS.find(s => s.id === 'kimi');
     mkdirSync(join(home, '.kimi-code'));
     expect(seatConfigured(seat, home, {})).toBe(true);
+  });
+});
+
+describe('Kimi zonder plan en het 15-minutentoken', () => {
+  it('leeg /usages = ingelogd zonder Kimi Code-plan', () => {
+    expect(kimiZonderPlan({})).toBe(true);
+    expect(kimiZonderPlan({ usage: { limit: '100', used: '3' } })).toBe(false);
+    expect(kimiZonderPlan({ limits: [{ window: {} }] })).toBe(false);
+  });
+
+  it('probe: leeg antwoord geeft noPlan, een 401 daarna is geen uitlog', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'kimi-plan-'));
+    mkdirSync(join(home, '.kimi-code', 'credentials'), { recursive: true });
+    writeFileSync(join(home, '.kimi-code', 'credentials', 'kimi-code.json'), JSON.stringify({ access_token: 't' }));
+    const leeg = async () => ({ ok: true, status: 200, json: async () => ({}) });
+    const eerst = await probeKimi(home, {}, leeg);
+    expect(eerst.loggedIn).toBe(true);
+    expect(eerst.noPlan).toBe(true);
+    expect(KIMI_GEEN_PLAN).toMatch(/no Kimi Code plan/);
   });
 });
