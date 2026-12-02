@@ -1050,6 +1050,58 @@ uitgewerkt; ze staan hier zodat de lijst compleet is.
 
 - [x] **5.1** `SLEUTELS.md` — waar elke sleutel woont.
 - [x] **5.2** `AGENTS.md` — waar elke assistent begint.
+- [~] **5.0 — `npm run lint` staat rood, en dat maakt de poort blind.**
+  Zolang die faalt kan niemand zien of hij iets nieuws heeft gebroken: elke
+  sessie kijkt naar "14 nieuw" en gaat door. Gemeten 2 dec: **14 nieuw / 462
+  bekend**, verspreid over acht bestanden. Hieronder per vondst wat het is,
+  want de helft is geen werk maar een oordeel.
+
+  Twee weg op 2 dec, allebei aantoonbaar gedragsneutraal:
+  - `finance/GeldSlot.tsx:50` — `useState(Date.now())` riep `Date.now()` bij
+    élke render aan terwijl het resultaat alleen de eerste keer gebruikt
+    wordt. Nu een lazy initialiser. Dat bestand is daarmee schoon.
+  - `settings/KeysPerAppSection.tsx:14` — het type `KeyRow` werd
+    geïmporteerd en nergens gebruikt.
+
+  Wat er nog staat, en waarom ik het heb laten liggen:
+
+  - **`widgets/ModelStatusWidget.tsx:72` is een false positive.**
+    `react-hooks/static-components` ziet `const Icon = providerIcoon(icon)`
+    en denkt dat daar een component wordt gemaakt. `providerIcoon` doet
+    `ICONEN[naam] ?? Key` — een opzoektabel, dus de referentie is stabiel en
+    er remount niets. Dit hoort een `eslint-disable-next-line` met déze reden
+    te krijgen, niet een verbouwing.
+  - **Vijf keer `react-hooks/set-state-in-effect`**
+    (`sphere/SphereStage.tsx` 126/172/178, `pages/BureauPage.tsx:29`,
+    `pages/ChatsPage.tsx:68`). Allemaal hetzelfde patroon: `setBezig(true)`
+    bovenaan een effect, vóór een async ophaalactie. De reparatie is klein
+    (beginstand `true`, of de vlag ín de belofte zetten) maar verandert wat
+    je ziet terwijl er geladen wordt — en dat is hier niet te zien: deze
+    suite draait zonder DOM en er is geen browser. Dit hoort door iemand met
+    de app open, in één ronde voor alle vijf.
+  - **`sphere/SphereStage.tsx:130` `react-hooks/purity`** — zelfde soort
+    onzuivere aanroep tijdens render als GeldSlot had, maar in een
+    three.js-scène waar de aanroep misschien juist per render moet. Vraagt
+    dat iemand de scène draait.
+  - **`settings/KeysPerAppSection.tsx:237` `react-hooks/immutability`** —
+    `serverSlotTests[key] = result.status` muteert een module-object om
+    testresultaten tussen instanties te delen, met een window-event als
+    melding. Netjes maken betekent die stand naar een store verhuizen; dat is
+    een echte verbouwing, geen lint-fix.
+  - **Twee keer `react-refresh/only-export-components`**
+    (`settings/ProviderCard.tsx:25`, `tasks/WiensBeurt.tsx:25`) — een
+    niet-component naast componenten in één bestand. Oplossing is hetzelfde
+    als bij `notchResultaatDoel.ts`: die ene export naar een eigen bestand.
+    Veilig, maar het raakt de imports van wie ze gebruikt.
+  - **`tradingTeam/agents/charts.ts:51` `no-useless-assignment`** — `let
+    problem: EodProblem | null = null` wordt in de `try` direct overschreven.
+    Weghalen kan níet zomaar: gooit de `try` eerder, dan moet `problem` nog
+    steeds `null` zijn, en dan klaagt de typecheck over gebruik vóór
+    toekenning. Vraagt een kleine herstructurering, geen schrapping.
+
+  **Af is:** `npm run lint` zegt `0 new`. Niet door de baseline te laten
+  groeien — dat staat er in het script zelf bij, en het is precies hoe je een
+  poort stilletjes uitzet.
 - [x] **5.3** `axe-status` bij elke rode regel zeggen wát je eraan doet.
   *(22 nov: live gedraaid tegen de echte VPS. Vier valse rode regels weg -- de anon-sleutel zag door RLS niets en meldde core_tasks "niet leesbaar" en de leerlus "0 episodes"; nu wordt er bij leeg opnieuw via de VPS gemeten. AGENTS en DIENSTEN lezen ook via de VPS als de kluis-SSD er niet is. Ollama's 401 = beveiligd, groen. "Liggen eruit" zegt per soort de echte stap: alleen echte units herstarten (ollama, axe-terminal, gemeten), providers = sleutel testen, n8n draait niet op de VPS, axe_intel = Supabase-functie, trading niet aanraken. Lege kopjes zeggen dat ze leeg zijn.)*
 - [~] **Minder goedkeuren** (22 nov, Luka: "ik moet nog heel veel approven"): gemeten in 72 uur -- bijna alles was kijken (crontab -l, df, docker compose ps, docker network inspect, supabase functions list, systemctl status ... || echo, kijken via ssh strato-dax, a; b van leescommando's). Die mogen nu zonder ok (`beslis_beleid.EXTRA_LEES_RE`, `EIGEN_SSH_RE`); starten/stoppen/prune/POST/inspect-zonder-format blijven gevraagd. En dezelfde NorthSea-dealvraag kwam 2x per dag terug (6x goedgekeurd): een deal waar Luka in 7 dagen over besliste wordt niet opnieuw gevraagd (`recent_beslist_deal`). Tests groen.

@@ -11,7 +11,7 @@ import { CompactStatusRow } from '@/presentation/components/widgets/ModelStatusW
 import { useEffect, useState } from 'react';
 import { FixKaart, KpiRij, PaginaKop } from '@/presentation/components/settings/StatusKaart';
 import { sleutelFixes, sleutelKpis, sleutelPil, verbruikTekst } from '@/domain/sleutelOverzicht';
-import { testServerProviderKey, keysOverview, type KeyRow, type KeysPerApp, type KeyStatus } from '@/infrastructure/gateways/axeCoreApiService';
+import { testServerProviderKey, keysOverview, type KeysPerApp, type KeyStatus } from '@/infrastructure/gateways/axeCoreApiService';
 import { leesProviderOpslag } from '@/domain/providers';
 import type { ProviderConn } from '@/domain/providerConnections';
 import { metModelTest, type ModelTest } from '@/domain/keysMetModellen';

@@ -47,7 +47,10 @@ function PinVeld({ waarde, zet, label, autoFocus }: { waarde: string; zet: (v: s
 export default function GeldSlot({ children }: { children: ReactNode }) {
   const [record, setRecord] = useState<PinRecord | null>(leesRecord);
   const [openTot, setOpenTot] = useState<number | null>(leesOpenTot);
-  const [nu, setNu] = useState(Date.now());
+  // Lazy initialiser: `useState(Date.now())` roept Date.now() bij ÉLKE render
+  // aan (het resultaat wordt alleen de eerste keer gebruikt) en dat is een
+  // onzuivere aanroep tijdens render. Met een functie gebeurt het één keer.
+  const [nu, setNu] = useState(() => Date.now());
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
   const [modus, setModus] = useState<'rust' | 'instellen' | 'weghalen' | 'vergeten'>('rust');
