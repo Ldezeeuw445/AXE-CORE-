@@ -10,17 +10,19 @@ import { CompactStatusRow } from '@/presentation/components/widgets/ModelStatusW
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { FixKaart, PaginaKop, StatusKaart, geleden, kort } from '@/presentation/components/settings/StatusKaart';
+import './settingsDashboard.css';
+import { PaginaKop, geleden } from '@/presentation/components/settings/StatusKaart';
 import {
   abonnementKaartStand,
+  accountMachines,
+  accountVolgorde,
+  machineLabel,
   groepeerAbonnementen,
   kaartMelding,
   loginPad,
   metGedeeldeQuota,
   resetTekst,
   somGebruik,
-  stoelHeeftActie,
-  stoelNietGebruikt,
   stoelSleutel,
   toonStoelEmail,
   verspildeStoelen,
@@ -32,7 +34,7 @@ import {
 import { MOTOR_LABEL, HOOFD_AGENTS, AGENT_LABEL } from '@/domain/agentMotoren';
 import { leesToewijzing } from '@/infrastructure/persistence/agentMotorenOpslag';
 import { motorNaam } from '@/domain/motorNaam';
-import { abonnementVerbruik, codingSeatsHeartbeat, claudeRepos, plannerStatus, type AgentSubscriptionUsage, type PlannerStatus } from '@/infrastructure/gateways/axeCoreApiService';
+import { abonnementVerbruik, codingSeatsHeartbeat, claudeRepos, type AgentSubscriptionUsage } from '@/infrastructure/gateways/axeCoreApiService';
 import {
   resetTekst as vensterReset,
   verbruikBalken,
@@ -111,12 +113,16 @@ const ACCENT: Record<string, string> = {
   kimi: '#e5e7eb',
 };
 
+// Kleur zit in letters (UI-MAATSTAF): status, machines en actie zijn gekleurde tekst, geen vlakken.
+const TOON: Record<'ok' | 'bad' | 'warn' | 'info' | 'muted', string> = {
+  ok: 'var(--success)', bad: 'var(--error)', warn: 'var(--warning)', info: 'var(--accent-cyan)', muted: 'var(--text-muted)',
+};
+
 export function CodingSeatsSection({ compact = false }: { compact?: boolean } = {}) {
   const [stoelen, setStoelen] = useState<CodingSeat[] | null>(null);
   const [heartbeatOk, setHeartbeatOk] = useState(false);
   const [verbruik, setVerbruik] = useState<Record<string, AbonnementVerbruik>>({});
   const [gebruik, setGebruik] = useState<Record<string, AgentSubscriptionUsage>>({});
-  const [planner, setPlanner] = useState<PlannerStatus | null>(null);
   const [fout, setFout] = useState<string | null>(null);
   const toewijzing = leesToewijzing();
 
@@ -127,15 +133,13 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
         codingSeatsHeartbeat().then((hb) => ({ ok: true as const, hb })).catch(() => ({ ok: false as const, hb: { seats: [] as WorkerSeatRow[] } })),
         abonnementVerbruik().catch(() => ({ accounts: [] as AbonnementVerbruik[] })),
         claudeRepos().catch(() => ({ usage: {} as Record<string, AgentSubscriptionUsage> })),
-        plannerStatus().catch(() => null),
-      ]).then(([hb, gebruikR, repos, plan]) => {
+      ]).then(([hb, gebruikR, repos]) => {
         if (!alive) return;
         setHeartbeatOk(hb.ok);
         const rijen = Array.isArray(hb.hb.seats) ? hb.hb.seats.map((s) => vanWorker(s as WorkerSeatRow)) : [];
         setStoelen(metGedeeldeQuota(rijen.filter((s) => s.id)));
         setVerbruik(Object.fromEntries((gebruikR.accounts ?? []).map((a) => [a.motor, a])));
         setGebruik(repos.usage ?? {});
-        setPlanner(plan);
         setFout(hb.ok ? null : 'No fresh coding-seat heartbeat from the Mac mini.');
       }).catch((e: unknown) => {
         if (alive) setFout(e instanceof Error ? e.message : String(e));
@@ -150,44 +154,12 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
   const verspild = verspildeStoelen(stoelen ?? []);
   const gebruiktDoor = (ids: string[]) => HOOFD_AGENTS.filter((a) => ids.includes(toewijzing[a])).map((a) => AGENT_LABEL[a]);
 
-  // Vast account zonder eigen login (1 dec): rood, met de knop die Luka moet
-  // drukken. Geen verbruikscijfers -- er is geen account om ze van te tellen.
-  const loginKaart = (groep: AbonnementGroep) => {
-    const a = groep.loginOp!;
-    const dubbel = /same account/i.test(groep.reden || '');
-    const tekst = dubbel ? 'Same account' : 'Needs login';
-    if (compact) {
-      return <CompactStatusRow key={groep.key} icon="Terminal" accent={ACCENT[groep.provider]} label={a.naam} status={tekst} tone="fail" />;
-    }
-    return (
-      <StatusKaart
-        key={groep.key}
-        naam={a.naam}
-        accent={ACCENT[groep.provider] || 'var(--text-secondary)'}
-        rol={`${a.machine} · ${groep.reden ?? ''}`}
-        stand={{ toon: 'bad', tekst }}
-        keuze={(
-          <Link
-            to="/terminals"
-            // Op de telefoon toont Terminals één vak; zet het vak met de knop vooraan.
-            onClick={() => { try { localStorage.setItem('axe_terminal_gekozen', JSON.stringify(a.hostId)); } catch { /* privémodus */ } }}
-            title={loginPad(a)}
-            style={{ display: 'block', fontSize: 11, color: 'var(--error)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-          >Log in: {loginPad(a)}</Link>
-        )}
-      />
-    );
-  };
-
-  const kaartVoor = (groep: AbonnementGroep) => {
-    if (groep.loginOp) return loginKaart(groep);
+  /** Wat een kaart zegt: hetzelfde voor de grote kaart en de compacte rij. */
+  const model = (groep: AbonnementGroep) => {
     const stoel = groep.stoel;
     const v = groep.seatIds.map((id) => verbruik[id]).find(Boolean);
     const g = somGebruik(groep.seatIds, gebruik);
     const gratis = ['opencode', 'kilo', 'agy'].includes(stoel.id);
-    const tokens = g ? g.input_tokens_7d + g.output_tokens_7d : 0;
-    const vandaag = groep.seatIds.reduce((n, id) => n + (planner?.gebruik_vandaag[id] ?? 0), 0);
-    const door = gebruiktDoor(groep.seatIds);
     const getoond: CodingSeat = {
       ...stoel,
       email: toonStoelEmail(stoel),
@@ -199,129 +171,146 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       verbruikStatus: v?.status,
       lastRunFout: v?.status === 'ok' || v?.status === 'idle' ? (g?.last_limit_message ?? null) : (v?.reden ?? g?.last_limit_message ?? null),
     });
-    const actie = watMoetLukaDoen(getoond);
-    const verifieer = moetAccountVerifieren(getoond);
-    const rood = stoelHeeftActie(getoond) && !stoelNietGebruikt(getoond) && kaart.stand.tekst !== 'Online' && kaart.stand.tekst !== 'Running' && kaart.stand.tekst !== 'Not used';
+    const verifieer = !groep.loginOp && moetAccountVerifieren(getoond);
+    const label = groep.vast?.naam
+      || MOTOR_LABEL[stoel.id as keyof typeof MOTOR_LABEL]
+      || ({ agy: 'Google Antigravity', kilo: 'Kilo Auto Free', opencode: 'OpenCode Free' } as Record<string, string>)[stoel.id]
+      || stoel.label;
+    const stand: { toon: 'ok' | 'bad' | 'warn' | 'info' | 'muted'; tekst: string } = stoelen == null
+      ? { toon: 'muted', tekst: 'Checking' }
+      : groep.loginOp ? { toon: 'bad', tekst: /same account/i.test(groep.reden || '') ? 'Same account' : 'Needs login' }
+        : verifieer ? { toon: 'warn', tekst: 'Verify account' }
+          : kaart.stand.tekst === 'Logged out' ? { toon: 'bad', tekst: 'Logged out' }
+            : kaart.stand;
+    // Een vast account dat "Same account" is laat het adres zien waar hij op meelift.
+    const email = groep.loginOp ? (groep.rijen?.[0]?.email ?? null) : (groep.email ?? getoond.email);
     const reset = vensterReset(v?.sessie?.reset || v?.week?.reset) || resetTekst(getoond);
-    const label = MOTOR_LABEL[stoel.id as keyof typeof MOTOR_LABEL] || ({ agy: 'Google Antigravity', kilo: 'Kilo Auto Free', opencode: 'OpenCode Free' } as Record<string, string>)[stoel.id] || stoel.label;
-    const machines = groep.bruikbaarOp.length
-      ? `Runs on ${groep.bruikbaarOp.join(' and ')}`
-      : gratis ? 'Availability unconfirmed' : 'No recent login confirmation';
+    const actie = groep.loginOp ? loginPad(groep.loginOp)
+      : verifieer ? 'Open the provider app and confirm the account.'
+        : !groep.bruikbaarOp.length ? watMoetLukaDoen(getoond) : null;
     const geschiedenis = kaartMelding(kaart.geschiedenis ?? g?.last_limit_message);
+    return { stoel, v, g, gratis, label, stand, email, reset, actie, geschiedenis, verifieer };
+  };
+
+  const kaartVoor = (groep: AbonnementGroep) => {
+    const m = model(groep);
     if (compact) {
-      const { tekst, toon } = kaart.stand;
-      return <CompactStatusRow key={groep.key} icon="Terminal" accent={ACCENT[groep.provider]} label={motorNaam(label, { account: groep.email, ingelogd: stoel.logged_in, moetVerifieren: verifieer })}
-        status={verifieer ? 'Verify account' : tekst === 'Online' ? 'Connected' : tekst} tone={toon === 'ok' ? 'ok' : toon === 'bad' ? 'fail' : 'idle'} />;
+      return <CompactStatusRow key={groep.key} icon="Terminal" accent={ACCENT[groep.provider]}
+        label={groep.vast ? `${m.label}${m.email ? ` · ${m.email}` : ''}` : motorNaam(m.label, { account: groep.email, ingelogd: m.stoel.logged_in, moetVerifieren: m.verifieer })}
+        status={m.stand.tekst === 'Online' ? 'Connected' : m.stand.tekst}
+        tone={m.stand.toon === 'ok' ? 'ok' : m.stand.toon === 'bad' ? 'fail' : 'idle'} />;
     }
+    const balken = verbruikBalken(m.v).slice(0, 2);
+    const door = gebruiktDoor(groep.seatIds);
+    const sub = [m.gratis ? 'Free CLI' : m.v?.plan ? `${m.v.plan} plan` : null, door.length ? `used by ${door.join(', ')}` : null].filter(Boolean).join(' · ');
+    const nu = m.stoel.current_task
+      ? { tekst: m.stoel.current_task, kleur: 'var(--accent-cyan)' }
+      : m.stoel.rate_limited ? { tekst: `Limit${m.reset ? ` · ${m.reset}` : ''}`, kleur: 'var(--error)' }
+        : { tekst: m.stand.toon === 'ok' ? 'Idle, ready for work' : '—', kleur: 'var(--text-secondary)' };
     return (
-      <StatusKaart
-        key={groep.key}
-        klein={groep.nietGebruikt}
-        naam={motorNaam(label, {
-          account: verifieer ? (getoond.email ?? groep.email) : groep.email,
-          ingelogd: stoel.logged_in,
-          nietGebruikt: groep.nietGebruikt,
-          moetVerifieren: verifieer,
-        })}
-        accent={ACCENT[groep.provider] || 'var(--text-secondary)'}
-        rol={`${gratis ? 'Free CLI · ' : ''}${v?.plan ? `${v.plan} plan · ` : ''}${machines}${door.length ? ` · ${door.join(', ')}` : ''}`}
-        stand={stoelen == null ? { toon: 'muted', tekst: 'Checking' } : (groep.nietGebruikt ? { toon: 'muted', tekst: 'Not used' } : verifieer ? { toon: 'warn', tekst: 'Verify account' } : kaart.stand)}
-        keuze={(rood || actie) && !groep.nietGebruikt && !groep.bruikbaarOp.length ? (
-          <code
-            title={actie || stoel.login_command}
-            style={{ display: 'block', fontSize: 10, color: 'var(--error)', overflow: 'auto', whiteSpace: 'nowrap' }}
-          >{actie || stoel.login_command}</code>
-        ) : undefined}
-        stats={[
-          { label: 'Runs 24h', waarde: g ? String(g.runs_24h) : '—' },
-          { label: 'Runs 7d', waarde: g ? String(g.runs_7d) : String(stoel.runs_7d ?? '—') },
-          { label: 'Tokens 7d', waarde: tokens ? kort(tokens) : '—' },
-          ...(gratis ? [{ label: 'Provider quota left', waarde: 'Unavailable' }] : []),
-          { label: 'Last run', waarde: g?.last_run_at ? geleden(g.last_run_at * 1000) : (reset || '—') },
-        ]}
-        balken={[
-          ...verbruikBalken(v),
-          ...(planner?.dagbudget ? [{ label: 'Planner today', waarde: `${vandaag}/${planner.dagbudget}`, pct: (vandaag / planner.dagbudget) * 100 }] : []),
-          ...(g && g.ok_7d + g.failed_7d > 0 ? [{ label: 'Success 7d', waarde: `${g.ok_7d}/${g.ok_7d + g.failed_7d}`, pct: (g.ok_7d / (g.ok_7d + g.failed_7d)) * 100, goed: true }] : []),
-        ]}
-        melding={stoel.current_task
-          // Een oude login-fout op een kaart die nu gewoon werkt spreekt zichzelf tegen.
-          || (groep.bruikbaarOp.length && geschiedenis && /login|logged out|not logged/i.test(geschiedenis) ? undefined : geschiedenis)
-          || undefined}
-      />
+      <article key={groep.key} className="axe-kaart axe-acc-kaart" data-toon={m.stand.toon}>
+        <header className="axe-acc-kop">
+          <span className="axe-acc-stip" style={{ background: ACCENT[groep.provider] || 'var(--text-secondary)' }} />
+          <b>{m.label}</b>
+          <span className="axe-acc-stand" style={{ color: TOON[m.stand.toon] }}>{m.stand.tekst}</span>
+        </header>
+        <p className="axe-acc-mail" title={m.email || undefined}>{m.email
+          || (m.gratis ? 'Free, no account needed'
+            : m.stoel.logged_in === true && !groep.loginOp ? 'Signed in (the CLI does not report the mail)'
+              : 'No account linked yet')}</p>
+        <p className="axe-acc-sub">{sub || ' '}</p>
+        <dl className="axe-acc-feiten">
+          <div>
+            <dt>Where</dt>
+            <dd className="axe-acc-machines">
+              {accountMachines(groep).map((x) => (
+                <span key={x.machine} style={{ color: TOON[x.toon] }}>{x.machine} <em>{x.tekst}</em></span>
+              ))}
+            </dd>
+          </div>
+          <div><dt>Now</dt><dd style={{ color: nu.kleur }} title={nu.tekst}>{nu.tekst}</dd></div>
+          {[0, 1].map((i) => {
+            const b = balken[i];
+            return (
+              <div key={i}>
+                <dt>{b ? (b.label.startsWith('Week') ? 'Week' : 'Session') : i === 0 ? 'Session' : 'Week'}</dt>
+                <dd className="axe-acc-balk">
+                  {b ? <><i><em style={{ width: `${Math.min(100, Math.max(0, b.pct))}%`, background: b.pct >= 90 ? 'var(--error)' : b.pct >= 70 ? 'var(--warning)' : 'var(--success)' }} /></i><small>{b.waarde}</small></>
+                    : <small>not measured</small>}
+                </dd>
+              </div>
+            );
+          })}
+          <div>
+            <dt>Runs</dt>
+            <dd>{m.g ? `${m.g.runs_24h} today · ${m.g.runs_7d} this week` : `${m.stoel.runs_7d ?? 0} this week`}{m.g?.last_run_at ? ` · last ${geleden(m.g.last_run_at * 1000)}` : ''}</dd>
+          </div>
+        </dl>
+        <footer className="axe-acc-actie">
+          {groep.loginOp ? (
+            <Link
+              to="/terminals"
+              // Op de telefoon toont Terminals één vak; zet het vak met de knop vooraan.
+              onClick={() => { try { localStorage.setItem('axe_terminal_gekozen', JSON.stringify(groep.loginOp!.hostId)); } catch { /* privémodus */ } }}
+              title={groep.reden}
+              style={{ color: 'var(--error)' }}
+            >Log in → {m.actie}</Link>
+          ) : m.actie ? (
+            <span style={{ color: m.verifieer ? 'var(--warning)' : 'var(--error)' }} title={m.actie}>{m.actie}</span>
+          ) : m.geschiedenis && !(groep.bruikbaarOp.length && /login|logged out|not logged/i.test(m.geschiedenis)) ? (
+            <span style={{ color: 'var(--text-muted)' }} title={m.geschiedenis}>{m.geschiedenis}</span>
+          ) : (
+            <span style={{ color: 'var(--text-muted)' }}>Nothing to do</span>
+          )}
+        </footer>
+      </article>
     );
   };
 
-  const labelVan = (id: string, fallback: string) => MOTOR_LABEL[id as keyof typeof MOTOR_LABEL]
-    || ({ agy: 'Google Antigravity', kilo: 'Kilo Auto Free', opencode: 'OpenCode Free' } as Record<string, string>)[id] || fallback;
-  const fixRegels = groepen.kaarten.flatMap((groep) => {
-    if (groep.nietGebruikt) return [];
-    const getoond = { ...groep.stoel, email: toonStoelEmail(groep.stoel) };
-    const verifieer = moetAccountVerifieren(getoond);
-    const actie = watMoetLukaDoen(getoond);
-    if (!verifieer && (groep.bruikbaarOp.length || !actie)) return [];
-    const naam = labelVan(groep.stoel.id, groep.stoel.label);
-    return [{
-      id: groep.key,
-      wat: naam,
-      waarom: verifieer ? `${groep.provider === 'agy' ? 'Google' : 'The provider'} wants you to verify the account${getoond.email || groep.email ? ` (${getoond.email || groep.email})` : ''}.`
-        : 'Not logged in on either Mac. Run this once on the Mac mini:',
-      actie: verifieer ? undefined : <code title={actie || ''}>{actie}</code>,
-    }];
-  });
-  for (const groep of groepen.uitgelogd) {
-    fixRegels.push({
-      id: groep.key,
-      wat: groep.loginOp!.naam,
-      waarom: groep.reden ?? '',
-      actie: <code title={loginPad(groep.loginOp!)}>{loginPad(groep.loginOp!)}</code>,
-    });
-  }
-  const werkend = groepen.kaarten.filter((g) => !g.nietGebruikt && g.bruikbaarOp.length > 0).length;
+  const lijst = accountVolgorde(groepen);
+  const isGratis = (x: AbonnementGroep) => !x.vast && ['opencode', 'kilo', 'agy'].includes(x.stoel.id);
+  const abonnementen = lijst.filter((x) => !isGratis(x));
+  const gratisLijst = lijst.filter(isGratis);
+  const werkend = abonnementen.filter((x) => !x.loginOp && x.bruikbaarOp.length > 0).length;
+  const nodig = lijst.filter((x) => model(x).actie).length;
 
-  if (compact) return <>{groepen.kaarten.length || groepen.uitgelogd.length
-    ? [...groepen.kaarten, ...groepen.uitgelogd].map(kaartVoor)
+  if (compact) return <>{lijst.length
+    ? lijst.map(kaartVoor)
     : <CompactStatusRow label="Coding seats" status={fout ? 'Unavailable' : 'Not checked'} tone="idle" />}</>;
 
   return (
     <div className="axe-motoren">
-      <PaginaKop
-        titel="Accounts"
-        uitleg="One card per subscription. If it works on one of your Macs, it works in AXE — each card says where it runs."
-        pillen={stoelen == null ? [] : [
-          { tekst: `${werkend} work`, toon: 'ok' },
-          ...(fixRegels.length ? [{ tekst: `${fixRegels.length} need${fixRegels.length === 1 ? 's' : ''} you`, toon: 'bad' as const }] : []),
-          ...(groepen.ongebruikt.length ? [{ tekst: `${groepen.ongebruikt.length} not used`, toon: 'muted' as const }] : []),
-        ]}
-      />
-      <FixKaart regels={fixRegels} />
-      {fout && <p className="axe-agentkaart-melding">{fout}</p>}
-      <div className="axe-agent-raster axe-agent-raster--ruim" data-axe-seats-raster data-axe-gelijk="seats">
-        {groepen.kaarten.map(kaartVoor)}
-        {groepen.uitgelogd.map(kaartVoor)}
-        {stoelen?.length === 0 && (
-          <StatusKaart
-            naam="No seats reported"
-            accent="var(--text-muted)"
-            rol="The Mac mini worker has not heartbeated seats yet."
-            stand={{ toon: 'muted', tekst: 'Waiting' }}
-            stats={[{ label: 'Last check', waarde: '—' }]}
-          />
+      <div className="axe-acc-plaat">
+        <PaginaKop
+          titel="Accounts"
+          uitleg="Every subscription in a fixed place: which account (mail), on which machine it is signed in, and what it is doing now."
+          pillen={stoelen == null ? [] : [
+            { tekst: `${werkend} work`, toon: 'ok' },
+            ...(nodig ? [{ tekst: `${nodig} need${nodig === 1 ? 's' : ''} you`, toon: 'bad' as const }] : []),
+          ]}
+        />
+        {fout && <p className="axe-acc-fout">{fout}</p>}
+        {stoelen?.length === 0 && <p className="axe-acc-leeg">No seats reported yet — the Mac mini and the VPS have not sent a heartbeat.</p>}
+        <div className="axe-acc-raster" data-axe-seats-raster>
+          {abonnementen.map(kaartVoor)}
+        </div>
+        {gratisLijst.length > 0 && (
+          <>
+            <h3 className="axe-acc-tussenkop">Free tools</h3>
+            <div className="axe-acc-raster">{gratisLijst.map(kaartVoor)}</div>
+          </>
+        )}
+        {(groepen.ongebruikt.length > 0 || verspild.length > 0) && (
+          <div className="axe-acc-voet">
+            {groepen.ongebruikt.length > 0 && (
+              <p>Not used (empty CLI folders, nothing to do): {groepen.ongebruikt.map((x) => `${x.stoel.id} on ${[...new Set((x.rijen ?? []).map((r) => machineLabel(r.machine)))].join(' + ') || '—'}`).join(' · ')}</p>
+            )}
+            {verspild.map((x) => (
+              <p key={x.email}>{x.email} is signed in to two CLI folders on {x.machines.join(' and ')}; they share one quota.</p>
+            ))}
+          </div>
         )}
       </div>
-      {groepen.ongebruikt.length > 0 && (
-        <>
-          <p className="axe-set-stil">Not used — no login needed while the accounts above work.</p>
-          <div className="axe-agent-raster" style={{ marginTop: 8, justifyContent: 'start' }}>
-            {groepen.ongebruikt.map(kaartVoor)}
-          </div>
-        </>
-      )}
-      {verspild.map((v) => (
-        <p key={v.email} className="axe-set-stil">
-          {v.email} is logged into two CLI folders on {v.machines.join(' and ')}; they share one quota.
-        </p>
-      ))}
     </div>
   );
 }

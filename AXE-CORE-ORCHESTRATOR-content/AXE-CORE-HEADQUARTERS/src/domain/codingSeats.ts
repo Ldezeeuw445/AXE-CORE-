@@ -248,6 +248,10 @@ export type AbonnementGroep = {
   bruikbaarOp: string[];
   stoel: CodingSeat;
   nietGebruikt: boolean;
+  /** De hartslagrijen achter deze kaart (één per machine/stoel). */
+  rijen?: CodingSeat[];
+  /** Welk vast account (Claude 1, ChatGPT 2, ...) deze kaart is. */
+  vast?: VastAccount;
   /** Alleen bij een vast account dat niet ingelogd is: waar de loginknop staat. */
   loginOp?: VastAccount;
   /** Waarom dit vaste account rood is (geen login, of hetzelfde account als een ander). */
@@ -314,9 +318,14 @@ export function loginPad(a: VastAccount): string {
  * CURSOR2_API_KEY terugvalt op de gewone Cursor-login (1 dec).
  */
 export function ontbrekendeAccounts(stoelen: CodingSeat[]): Array<{ account: VastAccount; reden: string; rij: CodingSeat | null }> {
+  return vasteToewijzing(stoelen).filter((t) => !t.ok).map(({ account, reden, rij }) => ({ account, reden: reden ?? '', rij }));
+}
+
+/** Per vast account: de rij die hem draagt, en of hij in orde is (zie ontbrekendeAccounts). */
+function vasteToewijzing(stoelen: CodingSeat[]): Array<{ account: VastAccount; ok: boolean; reden: string | null; rij: CodingSeat | null }> {
   const zichtbaar = stoelen.filter((s) => !verbergStoel(s));
   const gezien = new Map<string, string>();
-  const uit: Array<{ account: VastAccount; reden: string; rij: CodingSeat | null }> = [];
+  const uit: Array<{ account: VastAccount; ok: boolean; reden: string | null; rij: CodingSeat | null }> = [];
   for (const a of VASTE_ACCOUNTS) {
     const vanStoel = zichtbaar.filter((s) => stoelSleutel(s) === a.seat);
     const opMachine = vanStoel.filter((s) => machineLabel(s.machine) === a.machine);
@@ -327,16 +336,17 @@ export function ontbrekendeAccounts(stoelen: CodingSeat[]): Array<{ account: Vas
     const ingelogd = kandidaten.filter((s) => s.logged_in === true);
     const rij = winnendeStoel(ingelogd.length ? ingelogd : kandidaten);
     if (!ingelogd.length) {
-      uit.push({ account: a, rij, reden: `${a.naam} is not logged in on the ${a.machine}.` });
+      uit.push({ account: a, ok: false, rij, reden: `${a.naam} is not logged in on the ${a.machine}.` });
       continue;
     }
     const sleutel = rij ? accountSleutel(rij) : null;
     const eerder = sleutel ? gezien.get(sleutel) : undefined;
     if (eerder) {
-      uit.push({ account: a, rij, reden: `${a.naam} uses the same account as ${eerder}, so it adds no quota. Log in with its own account.` });
+      uit.push({ account: a, ok: false, rij, reden: `${a.naam} uses the same account as ${eerder}, so it adds no quota. Log in with its own account.` });
       continue;
     }
     if (sleutel) gezien.set(sleutel, a.naam);
+    uit.push({ account: a, ok: true, rij, reden: null });
   }
   return uit;
 }
@@ -411,6 +421,7 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
       bruikbaarOp,
       stoel: { ...win, id: sid, provider, email: echtOngebruikt ? null : getoondEmail, seat_id: sid },
       nietGebruikt: echtOngebruikt,
+      rijen,
     };
   };
 
@@ -436,7 +447,14 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
 
   // Vaste accounts zonder eigen login: rode kaart met knop, niet "Not used".
   const uitgelogd: AbonnementGroep[] = [];
-  const ontbreekt = ontbrekendeAccounts(stoelen.filter((s) => s.provider !== 'xai'));
+  const toewijzing = vasteToewijzing(stoelen.filter((s) => s.provider !== 'xai'));
+  // Een kaart die een vast account draagt heet zo ("Claude 1"), niet naar zijn map.
+  for (const t of toewijzing) {
+    if (!t.ok || !t.rij) continue;
+    const g = kaarten.find((k) => !k.vast && k.rijen?.includes(t.rij!));
+    if (g) g.vast = t.account;
+  }
+  const ontbreekt = toewijzing.filter((t) => !t.ok);
   const weg = new Set<string>();
   for (const { account: a, reden, rij } of ontbreekt) {
     weg.add(a.seat);
@@ -468,8 +486,10 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
       bruikbaarOp: [],
       stoel,
       nietGebruikt: false,
+      rijen: rij ? [rij] : [],
+      vast: a,
       loginOp: a,
-      reden,
+      reden: reden ?? '',
     });
   }
   // De lege map van een vast account is niet "not used": hij staat nu rood bij uitgelogd.
@@ -480,6 +500,51 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
     g.bruikbaarOp.length === 0 && g.stoel.logged_in !== true && g.seatIds.every((id) => weg.has(id))
   ));
   return { kaarten: nogKaarten, ongebruikt: nogOngebruikt, uitgelogd };
+}
+
+/**
+ * Alle kaarten in één vaste volgorde: eerst de vaste accounts (Claude 1-4,
+ * ChatGPT 1-2, Cursor 1-2, Kimi), rood of groen op hun eigen plek, daarna de
+ * rest (gratis CLI's). Luka 2 dec: "makkelijk zien waar het account staat" --
+ * dan moet Claude 3 altijd op dezelfde plek staan, niet afhankelijk van wie
+ * er toevallig rood is.
+ */
+export function accountVolgorde(g: { kaarten: AbonnementGroep[]; uitgelogd: AbonnementGroep[] }): AbonnementGroep[] {
+  const rang = (x: AbonnementGroep) => {
+    const i = x.vast ? VASTE_ACCOUNTS.indexOf(x.vast) : -1;
+    return i < 0 ? 100 : i;
+  };
+  return [...g.kaarten, ...g.uitgelogd]
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => rang(a.x) - rang(b.x) || a.i - b.i)
+    .map(({ x }) => x);
+}
+
+export type MachineStand = { machine: string; tekst: string; toon: 'ok' | 'bad' | 'muted' };
+
+/**
+ * Per machine waar dit account staat: ingelogd, uitgelogd of offline. De
+ * thuismachine van een vast account staat er altijd bij, ook als die nog
+ * niets meldt -- juist dan moet je zien waar hij hoort.
+ */
+export function accountMachines(g: AbonnementGroep, nu = Date.now()): MachineStand[] {
+  const perMachine = new Map<string, CodingSeat[]>();
+  for (const r of g.rijen ?? []) {
+    const m = machineLabel(r.machine);
+    perMachine.set(m, [...(perMachine.get(m) ?? []), r]);
+  }
+  if (g.vast && !perMachine.has(g.vast.machine)) perMachine.set(g.vast.machine, []);
+  const rang = (m: string) => (m === g.vast?.machine ? -1 : m === 'VPS' ? 0 : m === 'Mac mini' ? 1 : m === 'iMac' ? 2 : 3);
+  return [...perMachine.entries()]
+    .sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b))
+    .map(([machine, rijen]): MachineStand => {
+      if (!rijen.length) return { machine, tekst: 'not signed in', toon: 'bad' };
+      const vers = rijen.filter((r) => stoelIsVers(r.last_seen_at, nu));
+      if (vers.some((r) => r.logged_in === true)) return { machine, tekst: 'signed in', toon: 'ok' };
+      if (!vers.length) return { machine, tekst: 'offline', toon: 'muted' };
+      if (vers.some((r) => r.logged_in === false)) return { machine, tekst: 'signed out', toon: 'bad' };
+      return { machine, tekst: 'not checked', toon: 'muted' };
+    });
 }
 
 export function verbergStoel(stoel: Pick<CodingSeat, 'config_exists'>): boolean {
