@@ -563,6 +563,15 @@ export function toonStoelEmail(stoel: Pick<CodingSeat, 'email' | 'logged_in'>): 
  * "Login expired" overschrijft nooit een verse logged_in=true. Die oude fout
  * mag alleen als geschiedenis onder de kaart.
  */
+/**
+ * Kimi-account zonder Kimi Code-plan. De heartbeat meldt dat als rate_limited zonder
+ * einde (zodat de router hem overslaat) met deze zin; op de kaart is het geen limiet
+ * maar een plan dat ontbreekt.
+ */
+export function kimiZonderPlan(stoel: Pick<CodingSeat, 'id' | 'last_limit_message'> | null | undefined): boolean {
+  return Boolean(stoel && stoel.id.startsWith('kimi') && /no kimi code plan/i.test(stoel.last_limit_message || ''));
+}
+
 export function abonnementKaartStand(in_: {
   stoel?: Pick<CodingSeat, 'id' | 'logged_in' | 'rate_limited' | 'current_task' | 'last_seen_at' | 'config_exists'> | null;
   heartbeatOk: boolean;

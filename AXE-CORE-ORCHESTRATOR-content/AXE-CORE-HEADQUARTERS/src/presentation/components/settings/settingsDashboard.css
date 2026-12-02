@@ -208,6 +208,17 @@
 .axe-acc-actie { margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .axe-acc-actie a { text-decoration: none; font-weight: 600; }
 .axe-acc-actie a:hover { text-decoration: underline; }
+/* Overzicht: één regel per abonnement, zodat in één blik leesbaar is welk
+   account waar ingelogd is en wie hem gebruikt. Kleur zit in de letters. */
+.axe-acc-overzicht { width: 100%; border-collapse: collapse; font-size: 12px; }
+.axe-acc-overzicht caption { text-align: left; padding: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary); }
+.axe-acc-overzicht th, .axe-acc-overzicht td { padding: 7px 10px; text-align: left; vertical-align: middle; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.axe-acc-overzicht thead th { border-top: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.axe-acc-overzicht tbody th { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+.axe-acc-overzicht tbody th .axe-acc-stip { display: inline-block; margin-right: 8px; vertical-align: middle; }
+.axe-acc-overzicht tbody th small { margin-left: 8px; font-weight: 400; color: var(--text-muted); }
+.axe-acc-overzicht-mail { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; color: var(--text-primary); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axe-acc-overzicht-machine { display: inline-block; margin-right: 12px; white-space: nowrap; }
 .axe-acc-tussenkop { margin: 6px 0 -2px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary); }
 .axe-acc-voet { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .axe-acc-voet p, .axe-acc-leeg { margin: 0; font-size: 11px; color: var(--text-muted); }
