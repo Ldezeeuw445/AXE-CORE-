@@ -18,6 +18,7 @@
 import { useMemo, useState } from 'react';
 import { WidgetCard } from '@/presentation/components/widgets/WidgetCard';
 import { CycleJournalPanel } from './CycleJournalPanel';
+import { AlgoLoopPanel } from './AlgoLoopPanel';
 import {
   toFunnelRows, totals, combinations, columnCounts,
   UNTAGGED, type FunnelRow, type Combination, type LearningSignal,
@@ -198,6 +199,7 @@ export function FunnelTab({ desk }: { desk: TradingDeskState }) {
           and the analytics below only make sense once you can see which
           cycles actually completed and which died halfway. */}
       <CycleJournalPanel />
+      <AlgoLoopPanel />
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
         <Stat label="Total trades" value={String(stats.trades)}

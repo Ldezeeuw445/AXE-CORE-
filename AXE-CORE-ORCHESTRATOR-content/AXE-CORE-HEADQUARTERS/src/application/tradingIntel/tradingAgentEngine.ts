@@ -50,7 +50,8 @@ import {
 } from '@/application/tradingIntel/preTradeGateService';
 import { readAccountRiskSnapshot } from '@/infrastructure/gateways/accountRiskSnapshot';
 import { sizeLotsForRisk } from '@/domain/tradingIntel/positionSizing';
-import { LIVE_REWARD_RISK, LIVE_SL_ATR_MULTIPLE, protectiveLevels } from '@/domain/tradingIntel/strategyLab/tradePlan';
+import { protectiveLevels } from '@/domain/tradingIntel/strategyLab/tradePlan';
+import { ruleCardForEnvironment } from '@/application/tradingIntel/algoLoopService';
 import { timeMachineVerdict, seedFrom } from '@/domain/tradingIntel/timeMachine';
 import { trailingBreakerThreshold } from '@/domain/tradingIntel/accountRules';
 import { evidencePolicyFor, type EvidencePolicy } from '@/domain/tradingIntel/evidence';
@@ -92,8 +93,9 @@ function signalToBias(signal: string): number {
 // target) instead of a fixed %, so the stop distance actually reflects how
 // much this specific symbol has been moving.
 // Eén definitie, gedeeld met de Strategy Lab (strategyLab/tradePlan).
-const SL_ATR_MULTIPLE = LIVE_SL_ATR_MULTIPLE;
-const REWARD_RISK_RATIO = LIVE_REWARD_RISK;
+// Stop/target komen uit de paper-regelkaart voor demo, en uit de bevroren
+// 1,5×ATR-kaart voor live — zie ruleCardForEnvironment. Niet opnieuw hier
+// als constanten, anders liegt het spoor als de paper-kaart verschilt.
 
 /**
  * Builds the same StrategySeries shape backtestEngine uses, from live bars —
@@ -676,6 +678,7 @@ export async function runTradingAgent(input: {
     ? await accountEnvironment(input.account.accountId).catch(() => ({ env: null, source: 'unknown' as const }))
     : { env: null, source: 'unknown' as const };
   const evidence = evidencePolicyFor(envInfo.env);
+  const ruleCard = await ruleCardForEnvironment(envInfo.env);
   const knobs = learnedKnobsFor(learning, evidence);
   const minConf = Math.max(
     input.minConfidence ?? risk.minConfidence,
@@ -776,7 +779,10 @@ export async function runTradingAgent(input: {
   // het geld dat verloren gaat als deze stop raakt, met de tickwaarde die de
   // broker voor dit account opgeeft (positionSizing). ATR-stop zoals voorheen,
   // met 1% van de koers als terugval bij te weinig historie.
-  const plannedLong = protectiveLevels({ side: 'buy', entry: last, atr: atr14 });
+  const plannedLong = protectiveLevels({
+    side: 'buy', entry: last, atr: atr14,
+    atrMultiple: ruleCard.atrMultiple, rewardRisk: ruleCard.rewardRisk,
+  });
   const slDistance = plannedLong.stopDistance;
   const opensLong = action === 'buy';
   // OPENING A SHORT — the case that once silently did not exist: allowShort
@@ -796,7 +802,10 @@ export async function runTradingAgent(input: {
   let takeProfit: number | null = null;
 
   if ((opensLong || opensShort) && !blockedByRisk && mandate.mayOpen && orderAccount) {
-    const plan = protectiveLevels({ side: opensLong ? 'buy' : 'sell', entry: last, atr: atr14 });
+    const plan = protectiveLevels({
+      side: opensLong ? 'buy' : 'sell', entry: last, atr: atr14,
+      atrMultiple: ruleCard.atrMultiple, rewardRisk: ruleCard.rewardRisk,
+    });
     stopLoss = plan.stopLoss;
     takeProfit = plan.takeProfit;
     // TIME MACHINE (uit de day-trader-skill): deze stop en dit doel, 2000 keer
@@ -875,7 +884,7 @@ export async function runTradingAgent(input: {
     steps.push(step(
       'size',
       'Protective levels',
-      `ATR14=${atr14?.toFixed(4) ?? 'n/a (flat 1% fallback)'} · SL=${stopLoss.toFixed(5)} (${SL_ATR_MULTIPLE}x) · TP=${takeProfit?.toFixed(5)} (${REWARD_RISK_RATIO}R)`,
+      `ATR14=${atr14?.toFixed(4) ?? 'n/a (flat 1% fallback)'} · SL=${stopLoss.toFixed(5)} (${ruleCard.atrMultiple}x) · TP=${takeProfit?.toFixed(5)} (${ruleCard.rewardRisk ?? '—'}R)`,
     ));
   }
   // Het papieren spiegelboek rekent in eenheden, de broker in lots.
