@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useCallback, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import gsap from 'gsap';
 import {
   ArrowLeft, BookmarkPlus, Home, Zap, MousePointerClick, Menu, Palette
@@ -158,12 +158,31 @@ export default function BrowserApp({ standalone = false, demo = false }: Browser
     }
   }, []);
 
+  /* "OPEN X" VAN AXE (2 dec). De chat en [BROWSER_OPEN:] sturen naar
+   * /browser?open=<adres>. Hier gaat het adres de actieve tab in, en daarna
+   * gaat ?open= weg, zodat terug/vernieuwen hem niet nog eens opent. */
+  const [zoekParams, setZoekParams] = useSearchParams();
+  const teOpenen = zoekParams.get('open');
+  useEffect(() => {
+    if (!teOpenen) return;
+    // Na de render, niet erin: openen zet state in de store en in de router.
+    const t = window.setTimeout(() => {
+      handleNavigate(teOpenen);
+      setZoekParams(p => { p.delete('open'); return p; }, { replace: true });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [teOpenen, handleNavigate, setZoekParams]);
+
   /** De pagina ging zelf ergens anders heen: adresbalk en geschiedenis mee. */
   const handlePageChange = useCallback((url: string, title: string) => {
     navigateTo(url, title);
   }, [navigateTo]);
 
   const handleRefresh = useCallback(() => {
+    if (activeTab.url && liveNav.current?.reload) {
+      void liveNav.current.reload().catch(() => undefined);
+      return;
+    }
     if (activeTab.url) {
       navigateTo(activeTab.url, activeTab.title);
     }
@@ -627,6 +646,7 @@ export default function BrowserApp({ standalone = false, demo = false }: Browser
                   onPageChange={handlePageChange}
                   onSession={setLiveSession}
                   navRef={liveNav}
+                  verborgen={showBrowserAgent || isSettingsOpen}
                 />
               </div>
             )}

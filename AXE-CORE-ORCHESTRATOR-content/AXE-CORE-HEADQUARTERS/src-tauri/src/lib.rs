@@ -9,6 +9,8 @@ mod launchd;
 mod omzetten;
 #[cfg(desktop)]
 mod notchknoppen;
+#[cfg(desktop)]
+mod webpagina;
 mod gesture_lock;
 mod scherm_slot;
 mod ontgrendelen;
@@ -1104,6 +1106,10 @@ pub fn run() {
         ontgrendelen::gezicht_bewaren,
         ontgrendelen::gezicht_lezen,
         ontgrendelen::gezicht_wissen,
+        webpagina::webpagina_toon,
+        webpagina::webpagina_rechthoek,
+        webpagina::webpagina_verberg,
+        webpagina::webpagina_stap,
     ]);
     #[cfg(not(desktop))]
     let builder = builder.invoke_handler(tauri::generate_handler![

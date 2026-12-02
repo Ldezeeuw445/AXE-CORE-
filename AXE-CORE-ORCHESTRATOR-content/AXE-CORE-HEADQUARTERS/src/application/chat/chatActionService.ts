@@ -9,6 +9,7 @@
 import { NAV_ITEMS, getAllNavItems, type NavItem } from '@/domain/navRegistry';
 import { sessieClient } from '@/infrastructure/supabase/supabaseClient';
 import { n8nListWorkflows, isAxeApiConfigured } from '@/infrastructure/gateways/axeCoreApiService';
+import { webOpenAdres } from '@/domain/browser/webOpen';
 
 export type ChatAction =
   | { kind: 'navigate'; path: string; label: string }
@@ -162,6 +163,12 @@ export async function detectChatAction(text: string): Promise<ChatAction> {
   if (urlMatch && OPEN_VERB_RE.test(lower)) {
     return { kind: 'open_url', url: normalizeUrl(urlMatch[0]) };
   }
+
+  // Een website ("open de upcomers website", "ga naar nos.nl") gaat voor een
+  // tab: "de trading view website" is geen Trading-tab. Opent in de Browser-tab
+  // in plaats van een curl-taak te worden.
+  const webAdres = webOpenAdres(text);
+  if (webAdres) return { kind: 'open_url', url: webAdres };
 
   if (!OPEN_VERB_RE.test(lower)) return null;
 

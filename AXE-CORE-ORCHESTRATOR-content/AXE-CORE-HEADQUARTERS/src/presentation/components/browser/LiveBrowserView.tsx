@@ -67,6 +67,8 @@ const TYPE_FLUSH_MS = 70;
 export interface LiveBrowserNav {
   back: () => Promise<boolean>;
   forward: () => Promise<boolean>;
+  /** Alleen de native pagina: echt herladen, niet hetzelfde adres opnieuw zetten. */
+  reload?: () => Promise<void>;
 }
 
 interface Props {

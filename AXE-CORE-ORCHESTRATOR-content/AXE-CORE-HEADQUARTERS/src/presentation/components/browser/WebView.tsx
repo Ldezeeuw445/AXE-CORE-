@@ -26,6 +26,8 @@
  */
 import type { MutableRefObject } from 'react';
 import LiveBrowserView, { type LiveBrowserNav } from '@/presentation/components/browser/LiveBrowserView';
+import NativeWebView from '@/presentation/components/browser/NativeWebView';
+import { heeftEchteWebpagina } from '@/infrastructure/gateways/webpaginaService';
 
 interface WebViewProps {
   url: string;
@@ -38,9 +40,26 @@ interface WebViewProps {
   onPageChange?: (url: string, title: string) => void;
   /** Terug/vooruit in de pagina, voor de kopbalk. */
   navRef?: MutableRefObject<LiveBrowserNav | null>;
+  /** Er ligt een paneel over het vak (alleen de native pagina moet dan weg). */
+  verborgen?: boolean;
 }
 
-export default function WebView({ url, onTitleChange, mobile, onSession, onPageChange, navRef }: WebViewProps) {
+/* SAFARI IN DE APP (2 dec). In de desktop-app op een Mac is de pagina een
+ * echte WebKit-webview in het eigen venster (NativeWebView): lokaal scrollen
+ * en typen, en je logins blijven staan. Op de telefoon, in de PWA en op
+ * Android bestaat een tweede webview niet; daar blijft het de VPS-browser. */
+export default function WebView({ url, onTitleChange, mobile, onSession, onPageChange, navRef, verborgen }: WebViewProps) {
+  if (!mobile && heeftEchteWebpagina()) {
+    return (
+      <NativeWebView
+        url={url}
+        verborgen={verborgen}
+        onTitleChange={onTitleChange}
+        onPageChange={onPageChange}
+        navRef={navRef}
+      />
+    );
+  }
   return (
     <LiveBrowserView
       url={url}

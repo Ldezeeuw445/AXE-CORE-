@@ -146,6 +146,11 @@ export async function toolOpenTab(args: Args): Promise<string> {
     useVoiceStore.setState({ pendingAction: { kind: 'navigate', path: actie.path, label: actie.label, expliciet: true } });
     return JSON.stringify({ ok: true, message: `${actie.label} is open.` });
   }
+  if (actie && actie.kind === 'open_url') {
+    const { useVoiceStore } = await import('@/presentation/store/voiceStore');
+    useVoiceStore.setState({ pendingAction: { kind: 'open_url', url: actie.url } });
+    return JSON.stringify({ ok: true, message: `${actie.url} is open in the AXE browser.` });
+  }
   if (actie && actie.kind === 'clarify') return JSON.stringify({ ok: false, message: actie.message });
   return JSON.stringify({ ok: false, message: `No tab called "${doel}".` });
 }

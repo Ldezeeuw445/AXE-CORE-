@@ -12,6 +12,8 @@ import { persoonlijkeContext } from '@/application/axe/persoonlijkeContext';
 import { inFocus, telVastgehouden } from '@/infrastructure/persistence/focusOpslag';
 import { wilStem } from '@/domain/chat/stem';
 import { isKorteOpenOpdracht } from '@/domain/tierRouter/navigatieZin';
+import { webOpenAdres } from '@/domain/browser/webOpen';
+
 import { detectChatAction } from '@/application/chat/chatActionService';
 import { useVoiceStore, getProviderKeySlot, writeConversationMemory, type ConversationMessage, type RoutingEvent } from '@/presentation/store/voiceStore';
 import { collectAllSlots } from '@/presentation/store/chatSlots';
@@ -92,6 +94,9 @@ import { saveRagMemory } from '@/infrastructure/persistence/ragMemoryService';
 import { beurtRegel, leesBeurt, markBeurt, startBeurtIndienNodig } from '@/domain/beurtKlok';
 import { geheugenVoorBeurt, onthoudInGesprek, warmGeheugen } from '@/application/memory/gespreksGeheugen';
 import { zetInAgenda } from '@/application/agenda/zetInAgenda';
+
+/** Langer dan dit is het werk op een site ("open X en zoek Y"), niet alleen openen. */
+const MAX_WEB_OPEN_WOORDEN = 12;
 
 let installed = false;
 const taskMonitors = new Set<string>();
@@ -1107,9 +1112,24 @@ export function installTierRouter(): void {
       // expliciete Mac-opdrachten omzeilden juist die kernel. Vanaf hier is de
       // Mac gewoon een execution node van dezelfde agentic task.
       // "open trading" opent de tab, geen taak (20 nov, functielijst).
-      if (isKorteOpenOpdracht(text)) {
+      // Een website openen kan ook in een langere zin ("kan je de website van
+      // The Upcomers openen?"). Die ging naar de browser-agent, die een curl
+      // deed en "HTTP 200" meldde (2 dec). Nu opent hij hem echt.
+      const webAdres = text.trim().split(/\s+/).length <= MAX_WEB_OPEN_WOORDEN ? webOpenAdres(text) : null;
+      if (isKorteOpenOpdracht(text) || webAdres) {
         try {
           const actie = await detectChatAction(text);
+          if (actie && actie.kind === 'open_url') {
+            const antwoord = `${new URL(actie.url).hostname.replace(/^www\./, '')} staat open in de browser.`;
+            useVoiceStore.setState((s) => ({
+              conversation: [...s.conversation,
+                { role: 'user' as const, text, timestamp: Date.now() },
+                { role: 'axe' as const, text: antwoord, timestamp: Date.now() }],
+              response: antwoord, error: null,
+              pendingAction: { kind: 'open_url', url: actie.url },
+            }));
+            return;
+          }
           if (actie && actie.kind === 'navigate') {
             const antwoord = `${actie.label} staat open.`;
             useVoiceStore.setState((s) => ({

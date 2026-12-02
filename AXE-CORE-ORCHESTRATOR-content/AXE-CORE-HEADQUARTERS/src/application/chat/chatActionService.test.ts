@@ -37,4 +37,12 @@ describe('chat workspace navigation', () => {
   it('does not steal map projection language such as New York', async () => {
     await expect(detectChatAction('show me New York')).resolves.toBeNull();
   });
+
+  it('opens a website in the AXE browser instead of a curl task', async () => {
+    await expect(detectChatAction('open de upcomers website')).resolves.toEqual({
+      kind: 'open_url',
+      url: 'https://duckduckgo.com/?q=!ducky%20upcomers',
+    });
+    await expect(detectChatAction('ga naar github.com')).resolves.toEqual({ kind: 'open_url', url: 'https://github.com' });
+  });
 });

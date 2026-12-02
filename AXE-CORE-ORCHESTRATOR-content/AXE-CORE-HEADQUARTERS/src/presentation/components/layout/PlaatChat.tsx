@@ -202,7 +202,8 @@ export function PlaatChat() {
       }
       navigate(path);
     } else if (action.kind === 'open_url') {
-      window.open(action.url, '_blank', 'noopener,noreferrer');
+      // In de eigen Browser-tab, niet in een los venster dat de app niet ziet.
+      navigate(`/browser?open=${encodeURIComponent(action.url)}`);
     }
     voice.clearPendingAction();
   }, [voice.pendingAction]); // eslint-disable-line react-hooks/exhaustive-deps
