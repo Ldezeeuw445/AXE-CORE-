@@ -300,17 +300,18 @@ export default function FloatAxe() {
   }, []);
 
   /**
-   * De pet (FloatPet) stuurt 'axe-pet:praat' als Luka op hem klikt. De notch
-   * heeft het gesprek al, dus die gaat open op de gevraagde tab — hetzelfde
-   * als de overlay.cmd-codes 'chat' en 'approvals', maar dan over een echt
-   * event: het commandobestand werkt alleen op de Mac waar /Users/luka
-   * bestaat, en dit werkt overal.
+   * 'axe-notch:open' vraagt de notch open te gaan op een tab. Twee afzenders:
+   * de pet (FloatPet, bij een klik) en de globale goedkeur-toets
+   * (useGoedkeurSneltoets, ⌃⌥Y). De notch heeft het gesprek al, dus die gaat
+   * open op de gevraagde tab — hetzelfde als de overlay.cmd-codes 'chat' en
+   * 'approvals', maar dan over een echt event: het commandobestand werkt
+   * alleen op de Mac waar /Users/luka bestaat, en dit werkt overal.
    */
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let un: (() => void) | undefined;
     void import('@tauri-apps/api/event').then(({ listen }) =>
-      listen<string>('axe-pet:praat', (e) => {
+      listen<string>('axe-notch:open', (e) => {
         const cmd = e.payload === 'approvals' ? 'approvals' : 'chat';
         handvat = false;
         bewaarHandvat(false);

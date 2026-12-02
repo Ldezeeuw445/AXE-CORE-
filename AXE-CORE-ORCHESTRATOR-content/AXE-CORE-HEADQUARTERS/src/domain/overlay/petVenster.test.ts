@@ -110,12 +110,12 @@ describe('pet-status en praten', () => {
   it('deelt de statusbeslissing met de notch (geen eigen oordeel)', () => {
     const pagina = readFileSync(resolve(SRC, 'presentation/pages/FloatPet.tsx'), 'utf8');
     expect(pagina).toContain('beoordeelNotch');
-    expect(pagina).toContain("emit('axe-pet:praat'");
+    expect(pagina).toContain("emit('axe-notch:open'");
   });
 
-  it('de notch luistert naar de pet en opent het gesprek', () => {
+  it('de notch luistert naar het open-verzoek en opent het gesprek', () => {
     const notch = readFileSync(resolve(SRC, 'presentation/pages/FloatAxe.tsx'), 'utf8');
-    expect(notch).toContain("'axe-pet:praat'");
+    expect(notch).toContain("'axe-notch:open'");
     expect(notch).toContain("dockTop(true)");
   });
 });

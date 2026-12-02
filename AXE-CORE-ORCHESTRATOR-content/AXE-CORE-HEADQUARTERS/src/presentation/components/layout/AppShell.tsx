@@ -13,6 +13,7 @@ import { RadiaalDok } from '@/presentation/components/layout/RadiaalDok';
 import { useOpenPagina } from '@/presentation/hooks/useOpenPagina';
 import { useNotchBijMinimaliseren } from '@/presentation/hooks/useNotchBijMinimaliseren';
 import { usePetBijStart } from '@/presentation/hooks/usePetBijStart';
+import { useGoedkeurSneltoets } from '@/presentation/hooks/useGoedkeurSneltoets';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { TopNav } from '@/presentation/components/layout/TopNav';
 import { Sidebar } from '@/presentation/components/layout/Sidebar';
@@ -127,6 +128,9 @@ export function AppShell() {
   /* Anders dan de notch komt de pet niet vanzelf op — alleen terug als hij
      aan stond toen de app sloot (vlag in domain/overlay/petVenster). */
   usePetBijStart();
+  /* ⌃⌥Y vanuit elke app: de goedkeuringen openen in de notch. De listener
+     zit hier omdat het hoofdvenster altijd leeft (sluiten = verbergen). */
+  useGoedkeurSneltoets();
 
   const openPagina = useOpenPagina();
   const location = useLocation();

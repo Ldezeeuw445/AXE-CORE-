@@ -64,13 +64,10 @@ export default function FloatPet() {
   const [uitleg, zetUitleg] = useState('AXE');
   const [menu, zetMenu] = useState<{ x: number; y: number } | null>(null);
   const blijTimer = useRef<number | null>(null);
-  const toestandRef = useRef<NotchToestand>('rust');
   /* Waar de aanwijzer neerkwam, en of het inmiddels een sleep is. Start de
    * OS-sleep eenmaal, dan neemt macOS het over tot de knop losgaat. */
   const neer = useRef<{ x: number; y: number } | null>(null);
   const aanHetSlepen = useRef(false);
-
-  useEffect(() => { toestandRef.current = toestand; }, [toestand]);
 
   /* De statuspoll. Bewust dezelfde beslissing (beoordeelNotch) als de notch,
    * zodat pet en notch nooit twee verschillende verhalen vertellen. */
@@ -167,11 +164,14 @@ export default function FloatPet() {
    */
   const praatMetAxe = async () => {
     if (!isTauriRuntime()) return;
-    const doel = petKlikDoel(toestandRef.current);
+    /* Gewoon de state lezen, geen ref: elke aanroeper is een klikhandler, dus
+     * de sluiting is bij elke render vers. Een ref hier trok de react-hooks-
+     * refs-regel over zich heen (en was overbodig). */
+    const doel = petKlikDoel(toestand);
     try {
       await openZwevend('axe');
       const { emit } = await import('@tauri-apps/api/event');
-      window.setTimeout(() => { void emit('axe-pet:praat', doel); }, 600);
+      window.setTimeout(() => { void emit('axe-notch:open', doel); }, 600);
     } catch { /* dan blijft het bij het blije gezichtje */ }
   };
 
