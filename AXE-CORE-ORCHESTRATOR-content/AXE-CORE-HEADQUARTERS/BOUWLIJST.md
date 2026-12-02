@@ -1,7 +1,7 @@
 # AXE CORE — bouwlijst
 
 <!-- stand:begin -->
-**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 81 klaar, 104 gebouwd maar nog niet bewezen, 40 open (van 225).
+**Stand: 36% klaar** `███████░░░░░░░░░░░░░` -- 82 klaar, 106 gebouwd maar nog niet bewezen, 39 open (van 227).
 
 Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datum en bewijs erbij. Code die er staat met groene tests is `[~]` gebouwd, niet klaar. Geteld door `python3 scripts/bouwlijst_stand.py`; zet nooit zelf een getal.
 
@@ -14,9 +14,9 @@ Klaar = live én in het echt bewezen (gemeten, of Luka zag het werken), met datu
 | Uit Spazio OS (Pulsar) -- voor AXE (Luka, 18 nov) | 8 (16%) | 24 | 17 |
 | 1 — Tabs kloppend maken | 4 (57%) | 0 | 3 |
 | 2 — Agents | 6 (86%) | 0 | 1 |
-| 3 — Trading | 12 (75%) | 0 | 4 |
-| 4 — Computer use, browser, code-editor | 3 (33%) | 0 | 6 |
-| 5 — Luka kan het zelf | 3 (38%) | 5 | 0 |
+| 3 — Trading | 12 (71%) | 1 | 4 |
+| 4 — Computer use, browser, code-editor | 4 (44%) | 0 | 5 |
+| 5 — Luka kan het zelf | 3 (33%) | 6 | 0 |
 | 6 — AXE als baas (Jarvis-route, niet letterlijk Jarvis) | 23 (92%) | 1 | 1 |
 | 7 — axe-commandolaag (CLI + hek, geen tweede agent) | 6 (55%) | 5 | 0 |
 <!-- stand:end -->
@@ -946,6 +946,15 @@ teller-van-vóór lezen omdat er nog niets in de historie staat.
       `/backtest/tradingagents` gaf binnen 45 seconden geen antwoord (hij draait
       op de lokale Ollama van de VPS, dus traag is verwacht — leeg niet). Zolang
       dit zo blijft is TradingAgents wel geïnstalleerd maar doet het niets.
+- [~] **3.5 — AXE Algo-lus op echte candles, leesbaar, per account** (2 dec).
+      De lus haalt history zelf via `historyService` (MetaAPI, daarna TwelveData)
+      als de cache <220 bars is; geen verzonnen prijzen. Funnel-tab toont per
+      cyclus diagnose, voorstel, poorten, KEEP/REJECT, actieve versie, lessen
+      (gewicht/halfwaardetijd), databron + bar-count. Goedgekeurde wekelijkse
+      les tilt de volgende begrensde voorstellen (één knop, poorten blijven baas).
+      Venue-naad: intern paper, demo MT5, Alpaca paper gereserveerd zonder
+      gateway. Live/Upcomers geweigerd. Fills blijven simulator, geen brokerorder.
+      Tests groen; nog niet live gezien op Luka's Macs.
 
 ## 4 — Computer use, browser, code-editor
 

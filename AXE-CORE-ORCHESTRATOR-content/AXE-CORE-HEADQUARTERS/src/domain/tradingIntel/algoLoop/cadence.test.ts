@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  decideWeekly, due, emptyCadence, fileNightly, monthlyRank, proposeWeekly,
+  approvedLessonLabels, decideWeekly, due, emptyCadence, fileNightly, markWeeklyApplied,
+  monthlyRank, proposeWeekly,
 } from './cadence';
 
 describe('Champ Mack cadence', () => {
@@ -20,9 +21,14 @@ describe('Champ Mack cadence', () => {
     }], '2024-01-08T00:00:00.000Z');
     expect(state.proposals[0].status).toBe('pending');
     expect(() => decideWeekly(state, state.proposals[0].id, 'loop', true)).toThrow(/NAMED_HUMAN/);
+    expect(state.proposals[0].label).toBe('COST_DRAG');
     state = decideWeekly(state, state.proposals[0].id, 'Luka', true);
     expect(state.proposals[0].status).toBe('approved');
     expect(state.proposals[0].approver).toBe('Luka');
+    expect(approvedLessonLabels(state)).toEqual(['COST_DRAG']);
+    state = markWeeklyApplied(state, ['COST_DRAG'], 'v3', '2024-01-09T00:00:00.000Z');
+    expect(state.proposals[0].appliedOnVersion).toBe('v3');
+    expect(approvedLessonLabels(state)).toEqual(['COST_DRAG']);
   });
 
   it('retireert maandelijks de slechtste paper-strategie en verdubbelt de beste', () => {

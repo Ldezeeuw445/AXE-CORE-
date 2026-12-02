@@ -1,18 +1,21 @@
 /**
  * Persistentie en aansluiting van de verbeterlus.
  *
- * De poorten staan in domain/algoLoop; hier wordt alleen bewaard, gelezen,
- * en één cyclus gedraaid op candles die er al zijn. Geen prijs? Dan SKIP
- * met een duidelijke status — nooit een verzonnen serie. Live-accounts
- * krijgen de bevroren 1,5×ATR-kaart, nooit een experiment.
+ * De poorten staan in domain/algoLoop. Hier wordt bewaard, gelezen, en één
+ * cyclus gedraaid. Ontbrekende candles worden via historyService gehaald
+ * (MetaAPI, daarna TwelveData) — nooit verzonnen. Live-accounts krijgen de
+ * bevroren 1,5×ATR-kaart, nooit een experiment, en de lus weigert ze als
+ * venue. Fills blijven in een paperboek per account; er gaat geen order
+ * naar MT5 of Alpaca.
  */
 
 import { loadSetting, saveSetting } from '@/infrastructure/persistence/userSettingsService';
 import { capBySize } from '@/domain/tradingIntel/boundedHistory';
-import { candleStore } from '@/infrastructure/persistence/candleStore';
-import { seriesKey } from '@/domain/tradingIntel/candleCache';
 import { liveVsBacktest } from '@/domain/tradingIntel/strategyLab/robustness';
-import { BASE_RULE_CARD, type LabBar, type RoleVerdict, type RuleCard, type SignalFn } from '@/domain/tradingIntel/algoLoop/types';
+import {
+  BASE_RULE_CARD,
+  type EvalGate, type FailureLabel, type LabBar, type RoleVerdict, type RuleCard, type SignalFn,
+} from '@/domain/tradingIntel/algoLoop/types';
 import { emptyJournal, decayLessons, type JournalState } from '@/domain/tradingIntel/algoLoop/journal';
 import { emptyRegistry, approvePromoted, rollback, refuseLive, currentAt, paramsOf, registerCandidate, type RegistryState } from '@/domain/tradingIntel/algoLoop/promotion';
 import { SealedTest, runCard } from '@/domain/tradingIntel/algoLoop/evaluator';
@@ -26,14 +29,23 @@ import type { IdeaCard } from '@/domain/tradingIntel/algoLoop/ideaCard';
 import { addWarning } from '@/domain/tradingIntel/algoLoop/ideaCard';
 import {
   emptyCadence, due, fileNightly, proposeWeekly, decideWeekly, monthlyRank,
-  type CadenceState,
+  approvedLessonLabels, markWeeklyApplied,
+  type CadenceState, type WeeklyProposal,
 } from '@/domain/tradingIntel/algoLoop/cadence';
 import { runLadder, type LadderReport } from '@/domain/tradingIntel/algoLoop/ladder';
 import { DESK_SETTINGS } from '@/domain/tradingIntel/algoLoop/deskSettings';
+import {
+  DEFAULT_TARGET, LOOP_FETCH_BARS, LOOP_MIN_BARS, SIMULATOR_FILL_NOTE,
+  alpacaVenue, classifyAccount, internalPaperVenue, paperVenueBlocker,
+  type AlgoLoopTarget, type AlgoPaperFill, type VenueCandidate,
+} from '@/domain/tradingIntel/algoLoop/venue';
 import { recentCycles } from '@/application/tradingIntel/cycleJournalService';
 import { computeStrategySignal, type StrategyId } from '@/application/tradingIntel/strategySignals';
 import { buildSeriesFromCandles } from '@/application/tradingIntel/backtestEngine';
+import { getHistory } from '@/application/tradingIntel/historyService';
+import { leesAccountsZonderToken } from '@/infrastructure/persistence/tradingAccountsService';
 import { LIVE_REWARD_RISK, LIVE_SL_ATR_MULTIPLE } from '@/domain/tradingIntel/strategyLab/tradePlan';
+import { canonicalTimeframe } from '@/domain/tradingIntel/timeframes';
 import type { AccountEnvironment } from '@/domain/tradingIntel/evidence';
 
 const KEY = 'axe_algo_loop_state';
@@ -41,7 +53,38 @@ const KEY_LAST_RUN = 'axe_algo_loop_last_run';
 const BYTE_BUDGET = 48 * 1024;
 const INTERVAL_MS = 12 * 60 * 60 * 1000;
 
-export type LoopBlocker = 'no-bars' | 'too-short' | 'holdout-retired' | 'none';
+export type LoopBlocker =
+  | 'no-bars'
+  | 'too-short'
+  | 'holdout-retired'
+  | 'live-account'
+  | 'alpaca-unavailable'
+  | 'none';
+
+export interface AlgoLoopLastCycle {
+  verdict: CycleResult['verdict'] | 'HOLD_OUT_RETIRED' | null;
+  why: string | null;
+  reasons: string[];
+  promotedToPaper: string | null;
+  refused: string | null;
+  at: string | null;
+  diagnosisLabels: FailureLabel[];
+  diagnosisEvidence: string | null;
+  proposed: RuleCard | null;
+  checks: Partial<Record<EvalGate, boolean>>;
+  failureLabels: FailureLabel[];
+  pinnedUsed: FailureLabel[];
+}
+
+export interface AlgoLoopLastData {
+  source: 'metaapi' | 'twelvedata' | 'injected' | null;
+  barCount: number;
+  fromCache: boolean;
+  pagesFetched: number;
+  symbol: string;
+  timeframe: string;
+  detail: string | null;
+}
 
 export interface AlgoLoopSnapshot {
   journal: JournalState;
@@ -54,19 +97,30 @@ export interface AlgoLoopSnapshot {
   lastSteps: StepVerdict[];
   lastComparison: HoldComparison | null;
   lastAlarms: DriftAlarm[];
-  lastCycle: {
-    verdict: CycleResult['verdict'] | null;
-    why: string | null;
-    reasons: string[];
-    promotedToPaper: string | null;
-    refused: string | null;
-    at: string | null;
-  };
+  lastCycle: AlgoLoopLastCycle;
   pipeline: PipelineState;
   cadence: CadenceState;
   lastLadder: LadderReport | null;
   blocker: LoopBlocker;
   blockerDetail: string | null;
+  selection: AlgoLoopTarget;
+  lastData: AlgoLoopLastData;
+  paperFills: AlgoPaperFill[];
+}
+
+function emptyLastCycle(): AlgoLoopLastCycle {
+  return {
+    verdict: null, why: null, reasons: [], promotedToPaper: null, refused: null, at: null,
+    diagnosisLabels: [], diagnosisEvidence: null, proposed: null, checks: {},
+    failureLabels: [], pinnedUsed: [],
+  };
+}
+
+function emptyLastData(sel: AlgoLoopTarget): AlgoLoopLastData {
+  return {
+    source: null, barCount: 0, fromCache: false, pagesFetched: 0,
+    symbol: sel.symbol, timeframe: sel.timeframe, detail: null,
+  };
 }
 
 function sealedFrom(looks: Record<string, number>): SealedTest {
@@ -78,6 +132,7 @@ function sealedFrom(looks: Record<string, number>): SealedTest {
 }
 
 function emptySnap(): AlgoLoopSnapshot {
+  const selection = { ...DEFAULT_TARGET };
   return {
     journal: emptyJournal(),
     registry: emptyRegistry(),
@@ -89,12 +144,24 @@ function emptySnap(): AlgoLoopSnapshot {
     lastSteps: [],
     lastComparison: null,
     lastAlarms: [],
-    lastCycle: { verdict: null, why: null, reasons: [], promotedToPaper: null, refused: null, at: null },
+    lastCycle: emptyLastCycle(),
     pipeline: emptyPipeline(),
     cadence: emptyCadence(),
     lastLadder: null,
     blocker: 'none',
     blockerDetail: null,
+    selection,
+    lastData: emptyLastData(selection),
+    paperFills: [],
+  };
+}
+
+function normalizeProposal(p: WeeklyProposal): WeeklyProposal {
+  return {
+    ...p,
+    label: p.label ?? null,
+    appliedAt: p.appliedAt ?? null,
+    appliedOnVersion: p.appliedOnVersion ?? null,
   };
 }
 
@@ -114,11 +181,17 @@ function slim(snap: AlgoLoopSnapshot): AlgoLoopSnapshot {
   const cadence: CadenceState = {
     ...snap.cadence,
     files: (snap.cadence?.files ?? []).slice(0, 10),
-    proposals: (snap.cadence?.proposals ?? []).slice(0, 12),
+    proposals: (snap.cadence?.proposals ?? []).slice(0, 12).map(normalizeProposal),
     reviews: (snap.cadence?.reviews ?? []).slice(0, 6),
   };
   const { kept } = capBySize([journal], BYTE_BUDGET, 1);
-  return { ...snap, journal: kept[0] ?? journal, pipeline, cadence };
+  return {
+    ...snap,
+    journal: kept[0] ?? journal,
+    pipeline,
+    cadence,
+    paperFills: (snap.paperFills ?? []).slice(0, 24),
+  };
 }
 
 export async function loadAlgoLoop(): Promise<AlgoLoopSnapshot> {
@@ -128,6 +201,9 @@ export async function loadAlgoLoop(): Promise<AlgoLoopSnapshot> {
     snap.registry = registerCandidate(snap.registry, 'v1', snap.current, 'system');
     return snap;
   }
+  const selection = { ...DEFAULT_TARGET, ...(row.selection ?? {}) };
+  const tf = canonicalTimeframe(selection.timeframe);
+  if (tf) selection.timeframe = tf;
   return {
     ...emptySnap(),
     ...row,
@@ -139,8 +215,15 @@ export async function loadAlgoLoop(): Promise<AlgoLoopSnapshot> {
     registry: row.registry ?? emptyRegistry(),
     current: row.current ?? { ...BASE_RULE_CARD },
     pipeline: row.pipeline?.cards?.length ? row.pipeline : emptyPipeline(),
-    cadence: row.cadence ?? emptyCadence(),
+    cadence: {
+      ...(row.cadence ?? emptyCadence()),
+      proposals: (row.cadence?.proposals ?? []).map(normalizeProposal),
+    },
     lastLadder: row.lastLadder ?? null,
+    lastCycle: { ...emptyLastCycle(), ...(row.lastCycle ?? {}) },
+    selection,
+    lastData: { ...emptyLastData(selection), ...(row.lastData ?? {}) },
+    paperFills: Array.isArray(row.paperFills) ? row.paperFills : [],
   };
 }
 
@@ -190,18 +273,36 @@ function toLabBars(candles: Array<{ time: string; open: number; high: number; lo
     .map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }));
 }
 
-async function loadCachedBars(symbol = 'XAUUSD', timeframe = 'h1'): Promise<{
+/**
+ * Eerst MetaAPI, dan TwelveData — hetzelfde pad als de Strategy Lab.
+ * Cache te kort of leeg: historyService vult bij. Geen provider? Dan
+ * een lege serie plus de redenen, nooit verzonnen prijzen.
+ */
+async function loadBarsForLoop(symbol: string, timeframe: string): Promise<{
   bars: LabBar[];
   source: 'metaapi' | 'twelvedata' | null;
+  fromCache: boolean;
+  pagesFetched: number;
+  errors: string[];
 }> {
-  const store = candleStore();
+  const errors: string[] = [];
+  let pagesFetched = 0;
   for (const provider of ['metaapi', 'twelvedata'] as const) {
-    const series = await store.get(seriesKey(symbol, timeframe, provider)).catch(() => null);
-    if (series?.candles?.length) {
-      return { bars: toLabBars(series.candles), source: provider };
+    const hist = await getHistory({
+      symbol, timeframe, provider, minBars: LOOP_FETCH_BARS,
+    }).catch(e => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+    if (hist.ok) {
+      pagesFetched += hist.pagesFetched;
+      const bars = toLabBars(hist.candles);
+      if (bars.length >= LOOP_MIN_BARS) {
+        return { bars, source: hist.provider, fromCache: hist.fromCache, pagesFetched, errors };
+      }
+      errors.push(`${provider}: only ${bars.length} bars (need ≥${LOOP_MIN_BARS})`);
+    } else {
+      errors.push(`${provider}: ${hist.error}`);
     }
   }
-  return { bars: [], source: null };
+  return { bars: [], source: null, fromCache: false, pagesFetched, errors };
 }
 
 function signalFromStrategy(bars: LabBar[], strategy: StrategyId): SignalFn {
@@ -223,7 +324,17 @@ function toState(snap: AlgoLoopSnapshot): LoopState {
   };
 }
 
+function blockedCycle(detail: string, refused: string): AlgoLoopLastCycle {
+  return {
+    ...emptyLastCycle(),
+    reasons: [detail],
+    refused,
+    at: new Date().toISOString(),
+  };
+}
+
 function fromState(snap: AlgoLoopSnapshot, state: LoopState, result: CycleResult): AlgoLoopSnapshot {
+  const last = result.journal.experiments.find(e => e.record) ?? result.journal.experiments[0];
   return {
     ...snap,
     journal: result.journal,
@@ -239,30 +350,116 @@ function fromState(snap: AlgoLoopSnapshot, state: LoopState, result: CycleResult
       promotedToPaper: result.promotedToPaper,
       refused: result.refused,
       at: new Date().toISOString(),
+      diagnosisLabels: result.diagnosis.labels,
+      diagnosisEvidence: result.diagnosis.evidence,
+      proposed: result.proposed,
+      checks: last?.checks ?? last?.record?.checks ?? {},
+      failureLabels: last?.failureLabels ?? [],
+      pinnedUsed: result.pinnedUsed,
     },
     blocker: 'none',
     blockerDetail: null,
   };
 }
 
+export async function listAlgoVenues(): Promise<VenueCandidate[]> {
+  const rows = await leesAccountsZonderToken().catch(() => []);
+  return [
+    internalPaperVenue(),
+    ...rows.map(a => classifyAccount({
+      id: a.id,
+      label: a.label,
+      environment: a.environment ?? null,
+      serverOrProvider: a.serverOrProvider ?? null,
+    })),
+    alpacaVenue(),
+  ];
+}
+
+export async function selectAlgoLoopTarget(patch: Partial<AlgoLoopTarget>): Promise<AlgoLoopSnapshot> {
+  const snap = await loadAlgoLoop();
+  const next: AlgoLoopTarget = { ...snap.selection, ...patch };
+  const tf = canonicalTimeframe(next.timeframe);
+  if (tf) next.timeframe = tf;
+  snap.selection = next;
+  const block = paperVenueBlocker(next);
+  if (block) {
+    snap.blocker = next.venueKind === 'alpaca-paper' ? 'alpaca-unavailable' : 'live-account';
+    snap.blockerDetail = block;
+  } else if (snap.blocker === 'live-account' || snap.blocker === 'alpaca-unavailable') {
+    snap.blocker = 'none';
+    snap.blockerDetail = null;
+  }
+  return persist(snap);
+}
+
+function mergeTarget(base: AlgoLoopTarget, opts: {
+  symbol?: string;
+  timeframe?: string;
+  strategy?: StrategyId;
+  target?: Partial<AlgoLoopTarget>;
+}): AlgoLoopTarget {
+  const next: AlgoLoopTarget = {
+    ...base,
+    ...(opts.target ?? {}),
+    symbol: opts.symbol ?? opts.target?.symbol ?? base.symbol,
+    timeframe: opts.timeframe ?? opts.target?.timeframe ?? base.timeframe,
+    strategy: opts.strategy ?? opts.target?.strategy ?? base.strategy,
+  };
+  const tf = canonicalTimeframe(next.timeframe);
+  if (tf) next.timeframe = tf;
+  return next;
+}
+
 export async function runAlgoLoopNow(opts: {
   symbol?: string;
+  timeframe?: string;
   strategy?: StrategyId;
   bars?: LabBar[];
+  target?: Partial<AlgoLoopTarget>;
 } = {}): Promise<AlgoLoopSnapshot> {
-  const symbol = opts.symbol ?? 'XAUUSD';
-  const strategy = opts.strategy ?? 'mean-reversion';
-  const loaded = opts.bars ? { bars: opts.bars, source: 'metaapi' as const } : await loadCachedBars(symbol);
   const snap = await loadAlgoLoop();
-  if (loaded.bars.length < 220) {
+  snap.selection = mergeTarget(snap.selection, opts);
+  const venueBlock = paperVenueBlocker(snap.selection);
+  if (venueBlock) {
+    snap.blocker = snap.selection.venueKind === 'alpaca-paper' ? 'alpaca-unavailable' : 'live-account';
+    snap.blockerDetail = venueBlock;
+    snap.lastCycle = blockedCycle(venueBlock, snap.blocker);
+    snap.lastData = emptyLastData(snap.selection);
+    return persist(snap);
+  }
+
+  const symbol = snap.selection.symbol;
+  const timeframe = snap.selection.timeframe;
+  const strategy = (snap.selection.strategy as StrategyId) || 'mean-reversion';
+  let loaded: {
+    bars: LabBar[];
+    source: 'metaapi' | 'twelvedata' | 'injected' | null;
+    fromCache: boolean;
+    pagesFetched: number;
+    errors: string[];
+  };
+  if (opts.bars) {
+    loaded = { bars: opts.bars, source: 'injected', fromCache: true, pagesFetched: 0, errors: [] };
+  } else {
+    loaded = await loadBarsForLoop(symbol, timeframe);
+  }
+  snap.lastData = {
+    source: loaded.source,
+    barCount: loaded.bars.length,
+    fromCache: loaded.fromCache,
+    pagesFetched: loaded.pagesFetched,
+    symbol,
+    timeframe,
+    detail: loaded.errors.length ? loaded.errors.join('; ') : null,
+  };
+  if (loaded.bars.length < LOOP_MIN_BARS) {
+    const reasons = loaded.errors.length ? ` ${loaded.errors.join('; ')}` : '';
     snap.blocker = loaded.bars.length ? 'too-short' : 'no-bars';
     snap.blockerDetail = loaded.bars.length
-      ? `only ${loaded.bars.length} cached bars for ${symbol} — evaluator needs ≥220`
-      : `no cached ${symbol} h1 bars — fail closed, no invented prices`;
-    snap.lastCycle = {
-      verdict: null, why: null, reasons: [snap.blockerDetail],
-      promotedToPaper: null, refused: snap.blocker, at: new Date().toISOString(),
-    };
+      ? `only ${loaded.bars.length} bars for ${symbol} ${timeframe} — evaluator needs ≥${LOOP_MIN_BARS}.${reasons}`
+      : `no ${symbol} ${timeframe} bars — fail closed, no invented prices.${reasons}`;
+    snap.lastCycle = blockedCycle(snap.blockerDetail, snap.blocker);
     return persist(snap);
   }
   const idea = retunableIdea(snap);
@@ -270,15 +467,19 @@ export async function runAlgoLoopNow(opts: {
     snap.blocker = 'holdout-retired';
     snap.blockerDetail = 'hold-out failed — idea is retired and is never retuned';
     snap.lastCycle = {
-      verdict: null, why: null, reasons: [snap.blockerDetail],
-      promotedToPaper: null, refused: 'HOLD_OUT_RETIRED', at: new Date().toISOString(),
+      ...blockedCycle(snap.blockerDetail, 'HOLD_OUT_RETIRED'),
+      verdict: 'HOLD_OUT_RETIRED',
     };
     return persist(snap);
   }
   const signal = signalFromStrategy(loaded.bars, strategy);
   const state = toState(snap);
-  const result = runImprovementCycle(state, loaded.bars, signal, loaded.source === 'metaapi');
+  const pinned = approvedLessonLabels(snap.cadence);
+  const result = runImprovementCycle(state, loaded.bars, signal, loaded.source === 'metaapi', pinned);
   let next = fromState(snap, state, result);
+  if (result.pinnedUsed.length) {
+    next.cadence = markWeeklyApplied(next.cadence, result.pinnedUsed, result.promotedToPaper ?? next.currentVersion, next.lastCycle.at ?? new Date().toISOString());
+  }
   const agentRun = runCard(loaded.bars, signal, result.current);
   const eq: EquityPoint[] = agentRun.equity.map(p => ({ time: p.time, equity: p.equity }));
   next.lastComparison = compareToHold({
@@ -288,6 +489,21 @@ export async function runAlgoLoopNow(opts: {
     trades: agentRun.metrics.totalTrades,
     costsPaid: agentRun.metrics.commissionPaid,
   });
+  const fills: AlgoPaperFill[] = agentRun.trades.slice(-12).map(t => ({
+    accountId: next.selection.accountId,
+    symbol,
+    timeframe,
+    side: t.side,
+    entryTime: t.entryTime,
+    exitTime: t.exitTime,
+    entryPrice: t.entryPrice,
+    exitPrice: t.exitPrice,
+    pnl: t.pnl,
+    lots: t.lots,
+    venueKind: next.selection.venueKind,
+    note: SIMULATOR_FILL_NOTE,
+  }));
+  next.paperFills = [...fills, ...next.paperFills.filter(f => f.accountId !== next.selection.accountId)].slice(0, 24);
   const pnls = result.journal.experiments.slice(0, 40).map(e => e.valNet);
   if (pnls.length >= 8) {
     next.lastAlarms = withLiveGap(
@@ -429,5 +645,33 @@ export async function tickCadence(now = new Date().toISOString()): Promise<AlgoL
 export async function decideWeeklyChange(id: string, approver: string, accept: boolean): Promise<AlgoLoopSnapshot> {
   const snap = await loadAlgoLoop();
   snap.cadence = decideWeekly(snap.cadence, id, approver, accept);
+  if (accept) {
+    const hit = snap.cadence.proposals.find(p => p.id === id);
+    const at = new Date().toISOString();
+    if (hit?.label) {
+      const existing = snap.journal.lessons.find(l => l.label === hit.label);
+      if (existing) {
+        snap.journal = {
+          ...snap.journal,
+          lessons: snap.journal.lessons.map(l => l.label === hit.label
+            ? { ...l, weight: 1, lastSeenAt: at, evidence: hit.text.slice(0, 240) }
+            : l),
+        };
+      } else {
+        snap.journal = {
+          ...snap.journal,
+          lessons: [{
+            id: `weekly-${hit.id}`,
+            label: hit.label,
+            text: hit.label.replace(/_/g, ' ').toLowerCase(),
+            evidence: hit.text.slice(0, 240),
+            createdAt: at,
+            lastSeenAt: at,
+            weight: 1,
+          }, ...snap.journal.lessons],
+        };
+      }
+    }
+  }
   return persist(snap);
 }
