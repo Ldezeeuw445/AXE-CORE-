@@ -55,6 +55,7 @@ import type { ApprovalKind } from '@/domain/tools/toolCatalog';
 import { getFishVoiceId, setFishVoiceId, speakWithFishAudio, stopFishAudio } from '@/infrastructure/gateways/fishAudioService';
 import { MindsetQuotesSection } from '@/presentation/components/settings/MindsetQuotesSection';
 import { AgentMotorenSection } from '@/presentation/components/settings/AgentMotorenSection';
+import { GezichtUnlockSection } from '@/presentation/components/settings/GezichtUnlockSection';
 import { CodingSeatsSection } from '@/presentation/components/settings/CodingSeatsSection';
 import { UsageCreditsSection } from '@/presentation/components/settings/UsageCreditsSection';
 import { KeysPerAppSection, ServerProviderSlots } from '@/presentation/components/settings/KeysPerAppSection';
@@ -2097,6 +2098,10 @@ export default function SettingsPage() {
               { label: 'Tools', waarde: 'None while locked' },
             ]}
           />
+          {/* Ontgrendelen staat naast "Talk while locked": allebei gaan ze over
+              wat AXE mag terwijl jij niet achter het scherm zit, en allebei
+              hangen ze aan dezelfde slotmeting. */}
+          <GezichtUnlockSection />
           <VoiceSection />
           {/* Meldingen staan bij stem: allebei gaan ze over hoe AXE je bereikt
               als je niet naar het scherm kijkt. */}

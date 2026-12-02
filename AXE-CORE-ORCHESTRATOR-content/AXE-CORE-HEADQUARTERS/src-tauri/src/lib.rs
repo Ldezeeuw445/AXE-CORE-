@@ -11,6 +11,7 @@ mod omzetten;
 mod notchknoppen;
 mod gesture_lock;
 mod scherm_slot;
+mod ontgrendelen;
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -1052,6 +1053,11 @@ pub fn run() {
         gesture_lock::gesture_lock_save,
         gesture_lock::gesture_lock_clear,
         scherm_slot::scherm_op_slot,
+        ontgrendelen::toegankelijkheid_toegestaan,
+        ontgrendelen::wachtwoord_bewaren,
+        ontgrendelen::wachtwoord_aanwezig,
+        ontgrendelen::wachtwoord_wissen,
+        ontgrendelen::ontgrendel_nu,
     ]);
     #[cfg(not(desktop))]
     let builder = builder.invoke_handler(tauri::generate_handler![
