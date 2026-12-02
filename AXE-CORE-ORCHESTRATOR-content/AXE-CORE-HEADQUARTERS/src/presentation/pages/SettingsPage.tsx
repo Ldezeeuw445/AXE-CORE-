@@ -36,6 +36,7 @@ import { zetJson } from '@/infrastructure/persistence/veiligeOpslag';
 import { mergeConnections } from '@/domain/providerConnections';
 import { loadSetting, saveSetting, SETTING_UNSYNCED_EVENT } from '@/infrastructure/persistence/userSettingsService';
 import { WAKE_SLEUTEL, wakeAanVan } from '@/domain/voice/luisterBeleid';
+import { OP_SLOT_SLEUTEL, opSlotAanVan } from '@/domain/voice/opSlotBeleid';
 import { meldWakeKeuze } from '@/presentation/hooks/useWakeWord';
 import { getDefaultOllamaModelNames } from '@/domain/catalogs/ollamaModelCatalog';
 import { getStoredLlmModelRegistry, registryEntriesFromNames, saveLlmModelRegistry } from '@/infrastructure/persistence/llmModelRegistryService';
@@ -1888,6 +1889,7 @@ export default function SettingsPage() {
   const [micTest, setMicTest] = useState<'idle' | 'testing' | 'ok' | 'denied'>('idle');
   const [clapEnabled, setClapEnabled] = useState(false);
   const [wakeEnabled, setWakeEnabled] = useState(false);
+  const [opSlotEnabled, setOpSlotEnabled] = useState(false);
   const [sectie, setSectie] = useState('agents');
   // 25 nov (Luka: Settings als dashboard zonder scrollen): één raster van
   // sectiekaarten. Een kaart opent zijn sectie in een venster; alleen dat
@@ -1901,6 +1903,7 @@ export default function SettingsPage() {
   useEffect(() => { voice.checkMicPermission(); }, []);
   useEffect(() => { loadSetting('axe_clap_activate_enabled', false).then(setClapEnabled); }, []);
   useEffect(() => { loadSetting(WAKE_SLEUTEL, false).then((v) => setWakeEnabled(wakeAanVan(v))); }, []);
+  useEffect(() => { loadSetting(OP_SLOT_SLEUTEL, false).then((v) => setOpSlotEnabled(opSlotAanVan(v))); }, []);
 
   const toggleClap = () => {
     const next = !clapEnabled;
@@ -1913,6 +1916,12 @@ export default function SettingsPage() {
     setWakeEnabled(next);
     meldWakeKeuze(next);
     void saveSetting(WAKE_SLEUTEL, next);
+  };
+
+  const toggleOpSlot = () => {
+    const next = !opSlotEnabled;
+    setOpSlotEnabled(next);
+    void saveSetting(OP_SLOT_SLEUTEL, next);
   };
 
   const testMic = async () => {
@@ -2066,6 +2075,26 @@ export default function SettingsPage() {
             stats={[
               { label: 'Default', waarde: 'Off' },
               { label: 'Phrase', waarde: 'hey axe' },
+            ]}
+          />
+          {/* Staat direct onder Hey AXE omdat hij ervan afhangt: op slot kan
+              alleen het wekwoord (of klappen) de mic nog openen -- een
+              mic-knop is er dan niet om te tikken. */}
+          <StatusKaart
+            naam="Talk while locked"
+            accent="var(--text-secondary)"
+            rol="Lets 'hey axe' still reach AXE while your screen is locked — for the Mac mini, which has no camera. Off by default. While locked AXE only answers and reports status: the whole tool register is closed, so nothing can be changed, sent, deployed or paid, and no approval card is shown. Anyone standing at your desk can talk to it, so turn this on only where that is fine."
+            stand={opSlotEnabled ? { toon: 'ok', tekst: 'On' } : { toon: 'muted', tekst: 'Off' }}
+            keuze={
+              <label className="axe-agentkaart-schakel">
+                <input type="checkbox" checked={opSlotEnabled} onChange={toggleOpSlot} />
+                Talk while locked {opSlotEnabled ? 'on' : 'off'}
+              </label>
+            }
+            stats={[
+              { label: 'Default', waarde: 'Off' },
+              { label: 'Needs', waarde: wakeEnabled ? 'Hey AXE on' : 'Hey AXE is off' },
+              { label: 'Tools', waarde: 'None while locked' },
             ]}
           />
           <VoiceSection />

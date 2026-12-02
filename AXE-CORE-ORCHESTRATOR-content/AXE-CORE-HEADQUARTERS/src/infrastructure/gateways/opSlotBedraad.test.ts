@@ -89,3 +89,20 @@ describe('het wekwoord overleeft het vergrendelen', () => {
     expect(wake).toContain('loadSetting(OP_SLOT_SLEUTEL, false)');
   });
 });
+
+describe('en Luka kan hem zelf aanzetten', () => {
+  const settings = lees('presentation/pages/SettingsPage.tsx');
+
+  it('er staat een schakelaar in Settings', () => {
+    // Zonder deze knop bestaat de hele grens wel, maar is er geen manier om
+    // de functie aan te zetten behalve de instelling met de hand schrijven.
+    // Dat is "gebouwd maar niet aangesloten" in zijn zuiverste vorm.
+    expect(settings).toContain('OP_SLOT_SLEUTEL');
+    expect(settings).toContain('saveSetting(OP_SLOT_SLEUTEL, next)');
+    expect(settings).toContain('Talk while locked');
+  });
+
+  it('en hij staat standaard uit', () => {
+    expect(settings).toContain('loadSetting(OP_SLOT_SLEUTEL, false)');
+  });
+});
