@@ -805,3 +805,54 @@ def test_zorg_voor_pr_weiger_expliciet_verboden_main():
                           "x", "y", basis=None, verboden={"main"})
     assert uit.get("pr") is None and "main" in uit["reden_geen_pr"]
     assert "POST" not in gezien
+
+
+def test_vanaf_drie_archieven_zegt_de_lus_niet_meer_port_het_over(twee_kanten):
+    """De tredmolen moet luid worden, niet nog een ronde.
+
+    2 dec: op axe-companion stonden dertien archieven, van 28 okt tot 2 dec.
+    Elke ronde bouwde echt werk, botste op `package.json` (112 testpaden op één
+    regel), werd gearchiveerd en begon opnieuw; de ronde daarna haalde het uit
+    het archief en liep tegen hetzelfde conflict op. Vijf weken hetzelfde werk,
+    en het prompt zei elke keer alleen "port het over" — precies het antwoord
+    dat het rondje in stand houdt.
+    """
+    from datetime import datetime, timezone
+    werk, _, ander = twee_kanten
+    assert bp.archief_aantal(agent_runner._git, str(werk), "axe-agent") == 0
+    assert bp.archief_aantal(agent_runner._git, str(werk), "") == 0
+
+    for uur in (9, 11, 13):
+        (werk / "app.py").write_text(f"regel = 'lus {uur}'\n")
+        sh(werk, "commit", "-q", "-am", f"werk {uur}")
+        sh(werk, "push", "-q", "-f", "origin", "axe-agent")
+        main_krijgt(ander, "app.py", f"regel = 'main {uur}'\n")
+        sh(werk, "fetch", "-q", "origin")
+        assert bp.ververs_werkbranch(
+            agent_runner._git, str(werk), "axe-agent",
+            nu=datetime(2026, 10, 28, uur, 13, tzinfo=timezone.utc))["actie"] == "opnieuw"
+
+    aantal = bp.archief_aantal(agent_runner._git, str(werk), "axe-agent")
+    assert aantal == 3, aantal
+    # archieven() geeft met opzet maar de nieuwste twee; het totaal is wat de
+    # vraag "draait hij rond?" beantwoordt, en dat is precies waarom er een
+    # eigen teller is.
+    assert len(bp.archieven(agent_runner._git, str(werk), "axe-agent")) == 2
+
+    namen = bp.archieven(agent_runner._git, str(werk), "axe-agent")
+    kaal = bp.archief_prompt(namen, "origin/main")
+    luid = bp.archief_prompt(namen, "origin/main", aantal)
+
+    # Zonder het aantal blijft het prompt precies zoals het was: port het over.
+    assert "LET OP" not in kaal
+    # Mét het aantal staat er iets anders: zoek uit wat er botst, en ruim dat op.
+    assert "LET OP" in luid and "3 keer gearchiveerd" in luid
+    assert "WAT er botst" in luid and "git merge origin/main" in luid
+    assert "vastdraait" in luid
+    # En het oude advies blijft eronder staan: porten is niet verboden, het is
+    # alleen niet het eerste wat je doet.
+    assert namen[0] in luid
+
+    # Twee keer kan pech zijn; dan nog niet.
+    assert "LET OP" not in bp.archief_prompt(namen, "origin/main", 2)
+    assert "LET OP" in bp.archief_prompt(namen, "origin/main", bp.TREDMOLEN_DREMPEL)
