@@ -13,6 +13,12 @@ export function denkArgv(tool, prompt, dir, model = '') {
     if (model) argv.push('-m', model);
     return ['codex', argv, uit];
   }
+  if (tool === 'kimi.run') {
+    // `kimi -p` keurt elke tool zelf goed (geen alleen-lezen vlag); de lege map is de grens.
+    const argv = ['-p', prompt, '--output-format', 'stream-json'];
+    if (model) argv.push('-m', kimiModel(model));
+    return ['kimi', argv, null];
+  }
   if (tool === 'cursor.run') {
     const argv = ['-p', prompt, '--output-format', 'json'];
     if (model) argv.push('--model', model);
@@ -22,4 +28,21 @@ export function denkArgv(tool, prompt, dir, model = '') {
   const argv = ['-p', prompt, '--output-format', 'json'];
   if (model) argv.push('--model', model);
   return ['claude', argv, null];
+}
+
+/** Kimi-model: aliassen uit ~/.kimi-code/config.toml heten "kimi-code/<naam>". */
+export function kimiModel(model) {
+  const m = String(model || '').trim();
+  return !m || m.includes('/') ? m : `kimi-code/${m}`;
+}
+
+/** Laatste assistent-tekst uit Kimi's stream-json ({"role":"assistant","content":...} per regel). */
+export function kimiAntwoord(stdout) {
+  let laatste = '';
+  for (const regel of String(stdout || '').split('\n')) {
+    let b;
+    try { b = JSON.parse(regel); } catch { continue; }
+    if (b && b.role === 'assistant' && typeof b.content === 'string' && b.content.trim()) laatste = b.content;
+  }
+  return laatste.trim();
 }

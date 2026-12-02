@@ -63,6 +63,7 @@ TOOL_TIERS: dict[str, str] = {
     "terminal.install": "write",
     "claude_code.run": "write",
     "cursor.run": "write",
+    "kimi.run": "write",
     "codex.run": "write",
     "memory.write": "write",
     "pointer.click": "write",
@@ -129,6 +130,7 @@ VERPLICHT: dict[str, tuple[str, ...]] = {
     "claude_code.run": ("prompt",),
     "codex.run": ("prompt",),
     "cursor.run": ("prompt",),
+    "kimi.run": ("prompt",),
     "terminal.free": ("command",),
 }
 
@@ -151,7 +153,7 @@ def ontbrekend(tool: str, args: dict[str, Any] | None) -> str | None:
 # krijgt dezelfde werkbon (scope + "af is af" + drie vaste kopjes), en wat
 # terugkomt wordt een oplevering: samenvatting, tests, risico's, plus de
 # git-feiten die de Mac er zelf onder zet (branch, commits, diff).
-AGENT_RUNS = frozenset({"claude_code.run", "codex.run", "cursor.run"})
+AGENT_RUNS = frozenset({"claude_code.run", "codex.run", "cursor.run", "kimi.run"})
 WERKBON_KOP = "## Werkbon van AXE"
 KOPJES = ("Samenvatting", "Tests", "Risico's")
 
@@ -372,7 +374,7 @@ def list_devices(db=None, now: Callable[[], float] = time.time) -> list[dict[str
                                       "mini" not in d["device"], d["device"]))
 
 
-_STOEL_FAMILIE = {"claude_code.run": "claude", "codex.run": "codex", "cursor.run": "cursor"}
+_STOEL_FAMILIE = {"claude_code.run": "claude", "codex.run": "codex", "cursor.run": "cursor", "kimi.run": "kimi"}
 
 
 def kies_stoel(tool: str, vrij: list[str] | None) -> str | bool | None:

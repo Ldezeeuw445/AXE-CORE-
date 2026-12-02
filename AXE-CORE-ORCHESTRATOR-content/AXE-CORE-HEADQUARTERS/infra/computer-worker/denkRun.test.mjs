@@ -21,3 +21,20 @@ describe('denk-run', () => {
     expect(argv).not.toContain('--force');
   });
 });
+
+describe('kimi', () => {
+  it('denk: headless stream-json in de lege map, model als kimi-code-alias', async () => {
+    const { kimiAntwoord } = await import('./denkRun.mjs');
+    const [bin, argv, uit] = denkArgv('kimi.run', 'kies', '/tmp/x', 'kimi-for-coding');
+    expect(bin).toBe('kimi');
+    expect(argv).toEqual(['-p', 'kies', '--output-format', 'stream-json', '-m', 'kimi-code/kimi-for-coding']);
+    expect(uit).toBeNull();
+    const out = [
+      JSON.stringify({ role: 'assistant', content: 'kijk', tool_calls: [{ id: '1' }] }),
+      JSON.stringify({ role: 'tool', tool_call_id: '1', content: 'x' }),
+      JSON.stringify({ role: 'assistant', content: 'OK' }),
+    ].join('\n');
+    expect(kimiAntwoord(out)).toBe('OK');
+    expect(kimiAntwoord('error: 403 Your current subscription does not have access to Kimi Code')).toBe('');
+  });
+});
