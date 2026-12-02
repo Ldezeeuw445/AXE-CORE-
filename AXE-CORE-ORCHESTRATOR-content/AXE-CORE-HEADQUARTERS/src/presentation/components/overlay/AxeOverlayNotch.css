@@ -1006,6 +1006,13 @@ button.axe-ov__pil { cursor: pointer; }
 .axe-ov__mac { flex-direction: row; align-items: center; gap: 10px; }
 .axe-ov__mac input[type=range] { flex: 1; accent-color: var(--axe-notch-accent); }
 
+/* Volume per app (2 dec): een rijtje per draaiende muziek-app, onder het
+   systeemvolume. Geen eigen vlak-kleur — het erft het kaartmateriaal. */
+.axe-ov__appvolume { gap: 8px; }
+.axe-ov__appvolume-rij { display: flex; align-items: center; gap: 10px; }
+.axe-ov__appvolume-rij .axe-ov__w-label { width: 74px; flex: none; }
+.axe-ov__appvolume-rij input[type=range] { flex: 1; accent-color: var(--axe-notch-accent); }
+
 .axe-ov__blok-tabs { display: flex; gap: 6px; }
 .axe-ov__blok-tabs button[aria-selected="true"] { border-color: var(--axe-notch-accent); color: var(--axe-notch-accent); }
 .axe-ov__taken { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

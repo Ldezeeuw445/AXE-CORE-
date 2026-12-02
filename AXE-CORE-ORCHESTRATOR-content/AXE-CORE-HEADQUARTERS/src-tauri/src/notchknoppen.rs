@@ -94,6 +94,45 @@ pub fn zet_volume(volume: u8) -> Result<Geluid, String> {
     geluid()
 }
 
+/* ── Volume per app (2 dec, Luka — onderdeel E van de notch-ronde) ─────────
+   Echte per-app CoreAudio is een eigen audiodriver; wat Spotify en Music wél
+   snappen is hun eigen `sound volume` via AppleScript. Alleen die twee, en
+   alleen als ze draaien — een app opstarten om zijn volume te lezen is
+   precies het overlast-gevoel dat dit moet wegnemen. */
+
+#[derive(serde::Serialize, Debug, PartialEq, Clone)]
+pub struct AppVolume {
+    pub app: String,
+    pub volume: u8,
+}
+
+/// De volumes van de muziek-apps die nu draaien (leeg als er geen draait).
+pub fn app_volumes() -> Vec<AppVolume> {
+    let mut uit = Vec::new();
+    for app in APPS {
+        let script = format!(
+            "if application \"{app}\" is running then\n\
+             tell application \"{app}\" to return (sound volume as text)\n\
+             end if\n\
+             return \"\""
+        );
+        let Ok(regel) = osa(&script) else { continue };
+        if let Ok(volume) = regel.trim().parse::<u8>() {
+            uit.push(AppVolume { app: app.to_string(), volume });
+        }
+    }
+    uit
+}
+
+pub fn zet_app_volume(app: &str, volume: u8) -> Result<Vec<AppVolume>, String> {
+    if !APPS.contains(&app) {
+        return Err("onbekende app".into());
+    }
+    let v = volume.min(100);
+    osa(&format!("if application \"{app}\" is running then tell application \"{app}\" to set sound volume to {v}"))?;
+    Ok(app_volumes())
+}
+
 /// Mac-knoppen: alleen deze woorden.
 pub fn mac(actie: &str) -> Result<(), String> {
     match actie {
@@ -207,5 +246,9 @@ mod tests {
         assert!(knop("Music", "do shell script").is_err());
         assert!(mac("rm -rf").is_err());
         assert!(schakel("killall Dock").is_err());
+        /* Ook het app-volume accepteert geen willekeurige app-naam: die
+           komt rechtstreeks in een AppleScript-string terecht. */
+        assert!(zet_app_volume("Terminal", 50).is_err());
+        assert!(zet_app_volume("Music\" to do shell script \"x", 50).is_err());
     }
 }

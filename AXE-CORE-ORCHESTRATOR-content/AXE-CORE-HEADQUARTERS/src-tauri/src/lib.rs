@@ -811,6 +811,19 @@ async fn mac_geluid(volume: Option<u8>) -> Result<notchknoppen::Geluid, String> 
     .map_err(|e| e.to_string())?
 }
 
+/// Volume per app (2 dec): Spotify/Music hebben een eigen `sound volume`.
+#[cfg(desktop)]
+#[tauri::command]
+async fn app_volumes() -> Vec<notchknoppen::AppVolume> {
+    tauri::async_runtime::spawn_blocking(notchknoppen::app_volumes).await.unwrap_or_default()
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn zet_app_volume(app: String, volume: u8) -> Result<Vec<notchknoppen::AppVolume>, String> {
+    tauri::async_runtime::spawn_blocking(move || notchknoppen::zet_app_volume(&app, volume)).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(desktop)]
 #[tauri::command]
 async fn mac_schakelaars(woord: Option<String>) -> Result<notchknoppen::Schakelaars, String> {
@@ -1065,6 +1078,8 @@ pub fn run() {
         muziek_stand,
         muziek_knop,
         mac_geluid,
+        app_volumes,
+        zet_app_volume,
         mac_knop,
         mac_schakelaars,
         toon_hoofdvenster_stil,
