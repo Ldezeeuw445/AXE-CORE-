@@ -11,6 +11,8 @@ export type ClaudeStapSoort = 'lezen' | 'zoeken' | 'bewerken' | 'uitvoeren' | 'w
 export interface ClaudeStap { tool: string; soort: ClaudeStapSoort; wat: string; staat: 'bezig' | 'klaar' | 'mislukt'; t: number }
 export interface ClaudeSessie {
   id: string; project?: string; vraag?: string; begon: number; bijgewerkt?: number; eind?: number;
+  /** De hele projectmap (2 dec): het rand-paneel haalt hier de git-stand op. */
+  cwd?: string;
   stappen: ClaudeStap[]; klaar: boolean; wacht?: boolean; melding?: string;
   vraag_toestemming?: { id: string; tool?: string; opdracht?: string; altijd_kan?: boolean; t?: number };
 }
@@ -19,6 +21,8 @@ export interface ClaudeStand { sessies?: Record<string, ClaudeSessie>; bijgewerk
 export interface ClaudeLive {
   sessieId: string;
   project: string;
+  /** De hele projectmap; leeg als de sessie van vóór 2 dec stamt. */
+  cwd: string;
   vraag: string;
   /** Wat Claude nu doet (of als laatste deed). */
   nu: string;
@@ -71,6 +75,7 @@ export function claudeLive(stand: ClaudeStand, nuS: number, vorige?: string | nu
   return {
     sessieId: s.id,
     project: s.project ?? '',
+    cwd: s.cwd ?? '',
     vraag: s.vraag ?? '',
     nu: toestand === 'wacht' ? (s.melding || 'Waiting on you') : toestand === 'klaar' ? 'Done · your turn' : (laatste?.wat ?? 'Thinking…'),
     vorige: toestand === 'klaar' ? (laatste?.wat ?? '') : (daarvoor?.wat ?? ''),

@@ -1,0 +1,210 @@
+/* ── FloatPaneel: de strook aan de rechterrand en het uitgeklapte paneel ────
+ * Dezelfde donkere huid als het pet-menu en de ballon. Deze CSS hoort bij de
+ * lazy route /float/paneel en laadt alleen mee als dat venster opent — de
+ * transparante html/body raakt de hoofdapp dus nooit. */
+
+html,
+body {
+  background: transparent;
+  margin: 0;
+}
+
+.axe-rp {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  justify-content: flex-end;
+  font: 400 12px/1.45 Inter, system-ui, sans-serif;
+  color: rgba(255, 255, 255, 0.92);
+  user-select: none;
+}
+
+/* Ingeklapt: een smalle strook met drie icoontjes, verticaal gecentreerd. */
+.axe-rp__strip {
+  width: 46px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  /* Het matzwart komt uit het token, niet uit een eigen rgba — de kleurtest
+     (kaartKleur.test.ts) bewaakt dat en het token is bedacht zodat alle
+     vlakken in de app hetzelfde zwart delen. */
+  background: var(--axe-card-bg);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px 0 0 12px;
+}
+
+/* Uitgeklapt: het paneel zelf. De maat van het venster staat in de tsx;
+   hier alleen de huid en de inhoud. */
+.axe-rp__paneel {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--axe-card-bg);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px 0 0 12px;
+  overflow-y: auto;
+}
+
+.axe-rp__kop {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+}
+.axe-rp__klok {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.axe-rp__leeg {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.axe-rp__vraag {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.axe-rp__vraag b {
+  display: block;
+  margin-bottom: 2px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.axe-rp__nu {
+  margin: 0;
+  font-weight: 600;
+  white-space: pre-line;
+}
+
+.axe-rp__toestemming {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+}
+.axe-rp__toestemming pre {
+  margin: 0;
+  max-height: 110px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font: 400 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: rgba(255, 255, 255, 0.75);
+}
+.axe-rp__knoppen {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.axe-rp__knoppen button {
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font: 600 11px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.axe-rp__knoppen button:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+/* De ja-knop mag kleur dragen: hij is een letter, geen vlak (wet 10 leest
+   hier mee omdat het om een actie gaat — zelfde uitzondering als
+   axe-ov__ok-knop--ja in de overlay). */
+.axe-rp__knoppen .axe-rp__ja {
+  background: #22c55e;
+  border-color: transparent;
+  color: #0b0d12;
+}
+
+.axe-rp__stappen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.axe-rp__stappen li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.65);
+}
+.axe-rp__stappen li i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+.axe-rp__stappen li[data-staat='bezig'] { color: rgba(255, 255, 255, 0.95); }
+.axe-rp__stappen li[data-staat='bezig'] i { background: #4ade80; }
+.axe-rp__stappen li[data-staat='fout'] i { background: #ef4444; }
+
+.axe-rp__git {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.axe-rp__stuur {
+  margin-top: auto;
+  display: flex;
+  gap: 6px;
+}
+.axe-rp__stuur input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font: 400 12px Inter, system-ui, sans-serif;
+  outline: none;
+}
+.axe-rp__stuur input:focus {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.axe-rp__stuur button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+.axe-rp__stuur button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.axe-rp__note {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+}

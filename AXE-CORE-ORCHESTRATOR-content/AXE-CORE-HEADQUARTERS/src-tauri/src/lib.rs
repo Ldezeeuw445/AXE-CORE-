@@ -426,6 +426,33 @@ fn lees_claude_live() -> Option<String> {
     fs::read_to_string(pad).ok()
 }
 
+/// Git-wijzigingen van een projectmap, voor het rand-paneel (2 dec):
+/// `git diff --stat HEAD` (gewijzigd t.o.v. de laatste commit) plus
+/// `git status --porcelain` (ongetrackt), als kale tekst -- het parsen zit
+/// in domain/overlay/randPaneel.ts waar het te toetsen is. Alleen een
+/// bestaande map onder de homedir; git zelf weigert alles wat geen repo is.
+#[tauri::command]
+fn git_wijzigingen(pad: String) -> Result<String, String> {
+    let home = std::env::var_os("HOME").ok_or_else(|| "HOME niet gezet".to_string())?;
+    let p = PathBuf::from(&pad);
+    if !p.is_dir() || !p.starts_with(PathBuf::from(&home)) {
+        return Err("geen map onder de homedir".into());
+    }
+    let diff = std::process::Command::new("/usr/bin/git")
+        .args(["-C", &pad, "diff", "--stat", "HEAD"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    let status = std::process::Command::new("/usr/bin/git")
+        .args(["-C", &pad, "status", "--porcelain"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    Ok(format!(
+        "{}\n-- ongetrackt --\n{}",
+        String::from_utf8_lossy(&diff.stdout),
+        String::from_utf8_lossy(&status.stdout)
+    ))
+}
+
 /// Luka's antwoord uit de notch op een toestemmingsvraag van Claude Code
 /// (18 nov). De hook (scripts/claude-notch-hook.py) wacht hooguit 25 s op
 /// ~/.axe/claude-antwoorden/<id>.json. Alleen een id van 16 hex-tekens en een
@@ -1026,6 +1053,7 @@ pub fn run() {
         list_vault_files,
         show_main_window,
         lees_claude_live,
+        git_wijzigingen,
         claude_antwoord,
         portal_bewaar,
         portal_klembord,

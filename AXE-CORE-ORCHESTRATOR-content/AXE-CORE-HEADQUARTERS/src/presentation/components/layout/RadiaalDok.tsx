@@ -150,6 +150,9 @@ export function RadiaalDok({ kant = 'links', tabs: eigenTabs, hoek, hoekLabel, o
       /* De pet onthoudt zelf of hij aan stond (wisselPet), dus na een
          herstart komt hij vanzelf terug — zie usePetBijStart. */
       { id: 'pet-venster', label: 'Desktop pet', teken: <PawPrint size={18} />, doe: () => { void wisselPet(); } },
+      /* Het rand-paneel: strook aan de rechterrand die bij hover uitklapt
+         met Claude live, de git-stand en een bijstuur-veld. */
+      { id: 'rand-paneel', label: 'Side panel', teken: <PanelRightOpen size={18} />, doe: () => { void wisselZwevend('paneel'); } },
     ] : []),
     /* Deze drie openden een eigen venster via openPageOnMonitor, met `void`
        ervoor. Buiten Tauri gooit die, dus op de iPad deed de knop niets --
