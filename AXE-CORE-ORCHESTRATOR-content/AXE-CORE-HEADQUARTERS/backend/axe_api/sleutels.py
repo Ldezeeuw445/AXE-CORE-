@@ -371,7 +371,10 @@ def _met_proef(k: Mapping[str, Any], proef: Mapping[str, Any], st: str,
     rijen = _proef_rijen(k, proef)
     if not rijen:
         return st, detail, None, False
-    op = str(proef.get("checked_at") or "")[:16].replace("T", " ")
+    # Geen proeftijd in de tekst: er draaien twee workers, elk met een eigen
+    # proef (2 dec gemeten: 00:01 en 00:20 UTC). Met de tijd erin wisselde het
+    # managerrapport elke pulse tussen die twee en meldde hij dezelfde kapotte
+    # sleutels vier keer in twee uur in plaats van één keer.
 
     def lijst(status: str) -> str:
         return ", ".join(f"{r.get('name')} (HTTP {r.get('http')})" if r.get("http") else str(r.get("name"))
@@ -382,17 +385,17 @@ def _met_proef(k: Mapping[str, Any], proef: Mapping[str, Any], st: str,
     waarschuwing = ("Live check: " + "; ".join(lastig)) if lastig else None
     if per["refused"]:
         rest = f"; works: {lijst('works')}" if per["works"] else ""
-        return "broken", f"Refused by the provider on a live check {op} UTC: {lijst('refused')}{rest}", \
+        return "broken", f"Refused by the provider on a live check: {lijst('refused')}{rest}", \
             waarschuwing, False
     if per["works"]:
-        return "works", f"Live check {op} UTC: {lijst('works')} works", waarschuwing, bool(lastig)
+        return "works", f"Live check: {lijst('works')} works", waarschuwing, bool(lastig)
     if lastig:
         # Gezet en niet geweigerd, maar de engine krijgt er nu niets mee: geen
         # "works", en ook geen "broken" (de sleutel zelf klopt). De UI houdt
         # zijn statuslijst; de waarschuwing zegt wat er is.
         return ("present" if st in ("missing", "optional", "unused") else st), \
-            f"Set; live check {op} UTC: " + "; ".join(lastig), waarschuwing, True
-    return st, f"{detail}; live check {op} UTC could not reach the provider", None, False
+            "Set; live check: " + "; ".join(lastig), waarschuwing, True
+    return st, f"{detail}; live check could not reach the provider", None, False
 
 
 def _rare_edge_namen(edge: Mapping[str, set[str] | frozenset[str]]) -> list[dict[str, Any]]:

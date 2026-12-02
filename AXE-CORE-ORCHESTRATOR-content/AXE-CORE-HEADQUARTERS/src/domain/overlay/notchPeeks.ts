@@ -11,7 +11,7 @@
  */
 
 export type PeekTab = 'approvals' | 'claude' | 'chat' | 'home';
-export type PeekSoort = 'goedkeuring' | 'claude-klaar' | 'claude-wacht' | 'taak-klaar' | 'portal';
+export type PeekSoort = 'goedkeuring' | 'claude-klaar' | 'claude-wacht' | 'taak-klaar' | 'portal' | 'aanwezig';
 
 export interface Peek {
   id: string;

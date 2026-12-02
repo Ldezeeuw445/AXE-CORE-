@@ -191,6 +191,19 @@ export default function FloatPet() {
     }, PET_BLIJ_MS);
   };
 
+  /* Zit Luka er weer (de notch meet de systeem-idletijd), dan wordt de pet
+   * even blij -- het Glance-gevoel zonder camera. */
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let af: (() => void) | undefined;
+    let weg = false;
+    void import('@tauri-apps/api/event')
+      .then(({ listen }) => listen('axe-pet:terug', () => klikBlij()))
+      .then((stop) => { if (weg) stop(); else af = stop; })
+      .catch(() => undefined);
+    return () => { weg = true; af?.(); };
+  }, []);
+
   const sleepStart = async () => {
     if (!isTauriRuntime()) return;
     try {

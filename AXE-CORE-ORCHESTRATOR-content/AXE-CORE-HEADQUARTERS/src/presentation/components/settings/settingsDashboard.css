@@ -50,20 +50,42 @@
 .axe-settings-v3-panel { overflow: visible; padding-right: 0; gap: 10px; }
 /* De venstertitel staat al bovenaan; de tweede kop in de sectie was dubbel. */
 .axe-settings-v3-panel > .axe-sectie > .axe-sectie-kop { display: none; }
-/* Gebalanceerde kolommen over de volle breedte, hoogte = inhoud. */
+/* 2 dec (Luka: "een mat zwarte plaat en die blokken erop netjes uitgelijnd,
+   overal in Settings"). Elke sectie ligt op één dichte, matzwarte plaat --
+   het venster zelf blijft doorzichtig, maar er schemert niets meer door de
+   inhoud. Kaarten staan in een echt raster met gelijke rijen; de
+   krantenkolommen van 27 nov (columns: 340px) lieten kaarten van ongelijke
+   hoogte onder elkaar doorschuiven, en dat zag er niet uit. */
+:root[data-look] .axe-settings-v3-panel {
+  padding: 18px 18px 16px;
+  border-radius: var(--axe-kaart-hoek, 18px);
+  background: var(--axe-plaat-mat);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+/* Accounts had zijn eigen plaat; op de plaat van het venster wordt dat een
+   plaat op een plaat. */
+.axe-settings-v3-panel .axe-acc-plaat { padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
 .axe-settings-v3-panel .axe-agent-raster--sectie,
 .axe-settings-v3-panel .axe-agent-raster--ruim {
-  display: block;
-  columns: auto 340px;
-  column-gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 12px;
+  align-items: stretch;
 }
+/* --sectie zet verschillende soorten kaarten naast elkaar (Trust: quotes,
+   twaalf schakelaars, look). Gelijk trekken rekte de quotes-kaart op tot
+   655 px; die houden hun eigen hoogte, bovenaan op één lijn. --ruim is één
+   soort kaart (Voice) en staat per rij even hoog. */
+.axe-settings-v3-panel .axe-agent-raster--sectie { align-items: start; }
+/* widget-card zet zelf height: 100%, en vult zo toch de hele rij. */
+.axe-settings-v3-panel .axe-agent-raster--sectie > * { height: auto !important; }
 .axe-settings-v3-panel .axe-agent-raster--sectie > *,
 .axe-settings-v3-panel .axe-agent-raster--ruim > * {
-  display: block;
   width: 100%;
-  height: auto !important;
-  break-inside: avoid;
-  margin: 0 0 12px;
+  min-width: 0;
+  margin: 0;
 }
 /* Geen losse scrollkolommen: kaarten in het venster schuiven nooit zelf. */
 .axe-settings-v3-panel .widget-card,
@@ -128,5 +150,65 @@
 .axe-cap-raster > * { margin: 0 !important; }
 @media (max-width: 1100px) { .axe-routing-raster { grid-template-columns: minmax(0, 1fr); } }
 /* Twee kaarten: twee kolommen, niet een derde leeg. */
-.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :nth-child(2):last-child) { columns: 2; }
-.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :only-child) { columns: 1; }
+.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+
+/* ── 4. Accounts: één matzwarte plaat, kaarten even groot (Luka 2 dec) ──
+   "Er zit zo'n blauw vak, dit ziet er niet uit." Het sectievenster is bewust
+   doorzichtig (27 nov), dus schemerde het blauwe bureaublad door de
+   accountkaarten heen; en het --ruim-raster liep hier als krantenkolommen
+   (columns: 340px), waardoor kaarten van verschillende hoogte onder elkaar
+   doorschoven. Nu: dichte plaat, echt grid, elke kaart dezelfde rijen in
+   dezelfde volgorde, zodat Claude 3 altijd op dezelfde plek en hoogte staat.
+   Kleur alleen in letters; het rode "Needs a fix"-vak is weg. */
+.axe-acc-plaat {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 18px 18px 16px;
+  border-radius: var(--axe-kaart-hoek, 18px);
+  background: var(--axe-plaat-mat);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+.axe-acc-plaat > .axe-set-kop { margin: 0; }
+.axe-acc-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  /* Elke rij even hoog: een kaart met twee machines op twee regels maakt
+     anders zijn hele rij hoger dan de volgende. */
+  grid-auto-rows: 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+.axe-acc-kaart {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 14px 16px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-top-color: rgba(255, 255, 255, 0.11);
+  border-radius: 14px;
+}
+.axe-acc-kop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.axe-acc-kop b { font-size: 14px; font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+.axe-acc-stip { width: 8px; height: 8px; border-radius: 999px; flex: none; }
+.axe-acc-stand { margin-left: auto; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.axe-acc-mail { margin: 0; font-size: 12px; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axe-acc-kaart[data-toon='bad'] .axe-acc-mail { color: var(--text-secondary); }
+.axe-acc-sub { margin: -4px 0 0; font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axe-acc-feiten { display: grid; gap: 6px; margin: 2px 0 0; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.axe-acc-feiten > div { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 18px; }
+.axe-acc-feiten dt { font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.axe-acc-feiten dd { margin: 0; font-size: 11.5px; color: var(--text-secondary); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.axe-acc-machines { display: flex; flex-wrap: wrap; gap: 2px 12px; white-space: normal !important; }
+.axe-acc-machines span { font-weight: 600; white-space: nowrap; }
+.axe-acc-machines em { font-style: normal; font-weight: 400; opacity: 0.85; }
+.axe-acc-balk { display: flex; align-items: center; gap: 8px; }
+.axe-acc-balk i { flex: 1 1 auto; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.axe-acc-balk i em { display: block; height: 100%; border-radius: 999px; }
+.axe-acc-balk small { flex: none; font-size: 10.5px; color: var(--text-muted); }
+.axe-acc-actie { margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axe-acc-actie a { text-decoration: none; font-weight: 600; }
+.axe-acc-actie a:hover { text-decoration: underline; }
+.axe-acc-tussenkop { margin: 6px 0 -2px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary); }
+.axe-acc-voet { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.axe-acc-voet p, .axe-acc-leeg { margin: 0; font-size: 11px; color: var(--text-muted); }
+.axe-acc-fout { margin: 0; font-size: 11px; color: var(--warning); }

@@ -137,6 +137,14 @@ describe('settings dashboard wiring (t80u / t81u)', () => {
     expect(css).toMatch(/\.axe-dash-venster\.axe-dash-venster--breed \{[^}]*background: transparent/);
   });
 
+  it('every section sits on one matte black plate, cards in an even grid (Luka 2 dec)', () => {
+    expect(css).toMatch(/\.axe-settings-v3-panel \{[^}]*background: var\(--axe-plaat-mat/);
+    expect(css).not.toMatch(/columns: auto 340px/);
+    expect(css).toMatch(/\.axe-agent-raster--ruim \{[^}]*display: grid[^}]*align-items: stretch/);
+    // Verschillende soorten kaarten niet oprekken tot de langste (UI-regel 2).
+    expect(css).toMatch(/\.axe-agent-raster--sectie \{ align-items: start; \}/);
+  });
+
   it('cards inside a section window never scroll on their own', () => {
     expect(css).toMatch(/\.axe-settings-v3-panel \.widget-card[^{]*\{[^}]*overflow: visible/);
   });
