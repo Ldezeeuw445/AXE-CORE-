@@ -89,3 +89,51 @@ export function petStemming(t: NotchToestand): 'rust' | 'werkt' | 'wacht' | 'fou
 export function petKlikDoel(t: NotchToestand): 'approvals' | 'chat' {
   return t === 'wacht' ? 'approvals' : 'chat';
 }
+
+/* ── Leven (2 dec, Luka: "zoals de Kimi-pet") ──────────────────────────────
+ * In rust doet de pet af en toe iets uit zichzelf: even opleven, dan weer
+ * stil. Wacht er iets óp Luka, dan hupt hij zachtjes tot het beantwoord is.
+ * De keuzes en getallen staan hier zodat ze zonder DOM te toetsen zijn; de
+ * pagina houdt alleen timers bij. */
+
+export const PET_IDLE_ACTIES = ['draai', 'wiebel', 'spring', 'kijk'] as const;
+export type PetIdleActie = (typeof PET_IDLE_ACTIES)[number];
+
+/** Tussen twee eigen initiatieven. Korter wordt afleiding, langer wordt een
+ *  standbeeld. */
+export const PET_IDLE_MIN_MS = 18_000;
+export const PET_IDLE_MAX_MS = 40_000;
+
+export function idleWachtMs(willekeur: () => number = Math.random): number {
+  return PET_IDLE_MIN_MS + Math.floor(willekeur() * (PET_IDLE_MAX_MS - PET_IDLE_MIN_MS));
+}
+
+/** Niet twee keer dezelfde achter elkaar — dat leest als een hapering in
+ *  plaats van een gewoonte. */
+export function kiesIdleActie(vorige: PetIdleActie | null, willekeur: () => number = Math.random): PetIdleActie {
+  const keuze = PET_IDLE_ACTIES.filter((a) => a !== vorige);
+  return keuze[Math.floor(willekeur() * keuze.length)];
+}
+
+/** Hoe lang elke one-shot duurt; de keyframes in FloatPet.css volgen dit. */
+export const PET_ACTIE_MS: Record<PetIdleActie, number> = {
+  draai: 900,
+  wiebel: 1200,
+  spring: 750,
+  kijk: 1400,
+};
+
+/** Zo lang blijft de ballon staan. */
+export const PET_BALLON_MS = 4000;
+
+/**
+ * Een ballon verschijnt alleen bij een verandering die Luka moet weten —
+ * niet bij elke poll, want een ballon die er altijd staat lees je nooit
+ * meer. De tekst is de uitleg van beoordeelNotch: dezelfde woorden als de
+ * notch, zodat pet en strook één verhaal vertellen.
+ */
+export function petBallon(vorige: NotchToestand, nu: NotchToestand, uitleg: string): string | null {
+  if (vorige === nu) return null;
+  if (nu === 'wacht' || nu === 'onbereikbaar') return uitleg;
+  return null;
+}

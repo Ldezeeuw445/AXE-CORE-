@@ -22,16 +22,23 @@ import { isTauriRuntime, vpsAuthHeaders, VPS_API_ORIGIN } from '@/infrastructure
 import { listPendingApprovals } from '@/infrastructure/gateways/axeCoreApiService';
 import { beoordeelNotch, type NotchToestand } from '@/domain/overlay/notchLeven';
 import {
+  PET_ACTIE_MS,
+  PET_BALLON_MS,
   PET_BLIJ_MS,
   PET_STATUS_MS,
   PET_VENSTER_B,
   PET_VENSTER_H,
   bewaarPetAan,
+  idleWachtMs,
   isSleep,
+  kiesIdleActie,
+  petBallon,
   petKlikDoel,
   petStemming,
+  type PetIdleActie,
 } from '@/domain/overlay/petVenster';
 import { bewaarFrame, openZwevend } from '@/infrastructure/gateways/zwevendeVensters';
+import './FloatPet.css';
 
 /** Aantal lopende taken, mét of de VPS antwoordde — een lege lijst en een
  *  dode server mogen er niet hetzelfde uitzien (dezelfde les als bij de
@@ -63,11 +70,26 @@ export default function FloatPet() {
   const [toestand, zetToestand] = useState<NotchToestand>('rust');
   const [uitleg, zetUitleg] = useState('AXE');
   const [menu, zetMenu] = useState<{ x: number; y: number } | null>(null);
+  const [actie, zetActie] = useState<PetIdleActie | null>(null);
+  const [ballon, zetBallon] = useState<string | null>(null);
+  const [hover, zetHover] = useState(false);
   const blijTimer = useRef<number | null>(null);
+  const ballonTimer = useRef<number | null>(null);
+  const vorigeToestand = useRef<NotchToestand>('rust');
+  const vorigeActie = useRef<PetIdleActie | null>(null);
   /* Waar de aanwijzer neerkwam, en of het inmiddels een sleep is. Start de
    * OS-sleep eenmaal, dan neemt macOS het over tot de knop losgaat. */
   const neer = useRef<{ x: number; y: number } | null>(null);
   const aanHetSlepen = useRef(false);
+
+  const toonBallon = (tekst: string) => {
+    zetBallon(tekst);
+    if (ballonTimer.current !== null) window.clearTimeout(ballonTimer.current);
+    ballonTimer.current = window.setTimeout(() => {
+      ballonTimer.current = null;
+      zetBallon(null);
+    }, PET_BALLON_MS);
+  };
 
   /* De statuspoll. Bewust dezelfde beslissing (beoordeelNotch) als de notch,
    * zodat pet en notch nooit twee verschillende verhalen vertellen. */
@@ -83,6 +105,11 @@ export default function FloatPet() {
         approvals: approvals.n,
         taken: taken.n,
       });
+      /* Alleen bij een verandering die Luka moet weten (petBallon beslist):
+       * een ballon die er altijd staat, lees je nooit meer. */
+      const tekst = petBallon(vorigeToestand.current, leven.toestand, leven.uitleg);
+      vorigeToestand.current = leven.toestand;
+      if (tekst) toonBallon(tekst);
       zetToestand(leven.toestand);
       zetUitleg(leven.uitleg);
     };
@@ -90,6 +117,36 @@ export default function FloatPet() {
     const id = window.setInterval(() => { void tick(); }, PET_STATUS_MS);
     return () => { stop = true; window.clearInterval(id); };
   }, []);
+
+  /* Eigen initiatief in rust (2 dec, zoals de Kimi-pet): elke 18–40 s een
+   * korte one-shot — draaien, wiebelen, springen of kijken — en dan weer
+   * stil. Alleen in rust en zonder open menu: een pet die aandacht vraagt
+   * terwijl er iets mis is of terwijl je hem bedient, is geen pet maar een
+   * reclamebord. */
+  useEffect(() => {
+    if (toestand !== 'rust' || menu) return;
+    let stop = false;
+    let planTimer = 0;
+    let eindeTimer = 0;
+    const plan = () => {
+      planTimer = window.setTimeout(() => {
+        if (stop) return;
+        const a = kiesIdleActie(vorigeActie.current);
+        vorigeActie.current = a;
+        zetActie(a);
+        eindeTimer = window.setTimeout(() => {
+          zetActie(null);
+          if (!stop) plan();
+        }, PET_ACTIE_MS[a]);
+      }, idleWachtMs());
+    };
+    plan();
+    return () => {
+      stop = true;
+      window.clearTimeout(planTimer);
+      window.clearTimeout(eindeTimer);
+    };
+  }, [toestand, menu]);
 
   useEffect(() => {
     document.documentElement.style.background = 'transparent';
@@ -186,12 +243,16 @@ export default function FloatPet() {
   };
 
   const stemming: Stemming = blij ? 'klaar' : petStemming(toestand);
+  /* Hover toont de huidige uitleg; een echte melding (ballon) gaat voor. */
+  const ballonTekst = ballon ?? (hover ? uitleg : null);
 
   return (
     <div
       role="img"
       aria-label={`AXE desktop pet — ${uitleg}`}
       title={`${uitleg} · Click to talk · double-click to open AXE`}
+      className="axe-pet"
+      data-toestand={toestand}
       style={{
         width: '100vw',
         height: '100vh',
@@ -228,12 +289,21 @@ export default function FloatPet() {
       }}
       onPointerCancel={() => { neer.current = null; aanHetSlepen.current = false; }}
       onDoubleClick={() => { void openHoofdvenster(); }}
+      onPointerEnter={() => zetHover(true)}
+      onPointerLeave={() => zetHover(false)}
       onContextMenu={(e) => {
         e.preventDefault();
         zetMenu({ x: e.clientX, y: e.clientY });
       }}
     >
-      <AxeGezicht stemming={stemming} size={150} label="AXE" levend fase={0.7} />
+      {ballonTekst && (
+        <div className="axe-pet__ballon" role="status">{ballonTekst}</div>
+      )}
+      {/* De one-shot-klasse zit op deze wrapper en niet op het gezicht zelf:
+       *  het ademen en knipperen van AxeGezicht lopen binnenin door. */}
+      <div className={`axe-pet__gezicht${actie ? ` axe-pet--${actie}` : ''}`}>
+        <AxeGezicht stemming={stemming} size={150} label="AXE" levend fase={0.7} />
+      </div>
       {menu && (
         <div
           role="menu"

@@ -4,15 +4,23 @@ import { describe, expect, it } from 'vitest';
 import {
   petKlikDoel,
   petStemming,
+  PET_ACTIE_MS,
+  PET_BALLON_MS,
   PET_BLIJ_MS,
+  PET_IDLE_ACTIES,
+  PET_IDLE_MAX_MS,
+  PET_IDLE_MIN_MS,
   PET_RAND_X,
   PET_RAND_Y,
   PET_SLEEP_DREMPEL,
   PET_VENSTER_B,
   PET_VENSTER_H,
   bewaarPetAan,
+  idleWachtMs,
   isSleep,
+  kiesIdleActie,
   leesPetAan,
+  petBallon,
   petPlek,
 } from './petVenster';
 
@@ -117,5 +125,62 @@ describe('pet-status en praten', () => {
     const notch = readFileSync(resolve(SRC, 'presentation/pages/FloatAxe.tsx'), 'utf8');
     expect(notch).toContain("'axe-notch:open'");
     expect(notch).toContain("dockTop(true)");
+  });
+});
+
+/**
+ * Het leven van 2 dec (Luka: "zoals de Kimi-pet"): one-shot-acties in rust,
+ * een hupje als hij op je wacht, en een ballon bij iets dat je moet weten.
+ */
+describe('pet-leven', () => {
+  it('wacht tussen eigen initiatieven lang genoeg om geen afleiding te zijn', () => {
+    expect(PET_IDLE_MIN_MS).toBeGreaterThanOrEqual(10_000);
+    expect(PET_IDLE_MAX_MS).toBeLessThanOrEqual(60_000);
+    expect(idleWachtMs(() => 0)).toBe(PET_IDLE_MIN_MS);
+    expect(idleWachtMs(() => 0.999)).toBeLessThan(PET_IDLE_MAX_MS);
+  });
+
+  it('kiest nooit twee keer dezelfde actie achter elkaar', () => {
+    for (const vorige of PET_IDLE_ACTIES) {
+      for (const w of [0, 0.33, 0.66, 0.999]) {
+        const a = kiesIdleActie(vorige, () => w);
+        expect(PET_IDLE_ACTIES).toContain(a);
+        expect(a).not.toBe(vorige);
+      }
+    }
+  });
+
+  it('heeft voor elke actie een duur die met de CSS klopt', () => {
+    for (const a of PET_IDLE_ACTIES) {
+      expect(PET_ACTIE_MS[a]).toBeGreaterThan(0);
+    }
+    const css = readFileSync(resolve(SRC, 'presentation/pages/FloatPet.css'), 'utf8');
+    for (const a of PET_IDLE_ACTIES) {
+      // De animatieduur in de CSS (bijv. 0.9s) is de domeinduur in seconden.
+      expect(css).toContain(`axe-pet--${a}`);
+      expect(css).toContain(`${(PET_ACTIE_MS[a] / 1000).toFixed(2).replace(/0$/, '')}s`);
+    }
+  });
+
+  it('toont een ballon alleen bij een verandering die Luka moet weten', () => {
+    expect(petBallon('rust', 'rust', 'alles rustig')).toBeNull();
+    expect(petBallon('werkt', 'rust', 'alles rustig')).toBeNull();
+    expect(petBallon('rust', 'wacht', '1 vraag wacht op jou')).toBe('1 vraag wacht op jou');
+    expect(petBallon('werkt', 'onbereikbaar', 'geen verbinding')).toBe('geen verbinding');
+    expect(PET_BALLON_MS).toBeGreaterThanOrEqual(2500);
+    expect(PET_BALLON_MS).toBeLessThanOrEqual(8000);
+  });
+
+  it('is bedraad: de pagina gebruikt het leven en de CSS tekent het', () => {
+    const pagina = readFileSync(resolve(SRC, 'presentation/pages/FloatPet.tsx'), 'utf8');
+    expect(pagina).toContain("import './FloatPet.css'");
+    expect(pagina).toContain('kiesIdleActie');
+    expect(pagina).toContain('petBallon');
+    expect(pagina).toContain('axe-pet__ballon');
+    expect(pagina).toContain('data-toestand={toestand}');
+    const css = readFileSync(resolve(SRC, 'presentation/pages/FloatPet.css'), 'utf8');
+    for (const a of PET_IDLE_ACTIES) expect(css).toContain(`@keyframes axe-pet-${a}`);
+    expect(css).toContain(".axe-pet[data-toestand='wacht']");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation:\s*none/);
   });
 });
