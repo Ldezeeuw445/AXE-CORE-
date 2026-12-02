@@ -998,15 +998,41 @@ geen features maar gebreken: zolang die er zijn, maakt de rest niet uit.
   (`laatsteUitvoer`), want bij een testrun staat de banner bovenaan en staan
   de fouten onderaan.
 
-- [ ] **4.3c — de context is een grep van vier woorden.**
-  `gatherContext` geeft het model het open bestand (10k tekens) plus maximaal
-  drie "verwante" bestanden. Die drie komen uit een zoekopdracht die wordt
-  gebouwd uit een regex op CamelCase-namen, en als die niets vindt uit de
-  eerste vier woorden van je instructie. Geen index, geen symbolen — terwijl
-  de RAG (`rag_memories`) en een echte zoekfunctie er al zijn.
-  **Af:** de verwante bestanden komen uit de bestaande index in plaats van die
-  grep, gemeten op een rij instructies waarvan je weet welk bestand erbij
-  hoort: nu mist hij ze, daarna niet.
+- [x] **4.3c — GEDAAN 2 dec 2026.** De keuze van verwante bestanden staat nu
+  in `domain/codeStudio/contextKeuze.ts` — zuivere functies, dus toetsbaar
+  tegen echte instructies in plaats van tegen een screenshot (20 tests).
+
+  Wat er stond: één zoekopdracht uit een regex op CamelCase-namen met een
+  achtervoegsel (Page/Service/…), en vond die niets, dan **de eerste vier
+  woorden van de instructie**. "maak de knop in de statusbalk smaller" zocht
+  dus letterlijk op `maak de knop in`, vond niets, en het model werkte verder
+  met alleen het open bestand — dan patcht het wat het ziet in plaats van wat
+  het had moeten zien.
+
+  Nu twee bronnen, van zeker naar vaag:
+
+  1. **De imports van het open bestand** (`importKandidaten`). Bewerk je
+     `FloatAxe.tsx` en haalt die `notchMaten` binnen, dan is dat bestand
+     vrijwel zeker relevant — en dat kost geen zoekopdracht en geen index.
+     Relatieve imports worden tegen de map van het open bestand opgelost,
+     `@/` tegen de `src/` in zijn eigen pad; staat het bestand niet onder een
+     `src/`, dan laat hij die liggen in plaats van een pad te verzinnen.
+  2. **Zoektermen die ergens op lijken** (`zoektermenUit`): paden, tekst
+     tussen quotes, CSS-variabelen, identifiers — en pas als laatste losse
+     woorden, zonder stopwoorden (Nederlands en Engels door elkaar, want zo
+     typt Luka). Meerdere termen, meerdere zoekopdrachten, en
+     `kiesVerwanteBestanden` zet wie door de **meeste verschillende termen**
+     geraakt wordt bovenaan. Dat is de hele truc: één term komt overal voor,
+     maar een bestand met zowel `StatusStrip` als `autopilot` gaat vrijwel
+     zeker over wat je vroeg.
+
+  Levert de instructie geen enkele bruikbare term op, dan is de lijst leeg in
+  plaats van vier stopwoorden — eerlijker, want dan weet de aanroeper dat
+  zoeken geen zin heeft en leunt hij op de imports.
+
+  **Nog niet gedaan:** er is nog steeds geen index over de code. Dit is beter
+  zoeken met ripgrep, geen semantische retrieval. Voor "waar regelen we
+  X" zonder dat X ergens letterlijk zo heet, helpt dit niet.
 
 De vier hieronder staan al als doel bij CLAUDE-SESSIE 3 en zijn daar
 uitgewerkt; ze staan hier zodat de lijst compleet is.

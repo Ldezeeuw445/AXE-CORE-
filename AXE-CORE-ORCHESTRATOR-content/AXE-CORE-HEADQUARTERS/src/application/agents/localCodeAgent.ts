@@ -26,6 +26,12 @@ import type { KeySlot } from '@/domain/providers';
 import { searchWorkspace, readWorkspaceFile, writeWorkspaceFile } from '@/infrastructure/persistence/workspaceFilesService';
 import { execCommand } from '@/infrastructure/gateways/axeCoreApiService';
 import { buildGlobalMemoryContext } from '@/infrastructure/persistence/globalMemoryService';
+import {
+  importKandidaten,
+  kiesVerwanteBestanden,
+  zoektermenUit,
+  type Trefferregel,
+} from '@/domain/codeStudio/contextKeuze';
 import { writeReflection } from '@/infrastructure/persistence/reflectionService';
 import { AXE_USER_ID } from '@/infrastructure/persistence/chatPersistence';
 import { ECOSYSTEM_CONTEXT } from '@/domain/prompts';
@@ -125,19 +131,51 @@ async function gatherContext(
     filesRead.push(activeFile.path);
   }
 
+  /* Verwante bestanden, uit twee bronnen van aflopende zekerheid. De keuze
+     zelf staat in `domain/codeStudio/contextKeuze` — zuivere functies, zodat
+     hij te toetsen is tegen echte instructies in plaats van tegen een
+     screenshot. Wat hier stond: één zoekopdracht uit een regex op
+     CamelCase-namen, en als die niets vond uit de eerste VIER WOORDEN van de
+     instructie. "maak de knop in de statusbalk smaller" zocht dus letterlijk
+     op `maak de knop in`. */
+
+  // 1. De imports van het open bestand. Geen zoekopdracht nodig: wie
+  //    `notchMaten` binnenhaalt, heeft dat bestand vrijwel zeker nodig.
+  const alGelezen = new Set<string>(activeFile ? [activeFile.path] : []);
+  if (activeFile) {
+    let meegenomen = 0;
+    for (const kandidaat of importKandidaten(activeFile.path, activeFile.content)) {
+      if (meegenomen >= MAX_IMPORT_BESTANDEN) break;
+      if (alGelezen.has(kandidaat)) continue;
+      try {
+        const content = await readWorkspaceFile(kandidaat);
+        contextParts.push(`IMPORTED BY ACTIVE FILE: ${kandidaat}\n\`\`\`\n${content.slice(0, 3_000)}\n\`\`\``);
+        filesRead.push(kandidaat);
+        alGelezen.add(kandidaat);
+        meegenomen += 1;
+      } catch {
+        // Bestaat niet met deze extensie — dat is de normale uitkomst, want
+        // per import proberen we er meerdere.
+        alGelezen.add(kandidaat);
+      }
+    }
+  }
+
+  // 2. Zoeken op termen die ergens op lijken, en kiezen wie door de meeste
+  //    termen geraakt wordt.
   try {
-    const componentNames =
-      instruction.match(/\b[A-Z][a-zA-Z]{2,}(?:Page|Component|Hook|Service|Store|Panel|Modal|Card|Button|Form|Table|List|Header|Footer|Nav|Menu|Dialog|Drawer|Tab|Section|Layout|View|Sidebar|Bar|Toolbar)\b/g) || [];
-    const keywords = [...new Set(componentNames)].slice(0, 2);
-    const searchQuery = keywords.length > 0 ? keywords[0] : instruction.trim().split(/\s+/).slice(0, 4).join(' ');
+    const termen = zoektermenUit(instruction);
+    const treffers: Trefferregel[] = [];
+    for (const { term } of termen) {
+      const resultaten = await searchWorkspace(term, { maxResults: 20, glob: '*.{ts,tsx,js,jsx,css}' });
+      for (const r of resultaten) treffers.push({ file: r.file, term });
+    }
 
-    const results = await searchWorkspace(searchQuery, { maxResults: 10, glob: '*.{ts,tsx,js,jsx}' });
-    const relatedPaths = [...new Set(results.map(r => r.file))]
-      .filter(f => f !== activeFile?.path)
-      .filter(f => !f.includes('node_modules') && !f.includes('.git'))
-      .slice(0, 3);
-
-    for (const filePath of relatedPaths) {
+    const verwant = kiesVerwanteBestanden(treffers, {
+      uitsluiten: [...alGelezen],
+      max: MAX_VERWANTE_BESTANDEN,
+    });
+    for (const filePath of verwant) {
       try {
         const content = await readWorkspaceFile(filePath);
         contextParts.push(`RELATED FILE: ${filePath}\n\`\`\`\n${content.slice(0, 3_000)}\n\`\`\``);
@@ -332,6 +370,12 @@ async function planTask(
  * kost nu dus maximaal vijf minuten; de Stop-knop (`opts.signal`) blijft de
  * weg eruit.
  */
+/** Hoeveel van de imports van het open bestand meegaan. */
+const MAX_IMPORT_BESTANDEN = 3;
+
+/** Hoeveel gezochte bestanden daarnaast meegaan. */
+const MAX_VERWANTE_BESTANDEN = 3;
+
 export const COMMANDO_LIMIET_S = 300;
 
 /** Hoeveel tekens uitvoer het model terugkrijgt. */
