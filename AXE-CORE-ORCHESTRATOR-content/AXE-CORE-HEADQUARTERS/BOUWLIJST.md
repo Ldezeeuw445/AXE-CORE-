@@ -315,8 +315,9 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       sleutel-proef zegt TWELVEDATA_API_KEY, MASSIVE_API_KEY en NEWSDATA_API_KEY geweigerd (401),
       PERIGON_API_KEY op limiet (403), POLYGON/FMP/FINNHUB/FRED/THENEWS werken; de Trading
       OS-manager meldde ze. Maar vier keer in twee uur: twee workers, elk een eigen proeftijd in de
-      tekst -- tijd eruit (2 dec). Bewezen als het rapport daarna één keer komt. Bridge-melding nog
-      niet in het echt gezien (de bridge was er de hele tijd).
+      tekst -- tijd eruit (2 dec, uitgerold 02:23). BEWEZEN 2 dec 05:34: van 02:23 tot 05:30 elke
+      15 min een pulse, ook over een verse proef heen, en precies één rapport (02:31). Over: de
+      bridge-melding is nog niet in het echt gezien (de bridge was er de hele tijd).
 - [~] **Minder dure abonnementen** (gemeten 20 nov: op de iMac deden de stoelen in 30 dagen 0 minuten echt werk -- alle 992 aanroepen waren loginchecks van 0,02 s; het echte coderen loopt via de Mac mini (23 taken/week). Opzeggen is Luka's keuze; hij gebruikt Claude Code zelf ook.): managers en DAX blijven alles kunnen met
       minder Claude/ChatGPT/Cursor-stoelen (eigen lus + goedkope API's/Ollama
       als basis, stoelen als terugval).
