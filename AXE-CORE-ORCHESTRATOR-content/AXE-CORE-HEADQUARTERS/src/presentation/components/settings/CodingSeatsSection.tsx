@@ -176,8 +176,11 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       || MOTOR_LABEL[stoel.id as keyof typeof MOTOR_LABEL]
       || ({ agy: 'Google Antigravity', kilo: 'Kilo Auto Free', opencode: 'OpenCode Free' } as Record<string, string>)[stoel.id]
       || stoel.label;
+    // Zonder hartslag weten we niets: dan is een account niet "uitgelogd" maar
+    // onbekend. Anders stond bij een haperende API alles rood op Needs login.
     const stand: { toon: 'ok' | 'bad' | 'warn' | 'info' | 'muted'; tekst: string } = stoelen == null
       ? { toon: 'muted', tekst: 'Checking' }
+      : !heartbeatOk ? { toon: 'muted', tekst: 'No heartbeat' }
       : groep.loginOp ? { toon: 'bad', tekst: /same account/i.test(groep.reden || '') ? 'Same account' : 'Needs login' }
         : verifieer ? { toon: 'warn', tekst: 'Verify account' }
           : kaart.stand.tekst === 'Logged out' ? { toon: 'bad', tekst: 'Logged out' }
@@ -185,7 +188,8 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
     // Een vast account dat "Same account" is laat het adres zien waar hij op meelift.
     const email = groep.loginOp ? (groep.rijen?.[0]?.email ?? null) : (groep.email ?? getoond.email);
     const reset = vensterReset(v?.sessie?.reset || v?.week?.reset) || resetTekst(getoond);
-    const actie = groep.loginOp ? loginPad(groep.loginOp)
+    const actie = !heartbeatOk ? null
+      : groep.loginOp ? loginPad(groep.loginOp)
       : verifieer ? 'Open the provider app and confirm the account.'
         : !groep.bruikbaarOp.length ? watMoetLukaDoen(getoond) : null;
     const geschiedenis = kaartMelding(kaart.geschiedenis ?? g?.last_limit_message);
@@ -223,7 +227,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
           <div>
             <dt>Where</dt>
             <dd className="axe-acc-machines">
-              {accountMachines(groep).map((x) => (
+              {accountMachines(groep).map((x) => (heartbeatOk ? x : { ...x, tekst: 'unknown', toon: 'muted' as const })).map((x) => (
                 <span key={x.machine} style={{ color: TOON[x.toon] }}>{x.machine} <em>{x.tekst}</em></span>
               ))}
             </dd>
@@ -247,7 +251,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
           </div>
         </dl>
         <footer className="axe-acc-actie">
-          {groep.loginOp ? (
+          {groep.loginOp && m.actie ? (
             <Link
               to="/terminals"
               // Op de telefoon toont Terminals één vak; zet het vak met de knop vooraan.
@@ -290,7 +294,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
           ]}
         />
         {fout && <p className="axe-acc-fout">{fout}</p>}
-        {stoelen?.length === 0 && <p className="axe-acc-leeg">No seats reported yet — the Mac mini and the VPS have not sent a heartbeat.</p>}
+        {heartbeatOk && stoelen?.length === 0 && <p className="axe-acc-leeg">No seats reported yet — the Mac mini and the VPS have not sent a heartbeat.</p>}
         <div className="axe-acc-raster" data-axe-seats-raster>
           {abonnementen.map(kaartVoor)}
         </div>

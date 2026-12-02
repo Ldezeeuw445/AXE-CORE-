@@ -50,20 +50,42 @@
 .axe-settings-v3-panel { overflow: visible; padding-right: 0; gap: 10px; }
 /* De venstertitel staat al bovenaan; de tweede kop in de sectie was dubbel. */
 .axe-settings-v3-panel > .axe-sectie > .axe-sectie-kop { display: none; }
-/* Gebalanceerde kolommen over de volle breedte, hoogte = inhoud. */
+/* 2 dec (Luka: "een mat zwarte plaat en die blokken erop netjes uitgelijnd,
+   overal in Settings"). Elke sectie ligt op één dichte, matzwarte plaat --
+   het venster zelf blijft doorzichtig, maar er schemert niets meer door de
+   inhoud. Kaarten staan in een echt raster met gelijke rijen; de
+   krantenkolommen van 27 nov (columns: 340px) lieten kaarten van ongelijke
+   hoogte onder elkaar doorschuiven, en dat zag er niet uit. */
+:root[data-look] .axe-settings-v3-panel {
+  padding: 18px 18px 16px;
+  border-radius: var(--axe-kaart-hoek, 18px);
+  background: var(--axe-plaat-mat);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+/* Accounts had zijn eigen plaat; op de plaat van het venster wordt dat een
+   plaat op een plaat. */
+.axe-settings-v3-panel .axe-acc-plaat { padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
 .axe-settings-v3-panel .axe-agent-raster--sectie,
 .axe-settings-v3-panel .axe-agent-raster--ruim {
-  display: block;
-  columns: auto 340px;
-  column-gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 12px;
+  align-items: stretch;
 }
+/* --sectie zet verschillende soorten kaarten naast elkaar (Trust: quotes,
+   twaalf schakelaars, look). Gelijk trekken rekte de quotes-kaart op tot
+   655 px; die houden hun eigen hoogte, bovenaan op één lijn. --ruim is één
+   soort kaart (Voice) en staat per rij even hoog. */
+.axe-settings-v3-panel .axe-agent-raster--sectie { align-items: start; }
+/* widget-card zet zelf height: 100%, en vult zo toch de hele rij. */
+.axe-settings-v3-panel .axe-agent-raster--sectie > * { height: auto !important; }
 .axe-settings-v3-panel .axe-agent-raster--sectie > *,
 .axe-settings-v3-panel .axe-agent-raster--ruim > * {
-  display: block;
   width: 100%;
-  height: auto !important;
-  break-inside: avoid;
-  margin: 0 0 12px;
+  min-width: 0;
+  margin: 0;
 }
 /* Geen losse scrollkolommen: kaarten in het venster schuiven nooit zelf. */
 .axe-settings-v3-panel .widget-card,
@@ -128,8 +150,8 @@
 .axe-cap-raster > * { margin: 0 !important; }
 @media (max-width: 1100px) { .axe-routing-raster { grid-template-columns: minmax(0, 1fr); } }
 /* Twee kaarten: twee kolommen, niet een derde leeg. */
-.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :nth-child(2):last-child) { columns: 2; }
-.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :only-child) { columns: 1; }
+.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.axe-settings-v3-panel .axe-agent-raster--sectie:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 
 /* ── 4. Accounts: één matzwarte plaat, kaarten even groot (Luka 2 dec) ──
    "Er zit zo'n blauw vak, dit ziet er niet uit." Het sectievenster is bewust
@@ -143,7 +165,7 @@
   display: flex; flex-direction: column; gap: 14px;
   padding: 18px 18px 16px;
   border-radius: var(--axe-kaart-hoek, 18px);
-  background: #050506;
+  background: var(--axe-plaat-mat);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-top-color: rgba(255, 255, 255, 0.1);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
@@ -190,4 +212,3 @@
 .axe-acc-voet { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .axe-acc-voet p, .axe-acc-leeg { margin: 0; font-size: 11px; color: var(--text-muted); }
 .axe-acc-fout { margin: 0; font-size: 11px; color: var(--warning); }
-:root[data-theme='light'] .axe-acc-plaat { background: #0a0a0b; }
