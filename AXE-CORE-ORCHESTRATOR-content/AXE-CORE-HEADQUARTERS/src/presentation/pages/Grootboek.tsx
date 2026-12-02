@@ -213,9 +213,9 @@ export default function Grootboek() {
                       <td style={{ color: m.kleur }} className="whitespace-nowrap">{m.label}</td>
                       <td className="axe-cron-zacht whitespace-nowrap">{bronWoord(r.source, r.executor ?? undefined)}</td>
                       <td className="axe-cron-naam" title={r.name}>{r.name}</td>
-                      <td><span className="axe-cron-stand" data-stand={STAND[uitkomst(r.status)]}><i className="axe-cron-stip" />{statusWoord(r.status)}</span></td>
+                      <td><span className="axe-cron-stand" data-stand={STAND[uitkomst(r.status, r.detail)]} data-axe-cron-bewijs={r.detail}><i className="axe-cron-stip" />{statusWoord(r.status, r.detail)}</span></td>
                       <td className="axe-cron-r axe-cron-zacht whitespace-nowrap">{duurTekst(r.duration_ms)}</td>
-                      <td className="axe-cron-zacht max-w-[28ch] truncate" title={r.detail}>{r.detail}</td>
+                      <td className="axe-cron-zacht max-w-[28ch] truncate" title={r.detail} data-axe-cron-bewijs-detail="">{r.detail}</td>
                     </tr>
                   );
                 })}

@@ -104,6 +104,10 @@ Deno.serve(async (req) => {
         purpose: d.purpose,
         hasThread: Boolean(d.communication_id),
         requirePersonalBody: vervolg,
+        // Zelfde extra checks als Python: [needs fact] zit in de poort zelf;
+        // neverPhrases vangt de zinnen uit voice-brand.md. Human-pad hieronder
+        // blijft ongewijzigd (#217).
+        neverPhrases: ["Dear Sir or Madam", "To whom it may concern"],
       });
       if (inhoudNee) {
         await audit(sb, { actor_type: "service", actor: "send-approved-reply", action: "policy_send_refused", draft_id: d.id,

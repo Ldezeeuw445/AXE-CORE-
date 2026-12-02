@@ -76,6 +76,8 @@ describe('wacht op jou', () => {
     expect(auto).toEqual([]);
     expect(pending[0].beleid?.mode).toBe('escalate');
     expect(pending[0].beleid?.reason).toMatch(/generic salutation/i);
+    expect(pending[0].kanVersturen).toBe(false);
+    expect(pending[0].nietVerstuurbaar).toMatch(/generic salutation/i);
   });
 
   it('haalt routine NorthSea-mails uit pending via het beleid, zonder human', () => {

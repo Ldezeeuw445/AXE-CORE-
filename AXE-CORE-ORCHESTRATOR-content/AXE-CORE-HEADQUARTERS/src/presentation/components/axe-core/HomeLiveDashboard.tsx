@@ -43,6 +43,8 @@ import {
   appsGezondheid, eenRegel, fixAlsNodig, runsNaarUren, uurReeks, type AppGezond, type FixActie, type JobRun, type RunUur, type Schema,
 } from '@/domain/homeAppsHealth';
 import { aandachtTegels, vandaagStrook } from '@/domain/sphere/podiumAandacht';
+import { ochtendBrief } from '@/domain/sphere/ochtendBrief';
+import { wachtLijsten } from '@/domain/approvals/wachtLijsten';
 import { kernTegelToon, systeemTegelToon } from '@/domain/homeKernToon';
 import { usePodiumAandacht } from '@/presentation/store/podiumAandachtStore';
 import './homeLive.css';
@@ -445,7 +447,8 @@ export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: Home
   const { notifications, unreadCount } = useNotifications();
 
   const stoelen = usePoll(laadStoelen, 30_000).data ?? [];
-  const elders = usePoll(() => haalWachtOpJou().then((r) => r.items.filter((i) => i.bron !== 'axe').length), 60_000).data ?? 0;
+  const wachtPoll = usePoll(haalWachtOpJou, 60_000);
+  const elders = wachtPoll.data ? wachtPoll.data.items.filter((i) => i.bron !== 'axe').length : 0;
   const geheugen = usePoll(telGeheugen, 300_000);
   const vandaag = usePoll(telVandaag, 120_000).data;
   const devices = usePoll(laadDevices, 60_000);
@@ -588,11 +591,30 @@ export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: Home
     toestellenOffline: toestellen.filter((d) => !isOnline(d.last_seen, nu.getTime())).map((d) => d.device_name),
     vpsWeg: !!snapshot.fout && !snapshot.data,
     appsMis: apps.filter((a) => a.toon === 'fout' || a.toon === 'let-op').map((a) => `${a.naam}: ${a.stand}${a.kpiSub ? ` · ${a.kpiSub}` : ''}`),
-    posities: (openTrades.data ?? []).map((p) => `${p.symbol} ${p.side}${p.account_label ? ` · ${p.account_label}` : ''}`),
+    posities: (openTrades.data ?? [])
+      .filter((p) => /demo/i.test(`${p.account_label ?? ''} ${p.symbol ?? ''}`))
+      .map((p) => `${p.symbol} ${p.side}${p.account_label ? ` · ${p.account_label}` : ''}`),
+  });
+  const wachtItems = wachtPoll.data?.items ?? [];
+  const vakBrief = ochtendBrief({
+    agenda: dag.eenmalig,
+    verschuldigd: wachtLijsten(wachtItems).owed.map((i) => i.wat),
+    wacht: okTal,
+    wachtTitels: [
+      ...stand.goedkeuringen.map((g) => g.wat),
+      ...wachtItems.filter((i) => i.bron !== 'axe').map((i) => i.wat),
+    ],
+    concepten: northsea.data ? northsea.data.concepten.map((c) => String((c as { titel?: unknown }).titel ?? 'Draft')) : null,
+    positiesDemo: (openTrades.data ?? [])
+      .filter((p) => /demo/i.test(`${p.account_label ?? ''} ${p.symbol ?? ''}`))
+      .map((p) => `${p.symbol} ${p.side}${p.account_label ? ` · ${p.account_label}` : ''}`),
+    dienstenDown: diensten.filter((d) => d.ok === false).map((d) => d.name),
+    toestellenOffline: toestellen.filter((d) => !isOnline(d.last_seen, nu.getTime())).map((d) => d.device_name),
+    vpsWeg: !!snapshot.fout && !snapshot.data,
   });
   const vakStrook = vandaagStrook({ klaar: vandaag?.klaar ?? null, mislukt: vandaag?.mislukt ?? null, volgende: dag.eenmalig });
   const zetVak = usePodiumAandacht((s) => s.zet);
-  useEffect(() => { zetVak(vakTegels, vakStrook); });
+  useEffect(() => { zetVak(vakTegels, vakStrook, vakBrief); });
   useEffect(() => () => zetVak([]), [zetVak]);
 
   const sl = sleutelTelling(sleutelsRuw.data?.apps ?? []);

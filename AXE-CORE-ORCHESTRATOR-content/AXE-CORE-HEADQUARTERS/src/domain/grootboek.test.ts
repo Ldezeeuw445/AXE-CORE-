@@ -62,7 +62,10 @@ describe('grootboek', () => {
 
   it('zegt status, bron en duur in gewone woorden', () => {
     expect([statusWoord('ok'), statusWoord('failed'), statusWoord('waiting_approval'), statusWoord('iets')]).toEqual(['ok', 'failed', 'waiting for OK', 'iets']);
+    expect(statusWoord('no_output')).toBe('no output');
+    expect(statusWoord('ok', 'no output · held send for /wacht')).toBe('no output');
     expect([uitkomst('completed'), uitkomst('timeout'), uitkomst('running'), uitkomst('pending')]).toEqual(['goed', 'fout', 'bezig', 'open']);
+    expect(uitkomst('no_output')).toBe('open');
     expect([bronWoord('launchd'), bronWoord('schedule', 'vps'), bronWoord('task')]).toEqual(['Mac maintenance', 'job on the VPS', 'task']);
     expect([duurTekst(250), duurTekst(4200), duurTekst(95000), duurTekst(null)]).toEqual(['250 ms', '4.2 s', '1 min 35 s', '']);
   });

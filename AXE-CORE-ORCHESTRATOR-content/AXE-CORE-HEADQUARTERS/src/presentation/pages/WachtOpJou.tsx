@@ -10,6 +10,7 @@ import { TabRuimte, Kaart, SectieBlok, SchuifBalk } from '@/presentation/compone
 import { CATEGORIE_LABEL, type ApprovalCategorie } from '@/domain/approvals/beleid';
 import { laadRegels, logBesluit, zetCategorieVrij } from '@/domain/approvals/beleidOpslag';
 import { filterItems, hoeLang, knopTekst, type WachtItem } from '@/domain/approvals/wachtOpJou';
+import { wachtLijsten } from '@/domain/approvals/wachtLijsten';
 import { gelukt, klik, leegStand, mislukt, ververs, type InboxStand } from '@/domain/approvals/optimistisch';
 import { haalWachtOpJou } from '@/application/approvals/wachtOpJou';
 import { beslisApproval } from '@/application/approvals/beslisAgentOk';
@@ -56,10 +57,11 @@ async function verstuurNaGoedkeuren(approvalId: string): Promise<string | null> 
 
 const VERVERS_MS = 60_000;
 
-function Rij({ item, onBesluit, onOpen }: {
+function Rij({ item, onBesluit, onOpen, vlag }: {
   item: WachtItem;
   onBesluit: (i: WachtItem, actie: 'approve' | 'reject') => void;
   onOpen: (i: WachtItem) => void;
+  vlag?: boolean;
 }) {
   const [concept, setConcept] = useState<Concept | null>(null);
   const [leest, setLeest] = useState(false);
@@ -75,13 +77,19 @@ function Rij({ item, onBesluit, onOpen }: {
       data-wacht-bron={item.bron} data-wacht-category={item.category} data-wacht-id={item.id}>
       <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
         <span className="rounded px-1.5 py-0.5 font-semibold" style={{ background: 'rgba(255,255,255,0.06)' }}>{item.app}</span>
-        <span>{item.wie}</span>
+        <span data-axe-wacht-owner="">{item.wie}</span>
         <span>· {CATEGORIE_LABEL[item.category]}</span>
         {item.sinds && <span>· waiting {hoeLang(item.sinds)}</span>}
+        {vlag && <span style={{ color: 'var(--accent-cyan)' }}>Flagged · over 1 day</span>}
       </div>
       <div className="text-[14px] font-semibold" style={{ color: 'var(--text-primary)' }}>{item.wat}</div>
       <div className="mt-0.5 text-[12.5px]" style={{ color: 'var(--text-secondary)' }}>{item.doet}</div>
       <div className="mt-0.5 text-[12.5px]" style={{ color: 'var(--text-secondary)' }}>{item.waarom}</div>
+      {item.nietVerstuurbaar && (
+        <div className="mt-0.5 text-[12.5px]" style={{ color: 'var(--accent-cyan)' }} data-axe-wacht-niet-verstuurbaar="">
+          Not sendable: {item.nietVerstuurbaar}. Luka sends; nothing auto-sends.
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         {item.kanHierBeslissen && (
           <>
@@ -191,6 +199,7 @@ export default function WachtOpJou() {
     manager: manager === 'all' ? undefined : manager,
     category: category === 'all' ? undefined : category,
   });
+  const lijsten = wachtLijsten(zichtbaar);
   const managers = useMemo(() => {
     const namen = new Map<string, string>();
     for (const i of [...stand.pending, ...auto]) {
@@ -260,17 +269,35 @@ export default function WachtOpJou() {
               <p className="text-[14px]" style={{ color: 'var(--text-primary)' }}>Nothing waiting on you. AXE and the managers handled the rest.</p>
             </Kaart>
           ) : (
-            <SectieBlok titel={`Needs you · ${zichtbaar.length}`} extra={zichtbaar.length > 1 ? (
-              <button type="button" onClick={bulk}
-                className="flex items-center gap-1 rounded-md px-3 py-1 text-[12px] font-medium"
-                style={{ background: 'var(--tint)', color: 'var(--accent-cyan)', border: '1px solid var(--tint-line)' }}>
-                <Send size={13} /> Bulk approve {zichtbaar.length}
-              </button>
-            ) : undefined}>
-              <ul className="flex flex-col gap-2">
-                {zichtbaar.map((i) => <Rij key={i.id} item={i} onBesluit={besluit} onOpen={open} />)}
-              </ul>
-            </SectieBlok>
+            <>
+              {lijsten.owed.length > 0 && (
+                <SectieBlok titel={`You still owe a reply · ${lijsten.owed.length}`}>
+                  <ul className="flex flex-col gap-2" data-axe-wacht-lijst="owed">
+                    {lijsten.owed.map((i) => <Rij key={i.id} item={i} onBesluit={besluit} onOpen={open} />)}
+                  </ul>
+                </SectieBlok>
+              )}
+              {lijsten.requests.length > 0 && (
+                <SectieBlok titel={`Open customer requests · ${lijsten.requests.length}`} extra={lijsten.requests.filter((i) => i.kanHierBeslissen && (!i.soort || i.soort === 'reply_draft')).length > 1 ? (
+                  <button type="button" onClick={bulk}
+                    className="flex items-center gap-1 rounded-md px-3 py-1 text-[12px] font-medium"
+                    style={{ background: 'var(--tint)', color: 'var(--accent-cyan)', border: '1px solid var(--tint-line)' }}>
+                    <Send size={13} /> Bulk approve {lijsten.requests.filter((i) => i.kanHierBeslissen && (!i.soort || i.soort === 'reply_draft')).length}
+                  </button>
+                ) : undefined}>
+                  <ul className="flex flex-col gap-2" data-axe-wacht-lijst="requests">
+                    {lijsten.requests.map((i) => <Rij key={i.id} item={i} onBesluit={besluit} onOpen={open} vlag={i.vlag} />)}
+                  </ul>
+                </SectieBlok>
+              )}
+              {lijsten.rest.length > 0 && (
+                <SectieBlok titel={`Needs you · ${lijsten.rest.length}`}>
+                  <ul className="flex flex-col gap-2" data-axe-wacht-lijst="rest">
+                    {lijsten.rest.map((i) => <Rij key={i.id} item={i} onBesluit={besluit} onOpen={open} />)}
+                  </ul>
+                </SectieBlok>
+              )}
+            </>
           )}
 
           {auto.length > 0 && (

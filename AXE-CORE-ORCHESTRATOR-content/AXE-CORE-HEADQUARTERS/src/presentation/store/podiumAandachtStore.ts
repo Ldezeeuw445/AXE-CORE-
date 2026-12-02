@@ -14,6 +14,7 @@ import {
   aandachtSleutel, naarVorenAntwoord, nieuwsTegel, podiumOpdracht, verplaats,
   type AandachtSoort, type AandachtTegel,
 } from '@/domain/sphere/podiumAandacht';
+import { ochtendBriefSleutel, type OchtendBrief } from '@/domain/sphere/ochtendBrief';
 import { fetchMarketNews } from '@/infrastructure/gateways/axeCoreApiService';
 
 const VAST_SLEUTEL = 'axe_podium_vast_v1';
@@ -35,6 +36,7 @@ function bewaar(sleutel: string, lijst: readonly string[]): void {
 interface PodiumAandacht {
   tegels: AandachtTegel[];
   strook: string | null;
+  brief: OchtendBrief | null;
   sleutel: string;
   vast: Set<string>;
   volgorde: string[];
@@ -42,7 +44,7 @@ interface PodiumAandacht {
   extra: AandachtTegel | null;
   /** Laatste "naar voren"-verzoek; ts = het AXE-bericht dat erbij hoort. */
   voren: { id: AandachtSoort; ts: number } | null;
-  zet: (tegels: AandachtTegel[], strook?: string | null) => void;
+  zet: (tegels: AandachtTegel[], strook?: string | null, brief?: OchtendBrief | null) => void;
   wisselVast: (id: string) => void;
   sleep: (zichtbaar: readonly string[], van: string, naar: string) => void;
   naarVoren: (id: AandachtSoort, ts: number) => void;
@@ -51,14 +53,15 @@ interface PodiumAandacht {
 export const usePodiumAandacht = create<PodiumAandacht>((set, get) => ({
   tegels: [],
   strook: null,
+  brief: null,
   sleutel: '',
   vast: new Set(leesLijst(VAST_SLEUTEL)),
   volgorde: leesLijst(VOLGORDE_SLEUTEL),
   extra: null,
   voren: null,
-  zet: (tegels, strook = null) => {
-    const sleutel = aandachtSleutel(tegels, strook);
-    if (sleutel !== get().sleutel) set({ tegels, strook, sleutel });
+  zet: (tegels, strook = null, brief = null) => {
+    const sleutel = `${aandachtSleutel(tegels, strook)}\n${ochtendBriefSleutel(brief)}`;
+    if (sleutel !== get().sleutel) set({ tegels, strook, brief, sleutel });
   },
   wisselVast: (id) => {
     const vast = new Set(get().vast);

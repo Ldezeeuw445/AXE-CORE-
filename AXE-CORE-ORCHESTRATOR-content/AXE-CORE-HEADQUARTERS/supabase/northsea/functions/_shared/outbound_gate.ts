@@ -99,11 +99,21 @@ export function autosendBlockReason(
     template?: string | null;
     hasThread?: boolean;
     requirePersonalBody?: boolean;
+    neverPhrases?: string[] | null;
   } = {},
 ): string | null {
   const requirePersonal = opts.requirePersonalBody !== false;
   if (!isNamedContact({ fullName: opts.fullName, email: opts.email })) return "no named contact";
   if (hasGenericSalutation(body)) return "generic salutation";
+  if ((body ?? "").includes("[needs fact]") || (body ?? "").includes("[FILL IN]")) {
+    return "unsourced claim ([needs fact])";
+  }
+  for (const zin of opts.neverPhrases ?? []) {
+    const t = zin.trim();
+    if (t.length >= 3 && (body ?? "").toLowerCase().includes(t.toLowerCase())) {
+      return `banned phrase: ${t}`;
+    }
+  }
   if (isGenericQualificationTemplate({
     subject: opts.subject, purpose: opts.purpose, template: opts.template, hasThread: opts.hasThread,
   })) return "generic supply qualification template";

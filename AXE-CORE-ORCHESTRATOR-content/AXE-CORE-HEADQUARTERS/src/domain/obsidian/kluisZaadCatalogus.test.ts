@@ -18,6 +18,8 @@ describe('kluiszaad uit het echte rooster', () => {
     expect(eerste.some((n) => n.title.includes('AXE Core'))).toBe(true);
     expect(eerste.some((n) => n.path.includes('AXE CORE'))).toBe(true);
     expect(eerste.every((n) => !/fake|placeholder|dummy/i.test(n.title))).toBe(true);
+    expect(eerste.filter((n) => n.path.startsWith('AXE/Memory/NorthSea/'))).toHaveLength(3);
+    expect(eerste.some((n) => n.path.endsWith('/facts.md') && /Nothing confirmed yet/.test(n.content))).toBe(true);
 
     const tweede = ontbrekendeZaadNotities(eerste.map((n) => n.path));
     expect(tweede).toEqual([]);

@@ -26,6 +26,7 @@ de regels getest worden zonder netwerk.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Optional
@@ -169,13 +170,82 @@ HANG_MARGE_S = 120
 def na_run(status: str, fouten_op_rij: int, max_fails: int = MAX_FAILS) -> tuple[int, bool]:
     """(nieuwe teller, gaat nu in rust?) na een run. Alleen een geslaagde run zet de
     teller terug. Het tweede deel is alleen waar op het moment dat de rust begint, zodat
-    er één melding komt en niet één per mislukte poging."""
-    if status == "ok":
+    er één melding komt en niet één per mislukte poging.
+
+    no_output is geen fout: de job draaide, hij leverde alleen niets. De UI toont
+    dat als 'no output', niet als OK.
+    """
+    if status in ("ok", "no_output"):
         return 0, False
     if status == "skipped":
         return fouten_op_rij, False
     teller = fouten_op_rij + 1
     return teller, teller == max_fails
+
+
+_SEND_KEYS = ("sent_email_id", "resend_email_id", "auto_send", "mail_sent")
+_BEWIJS_SLEUTEL = re.compile(
+    r"(^|\.|_)(id|ids|file|files|path|paths|row|rows|draft_id|approval_id|run_id|job_id)s?$",
+    re.I,
+)
+
+
+def _plat(v: Any, pad: str = "") -> list[tuple[str, str]]:
+    if v is None:
+        return []
+    if isinstance(v, (str, int, float, bool)):
+        s = str(v).strip()
+        return [(pad, s)] if s else []
+    if isinstance(v, (list, tuple)):
+        if not v:
+            return []
+        if all(isinstance(x, (str, int, float)) for x in v):
+            return [(pad, ",".join(str(x) for x in v[:8]))]
+        uit: list[tuple[str, str]] = []
+        for n, x in enumerate(v):
+            uit.extend(_plat(x, f"{pad}[{n}]" if pad else f"[{n}]"))
+        return uit
+    if isinstance(v, dict):
+        uit = []
+        for k, x in v.items():
+            uit.extend(_plat(x, f"{pad}.{k}" if pad else k))
+        return uit
+    return []
+
+
+def bewijs_van_resultaat(status: str, output: str, resultaat: Optional[dict] = None) -> dict:
+    """Wat de run deed en het bewijs. Lege output is no_output, geen succes.
+
+    Een gestructureerde send-sleutel (sent_email_id etc.) stopt op concept:
+    gepland werk verzendt niet, dat blijft in /wacht. JSON-tekst met '"sent": 1'
+    van de bestaande engine telt hier niet — dat is geen nieuwe send-pad.
+    """
+    resultaat = resultaat or {}
+    stopped = any(resultaat.get(k) for k in _SEND_KEYS)
+    did: list[str] = []
+    proof: list[str] = []
+    skip = {"status", "output", "duration_ms", "error"}
+    for pad, waarde in _plat(resultaat):
+        if pad in _SEND_KEYS or pad in skip:
+            continue
+        if _BEWIJS_SLEUTEL.search(pad) or re.search(r"(saved_draft|reply_draft|core_approvals|wacht)", pad, re.I):
+            proof.append(f"{pad}:{waarde}"[:120])
+        elif re.match(r"^(did|action|saved|created|wrote|held)", pad, re.I):
+            did.append(f"{pad}:{waarde}"[:120])
+    tekst = (output or "").strip()
+    if tekst and tekst != "no output":
+        did.append(tekst[:200])
+    if stopped:
+        did.append("held send for /wacht")
+        proof.append("stopped_at:draft")
+    raw = status if status in ("ok", "fail", "timeout", "skipped", "no_output", "running") else "fail"
+    real = raw == "ok" and (bool(tekst) or bool(proof))
+    stand = "no_output" if raw == "ok" and not real else raw
+    regel = "no output" if stand == "no_output" else (" · ".join([
+        *did[:3], *( [f"proof: {'; '.join(proof[:4])}"] if proof else [] ),
+    ])[:400] or "no output")
+    return {"status": stand, "did": did, "proof": proof, "real_work": stand == "ok",
+            "stopped_at_draft": stopped, "regel": regel}
 
 
 def _is_dubbel(fout: Exception) -> bool:
@@ -282,17 +352,34 @@ class Uitvoerder:
             except Exception as e:  # noqa: BLE001 — een kapotte job mag de planner niet stoppen
                 resultaat = {"status": "fail", "output": str(e)[:2000]}
             resultaat["duration_ms"] = int((time.monotonic() - t0) * 1000)
-        status = resultaat.get("status") if resultaat.get("status") in ("ok", "fail", "timeout", "skipped") else "fail"
+        status = resultaat.get("status") if resultaat.get("status") in ("ok", "fail", "timeout", "skipped", "no_output") else "fail"
         einde = self.nu()
         uitvoer = str(resultaat.get("output") or "")[:4000]
+        bewijs = bewijs_van_resultaat(status, uitvoer, resultaat if isinstance(resultaat, dict) else {})
+        status = bewijs["status"]
+        last_result = bewijs["regel"]
+        meta_bewijs = {
+            "did": bewijs["did"], "proof": bewijs["proof"], "real_work": bewijs["real_work"],
+            "stopped_at_draft": bewijs["stopped_at_draft"], "result": status,
+        }
         if run_id:
-            self.sb().table("core_job_runs").update({
+            patch_run = {
                 "status": status, "finished_at": einde.isoformat(), "duration_ms": resultaat.get("duration_ms"),
-                "output": uitvoer if status == "ok" else None, "error": None if status == "ok" else uitvoer,
-            }).eq("id", run_id).execute()
+                "output": last_result if status in ("ok", "no_output") else None,
+                "error": None if status in ("ok", "no_output") else uitvoer,
+                "metadata": {"owner": self.owner, "action_type": s.get("action_type"), **meta_bewijs},
+            }
+            try:
+                self.sb().table("core_job_runs").update(patch_run).eq("id", run_id).execute()
+            except Exception:  # noqa: BLE001 — CHECK zonder no_output: bewaar ok + last_result
+                if status == "no_output":
+                    patch_run["status"] = "ok"
+                    self.sb().table("core_job_runs").update(patch_run).eq("id", run_id).execute()
+                else:
+                    raise
 
         teller, uit = na_run(status, int(s.get("consecutive_failures") or 0))
-        patch: dict[str, Any] = {"last_run_at": einde.isoformat(), "last_status": status, "last_result": uitvoer,
+        patch: dict[str, Any] = {"last_run_at": einde.isoformat(), "last_status": status, "last_result": last_result,
                                  "lease_owner": None, "lease_until": None, "consecutive_failures": teller}
         if trigger == "cron":
             try:
@@ -323,8 +410,8 @@ def rapport_rij(body: dict, nu: datetime) -> dict:
     if not job_key or len(job_key) > 120:
         raise ValueError("job_key required (max 120)")
     status = body.get("status")
-    if status not in ("ok", "fail", "timeout", "skipped", "running"):
-        raise ValueError("status must be ok|fail|timeout|skipped|running")
+    if status not in ("ok", "fail", "timeout", "skipped", "running", "no_output"):
+        raise ValueError("status must be ok|fail|timeout|skipped|running|no_output")
     bron = body.get("source") or "launchd"
     if bron not in ("launchd", "planner", "northsea", "manual"):
         raise ValueError("source must be launchd|planner|northsea|manual")
@@ -343,8 +430,13 @@ def rapport_rij(body: dict, nu: datetime) -> dict:
     if start and einde:
         duur = int((datetime.fromisoformat(einde) - datetime.fromisoformat(start)).total_seconds() * 1000)
     tekst = str(body.get("output") or "")[:4000]
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    bewijs = bewijs_van_resultaat(status, tekst, {**meta, **{k: body.get(k) for k in _SEND_KEYS if body.get(k)}})
+    status = bewijs["status"]
     return {"job_key": job_key, "job_name": str(body.get("job_name") or job_key)[:200], "app": app_of(body.get("app")),
             "source": bron, "executor": executor, "trigger": "observed", "scheduled_for": tijd(body.get("scheduled_for"), None),
             "started_at": start, "finished_at": einde, "status": status, "duration_ms": duur,
-            "output": tekst if status == "ok" else None, "error": None if status == "ok" else (str(body.get("error") or tekst)[:4000] or None),
-            "metadata": body.get("metadata") if isinstance(body.get("metadata"), dict) else {}}
+            "output": bewijs["regel"] if status in ("ok", "no_output") else None,
+            "error": None if status in ("ok", "no_output") else (str(body.get("error") or tekst)[:4000] or None),
+            "metadata": {**meta, "did": bewijs["did"], "proof": bewijs["proof"], "real_work": bewijs["real_work"],
+                         "stopped_at_draft": bewijs["stopped_at_draft"], "result": status}}

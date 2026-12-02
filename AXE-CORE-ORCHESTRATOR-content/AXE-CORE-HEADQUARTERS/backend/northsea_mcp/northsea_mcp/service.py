@@ -1393,9 +1393,15 @@ class NorthSeaService:
         else:
             tekst += f"\n\n{slot}\n\nKind regards,\nNorthSea Commodity Partners"
 
+        from . import facts_voice
+        extra_bron = [str(c.value) for c in feiten if getattr(c, "value", None) not in (None, "")]
+        tekst, feit_notes = facts_voice.pas_toe(tekst, extra_bron)
+        nooit = facts_voice.never_phrases()
+
         gevoelig = is_sensitive_text(objective) or is_sensitive_text(tekst.replace(slot, ""))
         notes = ["Draft only. Nothing was sent.",
-                 "Sending requires a human approval (northsea_approve_draft or the Deal Desk), then northsea_send_approved_communication."]
+                 "Sending requires a human approval (northsea_approve_draft or the Deal Desk), then northsea_send_approved_communication.",
+                 *feit_notes]
         if beleid == "review_required":
             notes.append("Contact policy is review_required: automation is blocked; only Luka can decide whether to contact this counterparty.")
         if objective.strip():
@@ -1432,6 +1438,8 @@ class NorthSeaService:
                         full_name=(primair or {}).get("full_name"),
                         company_name=(company or {}).get("company_name"),
                     )
+                    tekst, extra_notes = facts_voice.pas_toe(tekst, extra_bron)
+                    notes.extend(extra_notes)
                 # Luka's vaste regel (16 nov): een vrijblijvende eerste kwalificatiemail
                 # mag zonder hem, binnen de grenzen hieronder. Anders: pending, zoals altijd.
                 # 2 dec: de inhoudspoort geldt hier óók — generiek first-touch
@@ -1449,6 +1457,7 @@ class NorthSeaService:
                         template=template,
                         has_thread=bool(draad),
                         require_personal_body=False,
+                        never_phrases=nooit,
                     )
                     if inhoud_nee:
                         notes.append(f"Not auto-sent: {inhoud_nee}. Saved for Luka to review.")
@@ -1540,6 +1549,7 @@ class NorthSeaService:
                 if c.get("id") == d.get("contact_id"):
                     contact = c
                     break
+        from . import facts_voice as _fv
         inhoud_nee = autosend_block_reason(
             d.get("body"),
             full_name=(contact or {}).get("full_name"),
@@ -1549,6 +1559,7 @@ class NorthSeaService:
             purpose=d.get("purpose"),
             has_thread=bool(d.get("communication_id")),
             require_personal_body=vervolg,
+            never_phrases=_fv.never_phrases(),
         )
         if inhoud_nee:
             raise PolicyDenied(
