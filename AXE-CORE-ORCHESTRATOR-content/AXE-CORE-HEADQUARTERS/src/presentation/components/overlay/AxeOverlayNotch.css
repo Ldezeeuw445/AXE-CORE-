@@ -634,6 +634,13 @@ html[data-axe-notch] {
 .axe-ov__peek-meer { flex-shrink: 0; font-size: 11px; opacity: .55; }
 @keyframes axe-ov-peek-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 
+/* ── Vergader-pil (2 dec): dezelfde uitgezakte rij als een peek, maar hij
+   blijft staan tot de call begonnen is. De titel krijgt het accent van de
+   goedkeuringen niet — een vergadering is geen alarm, dus gewoon cyaan. */
+.axe-ov__vergader { cursor: default; gap: 6px; padding: 0 6px 0 4px; }
+.axe-ov__vergader:hover { border-color: rgba(255, 255, 255, 0.08); }
+.axe-ov__vergader .axe-ov__peek-titel { display: inline-flex; align-items: center; gap: 5px; }
+
 /* ── Home (18 nov): wat er nu speelt, in één blik. */
 .axe-ov__home { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
 .axe-ov__home-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

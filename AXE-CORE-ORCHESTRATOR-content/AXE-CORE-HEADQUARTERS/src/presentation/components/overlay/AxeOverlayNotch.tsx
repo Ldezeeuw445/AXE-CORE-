@@ -5,8 +5,10 @@
  * Icons are wired; body always fills the window when open (no empty glass).
  */
 import { berichtTijd, balkTijd } from '@/domain/overlay/notchWidgets';
+import { aankomend, overTekst, vergaderPil, type Aankomend } from '@/domain/overlay/notchWidgets';
+import { AFSPRAKEN_EVENT, laadAfspraken } from '@/infrastructure/persistence/afsprakenService';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
-import { ArrowRight, Bot, Check, CalendarDays, CheckCircle2, ChevronUp, History, Home, LayoutGrid, Maximize2, MessageSquare, Mic, Minimize2, Plus, RotateCcw, Settings, SquareTerminal, Users, Paperclip, X } from 'lucide-react';
+import { ArrowRight, Bot, Check, CalendarDays, CheckCircle2, ChevronUp, History, Home, LayoutGrid, Maximize2, MessageSquare, Mic, Minimize2, Plus, RotateCcw, Settings, SquareTerminal, Users, Paperclip, Video, X } from 'lucide-react';
 import { claudeLive, klok, leesStand, type ClaudeLive } from '@/domain/overlay/claudeLive';
 import { vpsAuthHeaders, isTauriRuntime, VPS_API_ORIGIN } from '@/infrastructure/config/apiUrl';
 import {
@@ -866,6 +868,27 @@ export function AxeOverlayNotch({
     approvals.map((a) => ({ id: a.id, titel: a.title || a.kind || 'Approval', detail: a.wat || a.detail || '', gevaarlijk: isDangerousApproval(a) })),
     open, Boolean(peek),
   );
+
+  /* Vergader-pil (2 dec): vlak voor een call zit de notch juist dicht, dus
+     de Join-kaart in de widgets helpt dan niet. Onder de dichte balk komt
+     een pil met camera, titel en aftelling. Alleen dicht, en alleen als er
+     geen peek of goedkeur-strook uit zakt: het venster groeit met één rij
+     (het peek-kanaal) en meer passen daar niet in. */
+  const [pil, setPil] = useState<Aankomend | null>(null);
+  useEffect(() => {
+    if (open) return;
+    let weg = false;
+    const laad = () => void laadAfspraken()
+      .then((l) => { if (!weg) setPil(vergaderPil(aankomend(l, new Date()))); })
+      .catch(() => undefined);
+    laad();
+    /* 30 s: de aftelling telt in minuten, dus dat is vaak genoeg; het event
+       dekt het geval dat de agenda nét veranderde. */
+    const id = window.setInterval(laad, 30_000);
+    window.addEventListener(AFSPRAKEN_EVENT, laad);
+    return () => { weg = true; window.clearInterval(id); window.removeEventListener(AFSPRAKEN_EVENT, laad); };
+  }, [open]);
+  const pilZichtbaar = !open && pil !== null && !peek && !okStrook;
   const [okBezig, setOkBezig] = useState(false);
   const beslisOk = async (id: string, ja: boolean) => {
     const a = approvals.find((x) => x.id === id);
@@ -882,9 +905,9 @@ export function AxeOverlayNotch({
     }
   };
   useEffect(() => {
-    onPeekChange?.(Boolean(peek || okStrook));
+    onPeekChange?.(Boolean(peek || okStrook || pilZichtbaar));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(peek || okStrook)]);
+  }, [Boolean(peek || okStrook || pilZichtbaar)]);
   useEffect(() => {
     if (!peek) return;
     const id = window.setTimeout(() => setPeekRij((r) => r.slice(1)), PEEK_MS);
@@ -1288,6 +1311,36 @@ export function AxeOverlayNotch({
                 <X size={14} strokeWidth={2.6} aria-hidden />
               </button>
             </>
+          )}
+        </div>
+      )}
+
+      {pilZichtbaar && pil && (
+        <div className="axe-ov__peek axe-ov__vergader" role="group" aria-label={`Vergadering: ${pil.titel}`}>
+          <button
+            type="button"
+            className="axe-ov__ok-tekst"
+            onClick={() => { set(true); setTab('home'); }}
+            title="Open Home"
+          >
+            <span className="axe-ov__peek-titel"><Video size={13} strokeWidth={2} aria-hidden /> {pil.titel}</span>
+            <span className="axe-ov__peek-tekst">{pil.tijd} · {overTekst(pil.over)}</span>
+          </button>
+          {pil.link && (
+            <button
+              type="button"
+              className="axe-ov__ok-knop axe-ov__ok-knop--ja"
+              onClick={() => {
+                const link = pil.link as string;
+                if (isTauriRuntime()) {
+                  void import('@tauri-apps/api/core').then(({ invoke }) => invoke('open_link', { url: link })).catch(() => window.open(link, '_blank', 'noopener'));
+                } else {
+                  window.open(link, '_blank', 'noopener');
+                }
+              }}
+            >
+              Join
+            </button>
           )}
         </div>
       )}
