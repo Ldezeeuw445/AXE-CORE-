@@ -86,7 +86,7 @@ export function AlgoLoopPanel() {
   const paper = snap ? currentAt(snap.registry, 'paper') : null;
   const promoted = snap ? currentAt(snap.registry, 'promoted') : null;
   const last = snap?.journal.experiments[0];
-  const checks = last?.record?.checks ?? {};
+  const checks = last?.checks ?? last?.record?.checks ?? {};
 
   return (
     <WidgetCard

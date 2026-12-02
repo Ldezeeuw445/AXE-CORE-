@@ -24,6 +24,9 @@ describe('experiment journal', () => {
     expect(trialsFor(b.journal, 'ds1')).toBe(2);
     expect(b.entry.prevHash).toBe(a.entry.hash);
     expect(b.entry.verdict).toBe('REJECT');
+    expect(b.entry.checks.oos_luck).toBe(false);
+    const stripped = { ...b.entry, record: null };
+    expect(stripped.checks.oos_luck).toBe(false);
     expect(journalFingerprint(b.journal)).not.toBe(journalFingerprint(a.journal));
   });
 

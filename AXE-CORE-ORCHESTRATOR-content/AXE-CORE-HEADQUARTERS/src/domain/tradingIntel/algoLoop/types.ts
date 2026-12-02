@@ -135,6 +135,8 @@ export interface ExperimentRecord {
   valNet: number;
   trades: number;
   luckBar: number;
+  /** Compacte poortuitslag — blijft staan als `record` bij persist wordt gestript. */
+  checks: Partial<Record<EvalGate, boolean>>;
   record: EvalRecord | null;
   prevHash: string | null;
   hash: string;

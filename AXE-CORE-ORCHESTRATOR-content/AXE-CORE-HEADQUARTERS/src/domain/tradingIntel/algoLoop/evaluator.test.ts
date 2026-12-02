@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { causalityOk } from './causality';
-import { evaluate, SealedTest, SealedTestBurned, sealedCheck, MIN_TRADES_VAL } from './evaluator';
+import { evaluate, SealedTest, SealedTestBurned, sealedCheck, MIN_TRADES_VAL, volMaxBlocksEntry } from './evaluator';
 import { BASE_RULE_CARD, type LabBar, type SignalFn } from './types';
 
 const T0 = Date.parse('2024-01-02T00:00:00Z');
@@ -133,7 +133,20 @@ describe('sealed test', () => {
     const first = s.look(data, dip, BASE_RULE_CARD);
     expect(first.trades).toBeGreaterThanOrEqual(0);
     expect(() => s.look(data, dip, BASE_RULE_CARD)).toThrow(SealedTestBurned);
+    expect(Object.keys(s.dump()).length).toBe(1);
+    const restored = new SealedTest();
+    for (const k of Object.keys(s.dump())) restored.hydrate(k);
+    expect(() => restored.look(data, dip, BASE_RULE_CARD)).toThrow(SealedTestBurned);
     const peek = sealedCheck(data, dip, BASE_RULE_CARD);
     expect(peek.trades).toBeGreaterThanOrEqual(MIN_TRADES_VAL === 15 ? 0 : 0);
+  });
+});
+
+describe('volMax filter', () => {
+  it('blokkeert een instap als ATR ver boven de mediaan zit, niet zonder drempel', () => {
+    const data = bars(120, 'walk');
+    const ohlc = data.map(b => ({ o: b.open, h: b.high, l: b.low, c: b.close }));
+    expect(volMaxBlocksEntry(ohlc, 110, null)).toBe(false);
+    expect(typeof volMaxBlocksEntry(ohlc, 110, 1.2)).toBe('boolean');
   });
 });

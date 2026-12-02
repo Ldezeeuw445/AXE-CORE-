@@ -52,6 +52,7 @@ import { readAccountRiskSnapshot } from '@/infrastructure/gateways/accountRiskSn
 import { sizeLotsForRisk } from '@/domain/tradingIntel/positionSizing';
 import { protectiveLevels } from '@/domain/tradingIntel/strategyLab/tradePlan';
 import { ruleCardForEnvironment } from '@/application/tradingIntel/algoLoopService';
+import { volMaxBlocksEntry } from '@/domain/tradingIntel/algoLoop/evaluator';
 import { timeMachineVerdict, seedFrom } from '@/domain/tradingIntel/timeMachine';
 import { trailingBreakerThreshold } from '@/domain/tradingIntel/accountRules';
 import { evidencePolicyFor, type EvidencePolicy } from '@/domain/tradingIntel/evidence';
@@ -679,6 +680,19 @@ export async function runTradingAgent(input: {
     : { env: null, source: 'unknown' as const };
   const evidence = evidencePolicyFor(envInfo.env);
   const ruleCard = await ruleCardForEnvironment(envInfo.env);
+  const wouldOpen = action === 'buy' || (action === 'sell' && posQty <= 0 && risk.allowShort);
+  if (wouldOpen && ruleCard.volMax != null) {
+    const ohlc = bars.map(b => ({ o: b.o, h: b.h, l: b.l, c: b.c }));
+    if (volMaxBlocksEntry(ohlc, ohlc.length - 1, ruleCard.volMax)) {
+      steps.push(step(
+        'risk',
+        'Vol filter',
+        `ATR/median ATR above ${ruleCard.volMax} — same skip the paper evaluator uses`,
+        0,
+      ));
+      action = 'hold';
+    }
+  }
   const knobs = learnedKnobsFor(learning, evidence);
   const minConf = Math.max(
     input.minConfidence ?? risk.minConfidence,

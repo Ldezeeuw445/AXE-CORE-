@@ -64,6 +64,29 @@ function median(xs: number[]): number {
   return s[Math.floor(s.length / 2)];
 }
 
+/**
+ * Zelfde filter als de evaluator: sla een instap over als ATR / mediane ATR
+ * boven `volMax` zit. Geëxporteerd zodat de paper-motor dezelfde pieken
+ * overslaat — anders keurt de lus een vol-filter goed dat live/demo nooit
+ * uitvoert.
+ */
+export function volMaxBlocksEntry(
+  bars: readonly OhlcLike[],
+  i: number,
+  volMax: number | null,
+): boolean {
+  if (volMax == null) return false;
+  const a = atrAt(bars, i);
+  if (a == null || a <= 0) return true;
+  const known: number[] = [];
+  for (let k = 60; k <= i; k++) {
+    const x = atrAt(bars, k);
+    if (x != null) known.push(x);
+  }
+  const med = median(known);
+  return med > 0 && a / med > volMax;
+}
+
 function withVolFilter(signal: SignalFn, volMax: number | null): SignalFn {
   if (volMax == null) return signal;
   return (bars, i) => {
@@ -71,15 +94,7 @@ function withVolFilter(signal: SignalFn, volMax: number | null): SignalFn {
     if (raw === 'hold') return raw;
     const ohlc: OhlcLike[] = [];
     for (let k = 0; k <= i; k++) ohlc.push({ o: bars[k].open, h: bars[k].high, l: bars[k].low, c: bars[k].close });
-    const a = atrAt(ohlc, i);
-    if (a == null || a <= 0) return 'hold';
-    const known: number[] = [];
-    for (let k = 60; k <= i; k++) {
-      const x = atrAt(ohlc, k);
-      if (x != null) known.push(x);
-    }
-    const med = median(known);
-    if (med > 0 && a / med > volMax) return 'hold';
+    if (volMaxBlocksEntry(ohlc, i, volMax)) return 'hold';
     return raw;
   };
 }
@@ -295,6 +310,10 @@ export class SealedTest {
   count(dataset: string): number { return this.looks.get(dataset) ?? 0; }
   /** Herstel na persist: deze dataset is al bekeken. */
   hydrate(dataset: string): void { this.looks.set(dataset, 1); }
+  /** Wat fromState moet bewaren — zonder dit blijft de volgende cyclus de hold-out zien. */
+  dump(): Record<string, number> {
+    return Object.fromEntries(this.looks);
+  }
   look(bars: readonly LabBar[], signal: SignalFn, card: RuleCard): SealedResult {
     const id = datasetId(bars);
     if ((this.looks.get(id) ?? 0) >= 1) throw new SealedTestBurned(id);

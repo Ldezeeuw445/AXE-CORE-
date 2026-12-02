@@ -15,7 +15,7 @@ import { liveVsBacktest } from '@/domain/tradingIntel/strategyLab/robustness';
 import { BASE_RULE_CARD, type LabBar, type RoleVerdict, type RuleCard, type SignalFn } from '@/domain/tradingIntel/algoLoop/types';
 import { emptyJournal, decayLessons, type JournalState } from '@/domain/tradingIntel/algoLoop/journal';
 import { emptyRegistry, approvePromoted, rollback, refuseLive, currentAt, paramsOf, registerCandidate, type RegistryState } from '@/domain/tradingIntel/algoLoop/promotion';
-import { SealedTest } from '@/domain/tradingIntel/algoLoop/evaluator';
+import { SealedTest, runCard } from '@/domain/tradingIntel/algoLoop/evaluator';
 import { runImprovementCycle, type CycleResult, type LoopState } from '@/domain/tradingIntel/algoLoop/loop';
 import { runRoles, type RoleInputs } from '@/domain/tradingIntel/algoLoop/roles';
 import { mapRolesToSteps, withMonitorAndLearn, type StepVerdict } from '@/domain/tradingIntel/algoLoop/operatingLoop';
@@ -98,6 +98,8 @@ function emptySnap(): AlgoLoopSnapshot {
 }
 
 function slim(snap: AlgoLoopSnapshot): AlgoLoopSnapshot {
+  // `record` is te groot voor 48 kB, maar `checks` blijft op de regel staan
+  // zodat de Funnel-tab de negen poorten niet als NOT RUN toont.
   const experiments = snap.journal.experiments.map(e => ({ ...e, record: null }));
   const journal = { ...snap.journal, experiments };
   const pipeline: PipelineState = {
@@ -151,10 +153,17 @@ async function persist(snap: AlgoLoopSnapshot): Promise<AlgoLoopSnapshot> {
  * Live/funded blijft op de bevroren 1,5×ATR-kaart. Alleen paper/demo mag
  * een gepromote experimentkaart dragen.
  */
+const FROZEN_LIVE_CARD: RuleCard = {
+  atrMultiple: LIVE_SL_ATR_MULTIPLE,
+  rewardRisk: LIVE_REWARD_RISK,
+  volMax: null,
+};
+
 export async function ruleCardForEnvironment(env: AccountEnvironment | null | undefined): Promise<RuleCard> {
-  if (env === 'live') {
-    return { atrMultiple: LIVE_SL_ATR_MULTIPLE, rewardRisk: LIVE_REWARD_RISK, volMax: null };
-  }
+  // Alleen een expliciete demo mag een experimentkaart dragen. Unknown telt
+  // als live: anders krijgt een Upcomers-account waarvan de omgeving niet
+  // gelezen kon worden de paper-knoppen, inclusief volMax.
+  if (env !== 'demo') return { ...FROZEN_LIVE_CARD };
   const snap = await loadAlgoLoop();
   const v = currentAt(snap.registry, 'promoted') ?? currentAt(snap.registry, 'paper');
   const card = v ? paramsOf(snap.registry, v) : snap.current;
@@ -214,7 +223,6 @@ function toState(snap: AlgoLoopSnapshot): LoopState {
 }
 
 function fromState(snap: AlgoLoopSnapshot, state: LoopState, result: CycleResult): AlgoLoopSnapshot {
-  const looks: Record<string, number> = { ...snap.sealedLooks };
   return {
     ...snap,
     journal: result.journal,
@@ -222,7 +230,7 @@ function fromState(snap: AlgoLoopSnapshot, state: LoopState, result: CycleResult
     current: result.current,
     currentVersion: result.currentVersion,
     nextVersion: state.nextVersion,
-    sealedLooks: looks,
+    sealedLooks: { ...snap.sealedLooks, ...state.sealed.dump() },
     lastCycle: {
       verdict: result.verdict,
       why: result.why,
@@ -260,16 +268,14 @@ export async function runAlgoLoopNow(opts: {
   const state = toState(snap);
   const result = runImprovementCycle(state, loaded.bars, signal, loaded.source === 'metaapi');
   let next = fromState(snap, state, result);
-  const eq: EquityPoint[] = loaded.bars.map((b) => ({
-    time: b.time,
-    equity: 100_000 * (b.close / loaded.bars[0].close),
-  }));
+  const agentRun = runCard(loaded.bars, signal, result.current);
+  const eq: EquityPoint[] = agentRun.equity.map(p => ({ time: p.time, equity: p.equity }));
   next.lastComparison = compareToHold({
     agent: eq.slice(-80),
     series: [{ symbol, bars: loaded.bars }],
     startingCash: 100_000,
-    trades: result.journal.experiments[0]?.trades ?? 0,
-    costsPaid: 0,
+    trades: agentRun.metrics.totalTrades,
+    costsPaid: agentRun.metrics.commissionPaid,
   });
   const pnls = result.journal.experiments.slice(0, 40).map(e => e.valNet);
   if (pnls.length >= 8) {
