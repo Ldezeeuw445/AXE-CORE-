@@ -233,24 +233,27 @@ async def test_vaste_regel_uit_dan_gaat_er_niets_zonder_luka(repo, research, cre
     assert not [d for d in repo.t["reply_drafts"] if d.get("approval_status") == "not_required"]
 
 
-async def test_vaste_regel_aan_stuurt_de_eerste_vrijblijvende_mail_zelf(repo, research, crew):
-    """Luka, 16 nov: 'ja punt 3 mag'."""
+async def test_vaste_regel_stuurt_geen_generieke_supply_qualification(repo, research, crew):
+    """16 nov: 'ja punt 3 mag' — vrijblijvende first-touch. 2 dec: niet de canned
+    'Copper Cathode — supply qualification' / Dear Sir or Madam (Atlantic, Sarkuysan, Espatech)."""
     _eerste_contact(repo)
     _vaste_regel_aan(repo)
     service = NorthSeaService(repo, research, crew)
     uit = await finish_after_event(service, _event(), _ok())
-    assert uit["sent"] == 1 and uit.get("standing_rule") is True and len(repo.sends) == 1
-    d = next(d for d in repo.t["reply_drafts"] if d["id"] == repo.sends[0])
-    assert d["approval_status"] == "not_required" and d["policy_decision"]["allowed"] is True
-    assert d["policy_decision"]["rule"] == "luka_standing_rule_2026_11_16"
-    assert d.get("approval_actor_type") is None and d.get("approved_by") is None  # nooit "door Luka goedgekeurd"
-    assert not d["sensitive_action"]
-    # Volgende ronde: deze deal wacht op antwoord, geen tweede mail.
+    assert uit["sent"] == 0 and repo.sends == []
+    d = next(d for d in repo.t["reply_drafts"] if d.get("generated_by") == "northsea-mcp")
+    assert d["approval_status"] == "pending"
+    assert d.get("approval_actor_type") is None and d.get("approved_by") is None
+    assert "supply qualification" in (d.get("subject") or "").lower()
+    assert "Dear Sir" not in (d.get("body") or "")
+    # Volgende ronde: het concept ligt er al, geen tweede mail.
     uit2 = await finish_after_event(service, _event(event_id="auto-qualify-2"), _ok())
-    assert uit2["sent"] == 0 and len(repo.sends) == 1
+    assert uit2["sent"] == 0 and repo.sends == []
+    assert len([x for x in repo.t["reply_drafts"] if x.get("generated_by") == "northsea-mcp"]) == 1
 
 
-async def test_vaste_regel_houdt_zich_aan_daglimiet_en_rust_per_adres(repo, research, crew):
+async def test_generieke_eerste_mail_wordt_concept_ook_boven_de_daglimiet(repo, research, crew):
+    """Generiek first-touch hoort bij Luka, niet tot morgen wachten om alsnog auto te sturen."""
     from northsea_mcp import service as svc
     _eerste_contact(repo)
     _vaste_regel_aan(repo)
@@ -259,20 +262,10 @@ async def test_vaste_regel_houdt_zich_aan_daglimiet_en_rust_per_adres(repo, rese
     repo.t["reply_drafts"].extend({"id": f"x{i}", "approval_status": "not_required", "generated_by": "northsea-mcp",
                                    "created_at": nu, "to_email": f"iemand{i}@elders.com", "sent_at": nu}
                                   for i in range(svc.POLICY_PER_DAG))
-    ja_voor = [t for t in repo.t["deal_tasks"] if t.get("requires_approval")]
     uit = await finish_after_event(service, _event(), _ok())
     assert uit["sent"] == 0 and repo.sends == []
-    # Luka, 19 nov: boven de limiet geen concept en geen "Yes needed" -- het wacht op ruimte.
     eigen = [d for d in repo.t["reply_drafts"] if d.get("generated_by") == "northsea-mcp" and not str(d["id"]).startswith("x")]
-    assert eigen == []
-    assert [t for t in repo.t["deal_tasks"] if t.get("requires_approval")] == ja_voor
-    assert uit["notice"]["akkoord_nodig"] is False and "waits for room" in uit["notice"]["titel"]
-    # Ruimte terug (nieuwe dag): dan gaat de mail zelf.
-    for d in repo.t["reply_drafts"]:
-        if str(d["id"]).startswith("x"):
-            d["created_at"] = "2026-01-01T00:00:00+00:00"
-    uit2 = await finish_after_event(service, _event(event_id="auto-qualify-ruimte"), _ok())
-    assert uit2["sent"] == 1 and uit2.get("standing_rule") is True
+    assert len(eigen) == 1 and eigen[0]["approval_status"] == "pending"
     regel = await service._policy_ruimte("iemand0@elders.com")
     assert regel["allowed"] is False
 
