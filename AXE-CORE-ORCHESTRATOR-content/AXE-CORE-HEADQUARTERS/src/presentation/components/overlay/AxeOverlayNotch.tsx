@@ -44,6 +44,7 @@ import { isVoorMij, landTekst } from '@/domain/portal/portal';
 import { claimWorp, getekendeLink, openWorpen } from '@/infrastructure/gateways/portalService';
 import { ditToestel } from '@/infrastructure/gateways/axeDeviceService';
 import { eerstvolgende, geluidVoor, homeStand, nieuwePeeks, PEEK_MS, zetInRij, type NotchMoment, type Peek, kiesOkStrook } from '@/domain/overlay/notchPeeks';
+import { AANWEZIG_POLL_MS, beoordeelAanwezigheid } from '@/domain/overlay/aanwezigheid';
 import { geluidAan, speelToon, zetGeluid } from './notchToon';
 import { calendarJobs, gedeeldeStappen, logRitme, type GedeeldeStap } from '@/infrastructure/gateways/axeCoreApiService';
 import { ritmeStrook, type RitmeDag } from '@/domain/overlay/ritme';
@@ -889,6 +890,38 @@ export function AxeOverlayNotch({
     return () => { weg = true; window.clearInterval(id); window.removeEventListener(AFSPRAKEN_EVENT, laad); };
   }, [open]);
   const pilZichtbaar = !open && pil !== null && !peek && !okStrook;
+
+  /* Aanwezigheid (2 dec): geen camera, wel de systeem-idletijd. Zakt die van
+     minuten naar seconden, dan zit Luka er weer — dan groet de notch met een
+     peek (en de rand licht op via --blik), en de pet op het bureaublad wordt
+     even blij. Alleen in de echte app; de browser heeft geen idle-klok. */
+  const wegRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let weg = false;
+    const tik = async () => {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const idleS = await invoke<number | null>('systeem_idle_s');
+        if (weg || typeof idleS !== 'number') return;
+        const uit = beoordeelAanwezigheid(wegRef.current, idleS);
+        wegRef.current = uit.weg;
+        if (!uit.kwamTerug) return;
+        const titel = groet(new Date().getHours());
+        const tekst = approvals.length > 0 ? wachtZin(approvals.length) : 'All quiet — managers are working';
+        if (openRef.current) {
+          setStatusNote(`${titel} — ${tekst}`);
+        } else {
+          setPeekRij((rij) => zetInRij(rij, [{ id: `aanwezig-${Date.now()}`, soort: 'aanwezig', titel, tekst, tab: 'home' }]));
+        }
+        void import('@tauri-apps/api/event').then(({ emit }) => emit('axe-pet:terug')).catch(() => undefined);
+      } catch { /* oudere build zonder de opdracht: volgende tik opnieuw */ }
+    };
+    void tik();
+    const id = window.setInterval(() => void tik(), AANWEZIG_POLL_MS);
+    return () => { weg = true; window.clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [okBezig, setOkBezig] = useState(false);
   const beslisOk = async (id: string, ja: boolean) => {
     const a = approvals.find((x) => x.id === id);
