@@ -66,6 +66,18 @@ def test_corporate_mail_renderer_is_the_html_source_for_send():
     assert "References" in send
 
 
+def test_policy_allowed_senders_share_the_content_gate():
+    """Elke auto-send moet de gedeelde inhoudspoort aanroepen, niet alleen follow-ups."""
+    gate = "autosendBlockReason"
+    send = (FUNCTIONS / "send-approved-reply" / "index.ts").read_text()
+    inbound = (FUNCTIONS / "resend-inbound" / "index.ts").read_text()
+    intake = (FUNCTIONS / "commodity-intake" / "index.ts").read_text()
+    shared = (FUNCTIONS / "_shared" / "outbound_gate.ts").read_text()
+    assert gate in send and gate in inbound and gate in intake
+    assert "generic supply qualification template" in shared
+    assert "Dear Sir or Madam" in shared or "sir(?:\\s+or\\s+madam)" in shared
+
+
 def test_hq_and_edge_mail_share_identity_and_splitters():
     hq = (ROOT / "src" / "domain" / "northsea" / "mail.ts").read_text()
     edge = (FUNCTIONS / "_shared" / "mail.ts").read_text()

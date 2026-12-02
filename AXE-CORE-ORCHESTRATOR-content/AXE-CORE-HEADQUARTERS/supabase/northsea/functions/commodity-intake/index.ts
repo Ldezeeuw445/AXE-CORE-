@@ -5,6 +5,7 @@ import { CANONICAL_REPLY_TO, outboundProvenance, resendPayload } from '../_share
 import { audit, outboundBlockReason, readPolicy } from '../_shared/db.ts'
 import { constantTimeEqual } from '../_shared/auth.ts'
 import { renderNorthSeaMail } from '../_shared/mail.ts'
+import { autosendBlockReason } from '../_shared/outbound_gate.ts'
 
 const allowedOrigins = new Set([
   'https://northseacommodity.com',
@@ -112,10 +113,12 @@ Deno.serve(async(req)=>{
     const resendKey=Deno.env.get('RESEND_API_KEY')
     const policy=await readPolicy(supabase)
     const blok=await outboundBlockReason(supabase,{companyId,contactId,email})
-    const ackAllowed=!!resendKey&&policy.ok&&policy.policy.auto_reply_nonbinding===true&&(policy.policy.operational_mailbox||'').trim().toLowerCase()===CANONICAL_REPLY_TO&&!blok
+    const ackDraft=`Dear ${contactName},\n\nThank you for contacting NorthSea Commodity Partners. We have received your ${type==='buyer'?'buying requirement':'supply submission'} for ${product}.\n\nOur process is qualification-first: submitted information is reviewed before any counterparty introduction or commercial commitment. We may contact you for company, product, payment, logistics or compliance information where required.\n\nReference: ${record.id}\n\nKind regards,\nNorthSea Commodity Partners`
+    const inhoudNee=autosendBlockReason(ackDraft,{fullName:contactName,email,companyName,subject:`NorthSea — ${type==='buyer'?'Requirement':'Supply Submission'} Received`,hasThread:false,requirePersonalBody:false})
+    const ackAllowed=!!resendKey&&policy.ok&&policy.policy.auto_reply_nonbinding===true&&(policy.policy.operational_mailbox||'').trim().toLowerCase()===CANONICAL_REPLY_TO&&!blok&&!inhoudNee
     let acknowledged=false
     if(ackAllowed){
-      const ack=`Dear ${contactName},\n\nThank you for contacting NorthSea Commodity Partners. We have received your ${type==='buyer'?'buying requirement':'supply submission'} for ${product}.\n\nOur process is qualification-first: submitted information is reviewed before any counterparty introduction or commercial commitment. We may contact you for company, product, payment, logistics or compliance information where required.\n\nReference: ${record.id}\n\nKind regards,\nNorthSea Commodity Partners`
+      const ack=ackDraft
       const onderwerp=`NorthSea — ${type==='buyer'?'Requirement':'Supply Submission'} Received`
       const mail=renderNorthSeaMail({body:ack,mode:'qualification',reference:{deal:String(record.id),commodity:product||null}})
       const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${resendKey}`,'Content-Type':'application/json','Idempotency-Key':`northsea-intake-${record.id}`},body:JSON.stringify({...resendPayload(email,onderwerp,mail.text,mail.html)})})
@@ -123,7 +126,7 @@ Deno.serve(async(req)=>{
       else console.error('Acknowledgement send failed',r.status)
     }
     await audit(supabase,{actor_type:'automation',actor:'commodity-intake',action:'intake_acknowledgement_decision',company_id:companyId,contact_id:contactId,
-      policy_decision:{allowed:ackAllowed,reasons:[!resendKey&&'resend_not_configured',!policy.ok&&`policy_unavailable:${(policy as {error:string}).error}`,policy.ok&&policy.policy.auto_reply_nonbinding!==true&&'auto_reply_nonbinding_disabled',policy.ok&&(policy.policy.operational_mailbox||'').trim().toLowerCase()!==CANONICAL_REPLY_TO&&'operational_mailbox_not_canonical',blok&&`contact_policy:${blok}`].filter(Boolean)},
+      policy_decision:{allowed:ackAllowed,reasons:[!resendKey&&'resend_not_configured',!policy.ok&&`policy_unavailable:${(policy as {error:string}).error}`,policy.ok&&policy.policy.auto_reply_nonbinding!==true&&'auto_reply_nonbinding_disabled',policy.ok&&(policy.policy.operational_mailbox||'').trim().toLowerCase()!==CANONICAL_REPLY_TO&&'operational_mailbox_not_canonical',blok&&`contact_policy:${blok}`,inhoudNee&&`content_gate:${inhoudNee}`].filter(Boolean)},
       details:{record_id:record.id,type,acknowledged,matches_identified:matches}})
     return new Response(JSON.stringify({ok:true,message:'Submission received.',reference:record.id,matches_identified:matches}),{status:201,headers})
   }catch(error){console.error(error);return new Response(JSON.stringify({error:'We could not process the submission. Please contact trade@northseacommodity.com.'}),{status:500,headers})}
