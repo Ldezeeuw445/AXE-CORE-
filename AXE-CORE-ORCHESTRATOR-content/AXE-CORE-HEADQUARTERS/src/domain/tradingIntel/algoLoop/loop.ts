@@ -15,7 +15,7 @@ import {
 } from './promotion';
 import { diagnose, proposeOne } from './proposal';
 import { cardKey } from './ruleCard';
-import type { RuleCard, SignalFn } from './types';
+import type { FailureLabel, RuleCard, SignalFn } from './types';
 
 export interface LoopState {
   journal: JournalState;
@@ -35,6 +35,7 @@ export interface CycleResult {
   reasons: string[];
   promotedToPaper: string | null;
   refused: string | null;
+  pinnedUsed: FailureLabel[];
   journal: JournalState;
   registry: RegistryState;
   current: RuleCard;
@@ -52,22 +53,24 @@ export function runImprovementCycle(
   bars: readonly LabBar[],
   signal: SignalFn,
   survivorshipFree: boolean,
+  pinned: readonly FailureLabel[] = [],
 ): CycleResult {
   const dataset = datasetId(bars);
   const tried = new Set(state.journal.experiments.map(e => `${e.params.atrMultiple}|${e.params.rewardRisk}|${e.params.volMax}`));
   const diagnosis = diagnose(bars, signal, state.current);
-  const proposals = proposeOne(state.current, diagnosis, tried, 1);
+  const proposals = proposeOne(state.current, diagnosis, tried, 1, pinned);
   const base = {
     diagnosis, proposed: null as RuleCard | null, why: null as string | null,
     experimentId: null as number | null, reasons: [] as string[],
     promotedToPaper: null as string | null, refused: null as string | null,
+    pinnedUsed: [] as FailureLabel[],
     journal: state.journal, registry: state.registry,
     current: state.current, currentVersion: state.currentVersion,
   };
   if (!proposals.length) {
     return { ...base, verdict: 'NO_HYPOTHESIS', reasons: ['nothing bounded left to try for this diagnosis'] };
   }
-  const { card, why } = proposals[0];
+  const { card, why, pinned: pinnedUsed } = proposals[0];
   const version = nextVer(state);
   state.registry = registerCandidate(state.registry, version, card, 'loop');
   const nTrials = trialsFor(state.journal, dataset) + 1;
@@ -82,7 +85,7 @@ export function runImprovementCycle(
   if (rec.verdict !== 'PASS') {
     return {
       ...base, proposed: card, why, verdict: 'REJECT', experimentId: appended.entry.id,
-      reasons: rec.reasons, journal: state.journal, registry: state.registry,
+      reasons: rec.reasons, pinnedUsed, journal: state.journal, registry: state.registry,
     };
   }
 
@@ -94,7 +97,7 @@ export function runImprovementCycle(
       return {
         ...base, proposed: card, why, verdict: 'REJECT', experimentId: appended.entry.id,
         reasons: ['sealed test failed'], refused: 'SEALED_TEST_FAILED',
-        journal: state.journal, registry: state.registry,
+        pinnedUsed, journal: state.journal, registry: state.registry,
       };
     }
     state.registry = promoteToPaper(state.registry, version, 'loop', true);
@@ -102,7 +105,7 @@ export function runImprovementCycle(
     state.currentVersion = version;
     return {
       ...base, proposed: card, why, verdict: 'KEEP', experimentId: appended.entry.id,
-      reasons: [], promotedToPaper: version,
+      reasons: [], promotedToPaper: version, pinnedUsed,
       journal: state.journal, registry: state.registry,
       current: card, currentVersion: version,
     };
@@ -112,7 +115,7 @@ export function runImprovementCycle(
         : e instanceof Error ? e.message : String(e);
     return {
       ...base, proposed: card, why, verdict: 'SEALED_REFUSED', experimentId: appended.entry.id,
-      reasons: [name], refused: name, journal: state.journal, registry: state.registry,
+      reasons: [name], refused: name, pinnedUsed, journal: state.journal, registry: state.registry,
     };
   }
 }

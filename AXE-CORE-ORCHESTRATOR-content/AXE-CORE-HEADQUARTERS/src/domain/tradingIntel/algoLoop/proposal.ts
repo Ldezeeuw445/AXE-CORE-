@@ -50,43 +50,74 @@ export function diagnose(
 export interface Proposal {
   card: RuleCard;
   why: string;
+  /** Wekelijkse goedkeuringen die deze score hebben beïnvloed. */
+  pinned: FailureLabel[];
 }
 
 /**
  * Hoogstens `budget` kaarten, elk één knop anders dan `current`.
- * Diagnose stuurt de volgorde; zonder diagnose blijft het raster.
+ * Diagnose stuurt de volgorde; goedgekeurde wekelijkse lessen tillen
+ * dezelfde knop extra — begrensd (één knop, zelfde raster, poorten blijven
+ * baas) en auditeerbaar (de `why` noemt de pin).
  */
+function active(diagnosis: Diagnosis, pinned: readonly FailureLabel[], label: FailureLabel): {
+  on: boolean;
+  fromPin: boolean;
+} {
+  const fromPin = pinned.includes(label);
+  return { on: diagnosis.labels.includes(label) || fromPin, fromPin };
+}
+
+function withPin(text: string, fromPin: boolean, label: FailureLabel): string {
+  return fromPin ? `${text} — pinned by weekly approval (${label})` : text;
+}
+
 export function proposeOne(
   current: RuleCard,
   diagnosis: Diagnosis,
   alreadyTried: ReadonlySet<string>,
   budget = 1,
+  pinned: readonly FailureLabel[] = [],
 ): Proposal[] {
   const grid = proposalGrid(current).filter(c => isBoundedChange(current, c));
   const scored = grid.map(card => {
     let score = 0;
     let why = `bounded change from ${fmt(current)} to ${fmt(card)}`;
-    if (diagnosis.labels.includes('HIGH_VOL_DEGRADATION') && card.volMax != null && current.volMax == null) {
-      score += 3;
-      why = `turbulent periods hurt: skip entries when ATR/median ATR > ${card.volMax}`;
+    const used: FailureLabel[] = [];
+    const vol = active(diagnosis, pinned, 'HIGH_VOL_DEGRADATION');
+    if (vol.on && card.volMax != null && current.volMax == null) {
+      score += 3 + (vol.fromPin ? 2 : 0);
+      why = withPin(`turbulent periods hurt: skip entries when ATR/median ATR > ${card.volMax}`, vol.fromPin, 'HIGH_VOL_DEGRADATION');
+      if (vol.fromPin) used.push('HIGH_VOL_DEGRADATION');
     }
-    if (diagnosis.labels.includes('COST_DRAG') && (card.atrMultiple > current.atrMultiple || (card.rewardRisk ?? 0) > (current.rewardRisk ?? 0))) {
-      score += 2;
-      why = 'costs dominate: demand a wider stop or larger target so fewer scratch trades fire';
+    const cost = active(diagnosis, pinned, 'COST_DRAG');
+    if (cost.on && (card.atrMultiple > current.atrMultiple || (card.rewardRisk ?? 0) > (current.rewardRisk ?? 0))) {
+      score += 2 + (cost.fromPin ? 2 : 0);
+      why = withPin('costs dominate: demand a wider stop or larger target so fewer scratch trades fire', cost.fromPin, 'COST_DRAG');
+      if (cost.fromPin) used.push('COST_DRAG');
     }
-    if (diagnosis.labels.includes('TOO_FEW_TRADES') && card.atrMultiple < current.atrMultiple) {
-      score += 1;
-      why = 'too few trades: a tighter stop lets more setups complete';
+    const few = active(diagnosis, pinned, 'TOO_FEW_TRADES');
+    if (few.on && card.atrMultiple < current.atrMultiple) {
+      score += 1 + (few.fromPin ? 2 : 0);
+      why = withPin('too few trades: a tighter stop lets more setups complete', few.fromPin, 'TOO_FEW_TRADES');
+      if (few.fromPin) used.push('TOO_FEW_TRADES');
     }
-    if (diagnosis.labels.includes('NEGATIVE_NET') && card.volMax != null) score += 1;
-    return { card, why, score };
+    const neg = active(diagnosis, pinned, 'NEGATIVE_NET');
+    if (neg.on && card.volMax != null) {
+      score += 1 + (neg.fromPin ? 2 : 0);
+      if (neg.fromPin) {
+        why = withPin(why, true, 'NEGATIVE_NET');
+        used.push('NEGATIVE_NET');
+      }
+    }
+    return { card, why, score, pinned: used };
   });
   scored.sort((a, b) => b.score - a.score);
   const out: Proposal[] = [];
   for (const s of scored) {
     const key = `${s.card.atrMultiple}|${s.card.rewardRisk}|${s.card.volMax}`;
     if (alreadyTried.has(key)) continue;
-    out.push({ card: s.card, why: s.why });
+    out.push({ card: s.card, why: s.why, pinned: s.pinned });
     if (out.length >= budget) break;
   }
   return out;

@@ -10,7 +10,7 @@
 
 import { DESK_SETTINGS } from './deskSettings';
 import { isAgentActor } from './separation';
-import type { Lesson } from './types';
+import type { FailureLabel, Lesson } from './types';
 
 export type CadenceKind = 'nightly' | 'weekly' | 'monthly';
 
@@ -33,6 +33,11 @@ export interface WeeklyProposal {
   status: 'pending' | 'approved' | 'rejected';
   approver: string | null;
   at: string;
+  /** Failure the proposal wants the next cycle to stop repeating. */
+  label: FailureLabel | null;
+  /** First cycle that actually used this approval as a score boost. */
+  appliedAt: string | null;
+  appliedOnVersion: string | null;
 }
 
 export interface MonthlyReview {
@@ -116,6 +121,9 @@ export function proposeWeekly(
       status: 'pending' as const,
       approver: null,
       at,
+      label: l.label,
+      appliedAt: null,
+      appliedOnVersion: null,
     }));
   return {
     ...state,
@@ -138,8 +146,39 @@ export function decideWeekly(
   return {
     ...state,
     proposals: state.proposals.map(p => p.id === id
-      ? { ...p, status: accept ? 'approved' : 'rejected', approver: approver.trim() }
+      ? {
+          ...p,
+          status: accept ? 'approved' : 'rejected',
+          approver: approver.trim(),
+          appliedAt: p.appliedAt ?? null,
+          appliedOnVersion: p.appliedOnVersion ?? null,
+        }
       : p),
+  };
+}
+
+/** Goedgekeurde lessen die de volgende voorstellen mogen tillen. */
+export function approvedLessonLabels(state: CadenceState): FailureLabel[] {
+  const out: FailureLabel[] = [];
+  for (const p of state.proposals) {
+    if (p.status === 'approved' && p.label && !out.includes(p.label)) out.push(p.label);
+  }
+  return out;
+}
+
+export function markWeeklyApplied(
+  state: CadenceState,
+  labels: readonly FailureLabel[],
+  version: string,
+  at: string,
+): CadenceState {
+  if (!labels.length) return state;
+  return {
+    ...state,
+    proposals: state.proposals.map(p =>
+      p.status === 'approved' && p.label && labels.includes(p.label) && !p.appliedOnVersion
+        ? { ...p, appliedAt: at, appliedOnVersion: version }
+        : p),
   };
 }
 
