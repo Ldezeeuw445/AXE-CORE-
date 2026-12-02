@@ -46,7 +46,20 @@ html[data-axe-notch] {
   border: 1px solid rgba(255, 255, 255, 0.10);
   /* Alleen inset — outer box-shadow + overflow:hidden tekent donkere
      hoek-streepjes op de afronding (zelfde bug als OS-window-shadow). */
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  /* Het randlicht (2 dec): de onderrand van het eiland licht mee in de kleur
+     van de toestand — cyaan in rust, blauw als hij werkt, amber als hij op je
+     wacht, rood zonder verbinding. Dezelfde kleuren als het statuswoord. Het
+     is een schaduw langs de rand, nooit een vulling (wet 10), en bewust aan
+     de BINNENkant: het venster is precies zo groot als de schil, dus een gloed
+     naar buiten valt er onzichtbaar af. De sterkte is laag — 27 nov was
+     zelfs de zachte cyaan gloed ín de kaart al te sterk. */
+  --rand-lijn: rgba(34, 211, 238, 0.14);
+  --rand-gloed: rgba(34, 211, 238, 0.08);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    inset 0 -1px 0 var(--rand-lijn),
+    inset 0 -14px 26px -16px var(--rand-gloed);
+  transition: box-shadow 0.6s ease;
   border-top: none;
   color: var(--axe-notch-ink);
   font-family: Inter, system-ui, sans-serif;
@@ -64,6 +77,43 @@ html[data-axe-notch] {
 }
 .axe-ov--drag {
   box-shadow: 0 0 0 2px #22d3ee inset;
+}
+
+/* ── Het randlicht per toestand (2 dec) ────────────────────────────────────
+ * De schil draagt data-toestand (net als de bol), dus de rand kan meekleuren.
+ * Werkt en denkt delen hun blauw; luistert is het cyaan van de mic. */
+.axe-ov[data-toestand='rust'] { --rand-lijn: rgba(34, 211, 238, 0.14); --rand-gloed: rgba(34, 211, 238, 0.08); }
+.axe-ov[data-toestand='werkt'],
+.axe-ov[data-toestand='denkt'] { --rand-lijn: rgba(59, 130, 246, 0.30); --rand-gloed: rgba(59, 130, 246, 0.16); }
+.axe-ov[data-toestand='luistert'] { --rand-lijn: rgba(34, 211, 238, 0.34); --rand-gloed: rgba(34, 211, 238, 0.20); }
+.axe-ov[data-toestand='wacht'] {
+  --rand-lijn: rgba(251, 191, 36, 0.36);
+  --rand-gloed: rgba(251, 191, 36, 0.20);
+  /* Wachten ademt zachtjes: iets dat op jóu wacht mag je uit je ooghoeken
+     zien, ook als het woord 'wacht op jou' buiten beeld valt. */
+  animation: axe-rand-wacht 2.6s ease-in-out infinite;
+}
+.axe-ov[data-toestand='onbereikbaar'] { --rand-lijn: rgba(239, 68, 68, 0.32); --rand-gloed: rgba(239, 68, 68, 0.16); }
+
+/* De volledige shadow-lijst in de keyframes: tussen twee var()-waarden
+   animeren kan CSS niet, en een halve overgang ziet eruit als knipperen. */
+@keyframes axe-rand-wacht {
+  0%, 100% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.28), inset 0 -14px 26px -16px rgba(251, 191, 36, 0.14); }
+  50% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.5), inset 0 -14px 30px -14px rgba(251, 191, 36, 0.30); }
+}
+
+/* Een peek (een vraag, iets dat klaar is, een worp vanaf de iPhone) laat de
+   rand kort oplichten: kijk-hier, zonder geluid en zonder te openen. De
+   toestandkleur blijft eronder; alleen de lijn wordt even helder. De dubbele
+   klasse is bewust: `.axe-ov[data-toestand='rust']` is even specifiek als één
+   klasse plus attribuut, dus zonder `.axe-ov` ervoor zou de toestandregel
+   deze flits altijd winnen. Tijdens 'wacht' doet de puls hem al. */
+.axe-ov.axe-ov--blik { --rand-lijn: rgba(255, 255, 255, 0.45); }
+
+/* Wie verminderde beweging vraagt, krijgt ook geen ademende rand; de amber
+   lijn zelf blijft, want dát is informatie en geen beweging. */
+@media (prefers-reduced-motion: reduce) {
+  .axe-ov[data-toestand='wacht'] { animation: none; }
 }
 /**
  * Sterretjes op het zwarte vlak — "echt al heel subtiel detail" (Luka, 5 nov).

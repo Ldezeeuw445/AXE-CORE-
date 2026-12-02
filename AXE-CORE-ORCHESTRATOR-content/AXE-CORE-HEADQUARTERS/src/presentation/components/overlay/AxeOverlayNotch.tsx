@@ -1123,10 +1123,15 @@ export function AxeOverlayNotch({
     </>
   );
 
+  /* De toestand zit op de schil, niet alleen op de bol: de gloedrand aan de
+     onderrand van het eiland is op 2 dec gekomen omdat Luka in rust helemaal
+     niets aan de notch kon zien. Bij een peek licht hij even op, zodat een
+     uitgezakte regel ook zicht geeft zonder open te gaan. */
   return (
     <div
-      className={`axe-ov ${open ? 'axe-ov--open' : 'axe-ov--notch'} ${compact ? 'axe-ov--compact' : ''} ${dragging ? 'axe-ov--drag' : ''}`}
+      className={`axe-ov ${open ? 'axe-ov--open' : 'axe-ov--notch'} ${compact ? 'axe-ov--compact' : ''} ${dragging ? 'axe-ov--drag' : ''} ${peek || okStrook ? 'axe-ov--blik' : ''}`}
       data-axe-overlay
+      data-toestand={leven.toestand}
       ref={wortelRef}
       onMouseMove={volgMuis}
       onMouseEnter={() => onHoverChange?.(true)}
