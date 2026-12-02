@@ -557,6 +557,7 @@ def autosend_block_reason(
     template: Optional[str] = None,
     has_thread: bool = False,
     require_personal_body: bool = True,
+    never_phrases: Optional[list[str]] = None,
 ) -> Optional[str]:
     """Waarom deze mail niet vanzelf mag. None = de inhoudspoort is schoon.
 
@@ -568,6 +569,11 @@ def autosend_block_reason(
         return "no named contact"
     if has_generic_salutation(body):
         return "generic salutation"
+    if "[needs fact]" in (body or "") or "[FILL IN]" in (body or ""):
+        return "unsourced claim ([needs fact])"
+    for zin in never_phrases or []:
+        if zin and len(zin.strip()) >= 3 and zin.strip().lower() in (body or "").lower():
+            return f"banned phrase: {zin.strip()}"
     if is_generic_qualification_template(
         subject=subject, purpose=purpose, template=template, has_thread=has_thread,
     ):

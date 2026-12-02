@@ -391,12 +391,16 @@ class EngineService:
                     item["result"] = "blocked_no_recipient"
                     continue
                 try:
+                    from . import facts_voice
+                    body, _ = facts_voice.pas_toe(concept["body"])
+                    concept["body"] = body
                     inhoud_nee = rules.autosend_block_reason(
                         concept["body"], full_name=ct.get("full_name"), email=adres,
                         company_name=co.get("company_name"),
                         subject=concept.get("subject"),
                         purpose=f"Follow-up {f.attempt} (engine)",
-                        has_thread=True, require_personal_body=True)
+                        has_thread=True, require_personal_body=True,
+                        never_phrases=facts_voice.never_phrases())
                     # auto_send_* blijft wat hij is; zonder persoonsnaam of met
                     # verboden claim/generieke aanhef wordt het een concept in /wacht.
                     zelf = vervolg_zelf and vervolg_vandaag < VERVOLG_PER_DAG and not inhoud_nee

@@ -272,6 +272,54 @@
 }
 .axe-podium-knop:hover { border-color: rgba(34, 211, 238, 0.35); }
 
+/* Ochtendbrief: dezelfde matzwarte kaart, inhoud bepaalt de hoogte. */
+.axe-podium-brief {
+  pointer-events: auto;
+  max-height: 56%;
+  padding: 18px 20px 16px;
+}
+.axe-podium-brief-kop {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-cyan, #22d3ee);
+  margin-bottom: 10px;
+}
+.axe-podium-brief-lijst {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.axe-podium-brief-rij {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border-radius: 10px;
+  border: 1px solid var(--axe-kaart-lijn, rgba(255, 255, 255, 0.08));
+  color: inherit;
+}
+.axe-podium-brief-titel {
+  font-size: 13px;
+  color: var(--text-primary, #f4f4f5);
+}
+.axe-podium-brief-regel {
+  font-size: 12px;
+  color: var(--text-secondary, #a1a1aa);
+}
+.axe-podium-brief-lijst li[data-toon='fout'] .axe-podium-brief-titel { color: var(--error, #f87171); }
+.axe-podium-brief-lijst li[data-toon='let-op'] .axe-podium-brief-titel { color: rgb(251, 191, 36); }
+.axe-podium-brief-lijst li[data-toon='info'] .axe-podium-brief-titel { color: var(--accent-cyan, #22d3ee); }
+
 .axe-podium-strook {
   position: absolute;
   left: 50%;

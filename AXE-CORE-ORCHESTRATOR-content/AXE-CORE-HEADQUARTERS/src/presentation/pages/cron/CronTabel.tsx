@@ -21,6 +21,7 @@
  */
 import { Play, RefreshCw, Power, Trash2 } from 'lucide-react';
 import type { CronSchedule } from '@/infrastructure/gateways/axeCoreApiService';
+import { isGeenOutput } from '@/domain/planner/bewijs';
 
 export interface TabelActies {
   runNow: (s: CronSchedule) => void;
@@ -102,7 +103,7 @@ export function CronTabel({
                   {!compact && <td className="axe-cron-r axe-cron-zacht">{tekst.tijd(s.last_run_at)}</td>}
                   <td className="axe-cron-r axe-cron-zacht">{s.enabled ? tekst.tijd(s.next_run_at) : 'off'}</td>
                   <td>
-                    <span className="axe-cron-stand" data-stand={stand(s)}>
+                    <span className="axe-cron-stand" data-stand={stand(s)} data-axe-cron-bewijs={s.last_result ?? ''} title={s.last_result ?? undefined}>
                       <i className="axe-cron-stip" />
                       {standTekst(s)}
                     </span>
@@ -143,11 +144,13 @@ export function CronTabel({
 function stand(s: CronSchedule): 'uit' | 'stuk' | 'goed' | 'nieuw' {
   if (!s.enabled) return 'uit';
   if (s.last_status === 'fail' || s.last_status === 'timeout') return 'stuk';
+  if (isGeenOutput(s.last_status, s.last_result)) return 'nieuw';
   if (s.last_status === 'ok') return 'goed';
   return 'nieuw';
 }
 
 function standTekst(s: CronSchedule): string {
+  if (s.enabled && isGeenOutput(s.last_status, s.last_result)) return 'No output';
   switch (stand(s)) {
     case 'uit': return 'Off';
     case 'stuk': return 'Failed';

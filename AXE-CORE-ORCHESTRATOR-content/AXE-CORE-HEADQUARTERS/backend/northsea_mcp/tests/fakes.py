@@ -447,6 +447,7 @@ class FakeRepo:
                     # v10: zelfde inhoudspoort als live send-approved-reply.
                     contact = next((c for c in self.t.get("contacts") or [] if c.get("id") == r.get("contact_id")), {})
                     company = next((c for c in self.t.get("companies") or [] if c.get("id") == r.get("company_id")), {})
+                    from northsea_mcp.facts_voice import never_phrases
                     inhoud_nee = autosend_block_reason(
                         r.get("body"),
                         full_name=contact.get("full_name"),
@@ -456,6 +457,7 @@ class FakeRepo:
                         purpose=r.get("purpose"),
                         has_thread=bool(r.get("communication_id")),
                         require_personal_body=vervolg,
+                        never_phrases=never_phrases(),
                     )
                     if inhoud_nee:
                         return {"ok": False, "error": "policy_send_not_allowed", "content_gate": inhoud_nee, "_status": 409}

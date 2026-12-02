@@ -363,6 +363,20 @@ def test_generic_salutation_and_banned_claims_block_autosend():
     assert e.followup_autosend_block_reason(
         banned, full_name="Chanda Mwale", email="chanda@mopani.com",
         company_name="Mopani Copper Mines PLC").startswith("banned claim")
+    persoonlijk = "Dear Chanda,\n\nI am following up with Mopani Copper Mines PLC."
+    assert e.autosend_block_reason(
+        persoonlijk + "\n[needs fact]",
+        full_name="Chanda Mwale", email="chanda@mopani.com",
+        company_name="Mopani Copper Mines PLC",
+        has_thread=True, require_personal_body=False,
+    ) == "unsourced claim ([needs fact])"
+    assert e.autosend_block_reason(
+        persoonlijk + "\nAs per my last email.",
+        full_name="Chanda Mwale", email="chanda@mopani.com",
+        company_name="Mopani Copper Mines PLC",
+        has_thread=True, require_personal_body=False,
+        never_phrases=["as per my last email"],
+    ) == "banned phrase: as per my last email"
 
 
 def test_draft_falls_back_to_blocker_questions():

@@ -74,6 +74,13 @@ describe('3D-vak in rust (26 nov, fase 1+2)', () => {
     expect(stage).not.toMatch(/\bfetch\(|usePoll\(/);
   });
 
+  it('ochtendbrief komt uit de store, wijkt voor een antwoord, leeg is leeg', () => {
+    const stage = bron('SphereStage.tsx');
+    expect(stage).toContain('data-axe-podium-brief');
+    expect(stage).toContain('!hoofd && !uitgegroeid && brief');
+    expect(stage).not.toMatch(/spoken|speechSynthesis|utterance/i);
+  });
+
   it('openId bestaat voordat iets hem leest (anders crasht Home: TDZ, tsc ziet het niet)', () => {
     const stage = bron('SphereStage.tsx');
     const def = stage.indexOf('const [openId, setOpenId]');

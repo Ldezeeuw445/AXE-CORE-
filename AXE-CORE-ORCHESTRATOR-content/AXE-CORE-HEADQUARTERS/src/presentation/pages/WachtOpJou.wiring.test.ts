@@ -32,6 +32,12 @@ describe('Wacht op jou — één inbox, aangesloten', () => {
     expect(pagina).toContain('Approved, but send failed');
     expect(pagina).not.toContain(".catch(() => undefined)");
     expect(pagina).toContain('i.kanHierBeslissen');
+    expect(pagina).toContain('You still owe a reply');
+    expect(pagina).toContain('Open customer requests');
+    expect(pagina).toContain('data-axe-wacht-lijst="owed"');
+    expect(pagina).toContain('data-axe-wacht-lijst="requests"');
+    expect(pagina).toContain('Not sendable');
+    expect(pagina).not.toMatch(/auto_send_/);
   });
 
   it('migratie koppelt item aan thread/message en via reaction/thread', () => {

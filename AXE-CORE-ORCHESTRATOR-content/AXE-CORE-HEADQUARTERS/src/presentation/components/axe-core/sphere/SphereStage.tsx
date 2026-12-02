@@ -151,6 +151,7 @@ export function SphereStage({
      losse agent-pil overbodig: de agents-tegel zegt hetzelfde. */
   const aandacht = usePodiumAandacht(s => s.tegels);
   const strook = usePodiumAandacht(s => s.strook);
+  const brief = usePodiumAandacht(s => s.brief);
   const vast = usePodiumAandacht(s => s.vast);
   const wisselVast = usePodiumAandacht(s => s.wisselVast);
   const volgorde = usePodiumAandacht(s => s.volgorde);
@@ -380,6 +381,26 @@ export function SphereStage({
                 </motion.div>
               )}
             </AnimatePresence>
+            {!hoofd && !uitgegroeid && brief && brief.regels.length > 0 && (
+              <div className="axe-podium-kaart-beweging">
+                <div
+                  className="axe-podium-kaart axe-podium-kaart--compact axe-podium-brief"
+                  data-axe-podium-brief=""
+                >
+                  <div className="axe-podium-brief-kop">{brief.titel}</div>
+                  <ul className="axe-podium-brief-lijst">
+                    {brief.regels.map((r) => (
+                      <li key={r.id} data-axe-podium-brief-regel={r.id} data-toon={r.toon}>
+                        <button type="button" className="axe-podium-brief-rij" onClick={() => navigate(r.route)}>
+                          <span className="axe-podium-brief-titel">{r.kop}</span>
+                          <span className="axe-podium-brief-regel">{r.regel}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
           </div>
 
           <AnimatePresence>

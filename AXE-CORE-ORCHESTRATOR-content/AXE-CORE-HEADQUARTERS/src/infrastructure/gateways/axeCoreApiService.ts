@@ -565,7 +565,7 @@ export interface CronSchedule {
   enabled: boolean;
   next_run_at: string | null;
   last_run_at: string | null;
-  last_status: 'ok' | 'fail' | 'timeout' | 'skipped' | null;
+  last_status: 'ok' | 'fail' | 'timeout' | 'skipped' | 'no_output' | null;
   last_result: string | null;
   metadata: Record<string, unknown>;
   created_at: string;

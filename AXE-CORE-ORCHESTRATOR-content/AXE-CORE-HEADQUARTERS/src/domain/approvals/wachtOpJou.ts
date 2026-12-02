@@ -28,6 +28,11 @@ import {
   STANDAARD_REGELS,
 } from './beleid';
 import type { InboxItem } from './optimistisch';
+import { conceptBlokReden } from '@/domain/kennis/conceptPoort';
+import { nooitZinnen } from '@/domain/kennis/stem';
+import { STEM_MERK_TEKST, STEM_MIJ_TEKST } from '@/domain/kennis/zaadStemTekst';
+
+const STANDAARD_NOOIT = nooitZinnen(STEM_MIJ_TEKST, STEM_MERK_TEKST);
 
 export type WachtBron = 'axe' | 'northsea';
 
@@ -37,6 +42,8 @@ export interface WachtItem extends InboxItem {
   category: ApprovalCategorie;
   managerId: string;
   beleid?: BeleidBesluit;
+  /** Zelfde inhoudspoort als #362 + voice never: waarom dit geen sendable concept is. */
+  nietVerstuurbaar?: string | null;
 }
 
 export interface AxeVraag {
@@ -200,13 +207,20 @@ export function vanAxe(rijen: AxeVraag[], managerVanTaak: Record<string, string>
   });
 }
 
-export function vanNorthsea(rijen: NorthseaVraag[], regels: BeleidRegel[] = STANDAARD_REGELS): WachtItem[] {
+export function vanNorthsea(
+  rijen: NorthseaVraag[],
+  regels: BeleidRegel[] = STANDAARD_REGELS,
+  neverPhrases: readonly string[] = STANDAARD_NOOIT,
+): WachtItem[] {
   return rijen.filter((r) => r.approval_id).map((r) => {
     const soort = NORTHSEA_SOORT[r.kind] ?? { wat: 'Desk question', doet: 'Needs a decision.', waarom: schoon(r.gate) || 'Waiting on you.' };
     const onderwerp = zonderUuid(schoon(r.subject));
     const kenmerk = kenmerkVanNorthsea(r);
     const beleid = evalueer(kenmerk, regels);
     const category = beleid.category || classificeer(kenmerk);
+    const blok = r.kind === 'reply_draft'
+      ? conceptBlokReden(r.body, { neverPhrases, subject: r.subject })
+      : null;
     return {
       id: `northsea:${r.kind}:${r.approval_id}`,
       bron: 'northsea' as const,
@@ -226,7 +240,8 @@ export function vanNorthsea(rijen: NorthseaVraag[], regels: BeleidRegel[] = STAN
       dealId: r.deal_id || undefined,
       soort: r.kind,
       approvalId: r.approval_id,
-      kanVersturen: r.kind === 'reply_draft' && r.sensitive_action !== true,
+      kanVersturen: r.kind === 'reply_draft' && r.sensitive_action !== true && !blok,
+      nietVerstuurbaar: blok,
       category,
       beleid,
       threadId: r.thread_id ?? null,
