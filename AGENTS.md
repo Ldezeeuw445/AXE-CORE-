@@ -213,7 +213,7 @@ npx tsc --noEmit          # 0 fouten (2 dec) — houd het zo
 npm run typecheck         # 0 fouten (2 dec) — beide configuraties, zie hieronder
 npx vitest run            # 4054 tests, 551 bestanden; allemaal groen
 npm run lint              # poort t.o.v. eslint-baseline.json — faalt alleen op NIEUWE
-                          # vondsten, en staat nu al rood: 8 nieuw / 462 bekend
+                          # vondsten, en staat nu al rood: 10 nieuw / 462 bekend
 npx eslint src            # volle backlog (~443 fouten, 34 waarschuwingen); na een echte fix: npm run lint:baseline
 python3 scripts/vps_sync.py check   # box en repo eens
 python3 scripts/bouwlijst_stand.py --check   # % klaar bovenaan BOUWLIJST klopt
@@ -240,7 +240,21 @@ BOUWLIJST punt 5.0):
 | `SphereStage.tsx:130` | `purity` | onzuivere aanroep tijdens render, in een three.js-scène waar dat misschien juist hoort. Vraagt dat iemand de scène draait. |
 | `KeysPerAppSection.tsx:237` | `immutability` | een module-object dat testuitslagen tussen instanties deelt. Netjes maken is die stand naar een store verhuizen: een verbouwing, geen lint-fix. |
 
-Alle acht zijn dus hetzelfde soort werk: iemand met de app open, in één ronde.
+Daar kwamen er op 2 dec twee bij uit een andere sessie, en die staan er nog:
+
+| waar | regel | wat het is |
+|---|---|---|
+| `FloatPaneel.tsx:84` | `set-state-in-effect` | negende van dezelfde soort; hoort bij de ronde hierboven |
+| `algoLoopService.test.ts:5` | `no-unused-vars` op `_input` | de parameter is al onderstreept, dus de regel mist `argsIgnorePattern: '^_'`. Dat is een config-wijziging die de hele repo raakt (en de basis mogelijk laat krimpen) — doe hem apart en meet vóór en ná, niet tussendoor |
+
+**Let op bij het lezen van deze poort: hij kapt af op acht regels**
+(`REGELS_MAX` in `scripts/eslint-gate.mjs`). Staat er "10 nieuw" en zie je er
+acht, dan zijn er twee die je niet te zien krijgt. Tel dus het getal, niet de
+regels. Wil je ze allemaal zien, zet `REGELS_MAX` tijdelijk hoger — en zet hem
+terug.
+
+De acht van de eerste tabel zijn hetzelfde soort werk: iemand met de app open,
+in één ronde.
 Ze gaan over regels die strenger zijn geworden, niet over code die veranderd
 is. Vergelijk ook hier lijsten en geen aantallen (`npm run lint 2>&1 | grep
 ^src/`), vóór en ná je wijziging. Ruim ze op als je er toch zit, en laat de
