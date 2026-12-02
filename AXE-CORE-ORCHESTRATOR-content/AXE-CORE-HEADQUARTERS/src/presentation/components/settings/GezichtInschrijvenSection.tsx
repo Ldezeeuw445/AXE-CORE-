@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { StatusKaart } from '@/presentation/components/settings/StatusKaart';
 import { loadSetting, saveSetting } from '@/infrastructure/persistence/userSettingsService';
@@ -36,6 +37,15 @@ import { kijk, laadModel, openCamera, sluitCamera } from '@/infrastructure/gatew
  * iemand anders daar ook op. Een monster dat niet deugt maakt de inschrijving
  * dus niet completer maar zwakker. `monsterDeugt` beslist, niet dit scherm.
  */
+/** Label boven de regelaar, niet ernaast: naast elkaar past niet in deze kaart. */
+const LABEL: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minWidth: 0,
+  fontSize: 12,
+};
+
 export function GezichtInschrijvenSection() {
   const [aan, setAan] = useState(false);
   const [ingeschreven, setIngeschreven] = useState(0);
@@ -138,7 +148,15 @@ export function GezichtInschrijvenSection() {
       rol="Recognises you with the camera and then types the password you saved above. Runs entirely on this Mac — the camera image never leaves it, and your face is kept in the Keychain, not in any database. Needs a camera, so this does nothing on the Mac mini."
       stand={stand}
       keuze={
-        <div className="axe-agentkaart-schakel" style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'stretch' }}>
+        /* `minWidth: 0` is de regel die telt. Een flex-kind krijgt standaard
+           `min-width: auto`, en dan mag het breder worden dan zijn ouder in
+           plaats van te krimpen -- daardoor liepen de schuiven buiten de
+           kaart en stond de keuzelijst half afgesneden (gezien op Luka's
+           iMac, 2 dec). `width: 100%` alleen lost dat niet op. */
+        <div
+          className="axe-agentkaart-schakel"
+          style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'stretch', minWidth: 0, maxWidth: '100%' }}
+        >
           <label>
             <input
               type="checkbox"
@@ -167,21 +185,23 @@ export function GezichtInschrijvenSection() {
             {ingeschreven > 0 && !opnemen && <button type="button" onClick={() => void wis()}>Remove my face</button>}
           </div>
 
-          <label>
+          <label style={LABEL}>
             Match confidence — {gelijkenis < 34 ? 'less strict' : gelijkenis > 66 ? 'more strict' : 'default'}
-            <input type="range" min={0} max={100} value={gelijkenis}
+            <input type="range" style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
+              min={0} max={100} value={gelijkenis}
               onChange={(e) => bewaarGetal(GEZICHT_GELIJKENIS_SLEUTEL, setGelijkenis)(Number(e.target.value))} />
           </label>
 
-          <label>
+          <label style={LABEL}>
             Detection distance — {afstand < 34 ? 'close' : afstand > 66 ? 'far' : 'default'}
-            <input type="range" min={0} max={100} value={afstand}
+            <input type="range" style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
+              min={0} max={100} value={afstand}
               onChange={(e) => bewaarGetal(GEZICHT_AFSTAND_SLEUTEL, setAfstand)(Number(e.target.value))} />
           </label>
 
-          <label>
+          <label style={LABEL}>
             Liveness
-            <select value={levendheid} onChange={(e) => {
+            <select style={{ width: '100%', minWidth: 0, maxWidth: '100%' }} value={levendheid} onChange={(e) => {
               const v = levendheidVan(e.target.value);
               setLevendheid(v);
               void saveSetting(GEZICHT_LEVENDHEID_SLEUTEL, v);
@@ -192,9 +212,10 @@ export function GezichtInschrijvenSection() {
             </select>
           </label>
 
-          <label>
+          <label style={LABEL}>
             Look for me for {duur}s after the screen locks
-            <input type="range" min={2} max={15} value={duur}
+            <input type="range" style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
+              min={2} max={15} value={duur}
               onChange={(e) => bewaarGetal(GEZICHT_DUUR_SLEUTEL, setDuur)(duurKlopt(Number(e.target.value)))} />
           </label>
 
