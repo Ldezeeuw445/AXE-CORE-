@@ -5,7 +5,9 @@
 import { useMemo, useState, useEffect } from 'react';
 import type { AppId } from '@/domain/apps';
 import { appMeta } from '@/domain/apps';
-import { STATUS_NL } from '@/domain/takenOverzicht';
+// UI is Engels (AGENTS.md: Nederlands in code, Engels in de UI). Tot 2 dec
+// stond deze hele desk in het Nederlands, met STATUS_NL uit het domein.
+const STATUS_LABEL: Record<TasksDeskStatus, string> = { todo: 'Open', 'in-progress': 'Running', done: 'Done', blocked: 'Waiting' };
 
 export type TasksDeskStatus = 'todo' | 'in-progress' | 'done' | 'blocked';
 export type TasksDeskPriority = 'low' | 'medium' | 'high' | 'critical';
@@ -64,15 +66,15 @@ function isToday(dueAt?: number): boolean {
 
 function dueLabel(dueAt?: number): string | null {
   if (!dueAt) return null;
-  if (isToday(dueAt)) return 'vandaag';
+  if (isToday(dueAt)) return 'today';
   const d = new Date(dueAt);
-  return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 function statusBadge(status: TasksDeskStatus): { text: string; tone: string } {
-  if (status === 'in-progress') return { text: 'BEZIG', tone: 'stage' };
-  if (status === 'blocked') return { text: 'WACHT', tone: 'wait' };
-  if (status === 'done') return { text: 'KLAAR', tone: 'done' };
+  if (status === 'in-progress') return { text: 'RUNNING', tone: 'stage' };
+  if (status === 'blocked') return { text: 'WAITING', tone: 'wait' };
+  if (status === 'done') return { text: 'DONE', tone: 'done' };
   return { text: 'OPEN', tone: 'open' };
 }
 
@@ -126,12 +128,12 @@ export function TasksDesk({ tasks, loading, initialSelectedId, onNew, onMarkDone
   const selected = lijst.find((t) => t.id === selectedId) ?? null;
 
   const filters: { id: TasksDeskFilter; label: string }[] = [
-    { id: 'open', label: 'Alle open' },
-    { id: 'today', label: 'Vandaag' },
+    { id: 'open', label: 'All open' },
+    { id: 'today', label: 'Today' },
     { id: 'managers', label: 'Managers' },
     { id: 'northsea', label: 'NorthSea' },
     { id: 'design', label: 'Design' },
-    { id: 'done', label: 'Klaar' },
+    { id: 'done', label: 'Done' },
   ];
 
   return (
@@ -150,17 +152,17 @@ export function TasksDesk({ tasks, loading, initialSelectedId, onNew, onMarkDone
           </button>
         ))}
         <div className="axe-tasks-v3-grow" />
-        <button type="button" className="axe-tasks-v3-new" onClick={onNew}>+ Nieuwe taak</button>
+        <button type="button" className="axe-tasks-v3-new" onClick={onNew}>+ New task</button>
       </section>
 
       <section className="axe-tasks-v3-inbox" aria-label="Inbox">
         <div className="axe-tasks-v3-inbox-kop">
           <span className="axe-tasks-v3-label">Inbox</span>
-          {loading && <span className="axe-tasks-v3-chip">Laden…</span>}
+          {loading && <span className="axe-tasks-v3-chip">Loading…</span>}
         </div>
         <div className="axe-tasks-v3-lijst">
           {lijst.length === 0 && (
-            <div className="axe-tasks-v3-leeg">Geen taken in deze filter</div>
+            <div className="axe-tasks-v3-leeg">No tasks in this filter</div>
           )}
           {lijst.map((t) => {
             const badge = statusBadge(t.status);
@@ -196,20 +198,20 @@ export function TasksDesk({ tasks, loading, initialSelectedId, onNew, onMarkDone
         </div>
       </section>
 
-      <section className="axe-tasks-v3-detail" aria-label="Geselecteerd">
-        <div className="axe-tasks-v3-label">Geselecteerd</div>
+      <section className="axe-tasks-v3-detail" aria-label="Selected">
+        <div className="axe-tasks-v3-label">Selected</div>
         {!selected ? (
-          <div className="axe-tasks-v3-leeg">Selecteer een taak</div>
+          <div className="axe-tasks-v3-leeg">Select a task</div>
         ) : (
           <>
             <h2 className="axe-tasks-v3-detail-titel">{selected.title}</h2>
             <p className="axe-tasks-v3-detail-desc">
-              {selected.description?.trim() || 'Geen beschrijving.'}
+              {selected.description?.trim() || 'No description.'}
             </p>
             <dl className="axe-tasks-v3-kv">
-              <div><dt>Status</dt><dd>{STATUS_NL[selected.status]}</dd></div>
-              <div><dt>Wie</dt><dd>{selected.assignee}</dd></div>
-              <div><dt>Wanneer</dt><dd>{dueLabel(selected.dueAt) ?? '—'}</dd></div>
+              <div><dt>Status</dt><dd>{STATUS_LABEL[selected.status]}</dd></div>
+              <div><dt>Who</dt><dd>{selected.assignee}</dd></div>
+              <div><dt>When</dt><dd>{dueLabel(selected.dueAt) ?? '—'}</dd></div>
               <div>
                 <dt>Labels</dt>
                 <dd>
@@ -225,7 +227,7 @@ export function TasksDesk({ tasks, loading, initialSelectedId, onNew, onMarkDone
                 className="axe-tasks-v3-done"
                 onClick={() => onMarkDone(selected.id)}
               >
-                Markeer klaar
+                Mark done
               </button>
             )}
           </>

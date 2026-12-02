@@ -8,6 +8,10 @@ export function voegKluisNotitiesSamen<T extends { path: string; updated_at?: st
   const map = new Map<string, T>();
   for (const lijst of lijsten) {
     for (const n of lijst) {
+      // Een rij zonder pad (lege opslagrij, halve databaserij) liet de hele
+      // Obsidian-pagina crashen op n.path.startsWith (gemeten 2 dec). Zonder
+      // pad is het geen notitie: overslaan.
+      if (!n || typeof n.path !== 'string' || !n.path) continue;
       const oud = map.get(n.path);
       if (!oud) {
         map.set(n.path, n);

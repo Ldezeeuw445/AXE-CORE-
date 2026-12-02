@@ -9422,7 +9422,11 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
   .axe-tasks-v3 { grid-template-columns: 1fr; }
   .axe-tasks-v3-filters { flex-direction: row; flex-wrap: wrap; }
 }
+/* Drie kolommen, drie dezelfde kaarten (2 dec). De inbox had geen rand en
+   geen padding: zijn kop stond 14px hoger dan Filters en Selected, en de
+   middelste kolom zweefde los tussen twee kaarten in. */
 .axe-tasks-v3-filters,
+.axe-tasks-v3-inbox,
 .axe-tasks-v3-detail {
   display: flex;
   flex-direction: column;
@@ -9432,12 +9436,6 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: var(--axe-card-bg);
-}
-.axe-tasks-v3-inbox {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
 }
 .axe-tasks-v3-label {
   font-size: 10.5px;
@@ -9485,7 +9483,6 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
 }
 .axe-tasks-v3-lijst {
   overflow-y: auto;
