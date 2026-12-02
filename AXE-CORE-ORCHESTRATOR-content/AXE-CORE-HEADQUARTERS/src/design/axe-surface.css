@@ -65,10 +65,11 @@
   --axe-card-bg: linear-gradient(180deg, rgba(23, 23, 23, .94), rgba(12, 12, 12, .96));
   --axe-panel-bg: var(--axe-card-bg);
   /* De dichte plaat ónder kaarten waar niets doorheen mag schemeren
-     (Settings, 2 dec: "een mat zwarte plaat, geen blauw vak"). Donkerder dan
-     de kaart, zodat de kaart erop leesbaar blijft. --axe-plaat (axe-look.css)
-     is de doorzichtige schilplaat en hoort daar niet. */
-  --axe-plaat-mat: #050506;
+     (Settings, 2 dec: "een mat zwarte plaat, geen blauw vak"). Eerst een
+     eigen #050506; Luka wilde "de matzwarte kleur die de app gebruikt", dus
+     nu het kaartmateriaal zelf, net als het browservak. --axe-plaat
+     (axe-look.css) is de doorzichtige schilplaat en hoort daar niet. */
+  --axe-plaat-mat: var(--axe-card-bg);
   --axe-panel-blur: blur(28px) saturate(150%);
   --axe-panel-lift: 0 24px 64px rgba(0, 0, 0, .6);
   --axe-panel-edge:

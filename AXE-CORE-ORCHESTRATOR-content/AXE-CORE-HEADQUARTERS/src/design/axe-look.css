@@ -2300,6 +2300,37 @@ html:root[data-look][data-ios-pwa],
   box-shadow: var(--axe-lift), var(--surface-edge);
 }
 
+/* ── Elke pagina ligt op de plaat van de Browser (Luka, 2 dec 2026) ──────
+   "Op elke pagina de plaat echt goed maken, met de matzwarte kleur die de app
+   gebruikt, en alles daarop, net zoals bij de browser-tab." Gemeten op 2 dec:
+   alle 27 tabruimtes waren rgba(0,0,0,0) -- ook die `axe-plaat` heetten. Op
+   de Mac schemerde het bureaublad dus door elke pagina heen (het blauwe vak
+   in Settings). Nu krijgt de tabruimte precies het materiaal van het vak om
+   een geladen website: zelfde hoek, zelfde oppervlak, in Black dezelfde
+   --kaart met rand en schaduw (zie de black-regel verderop).
+   Alleen vanaf 768px: op de telefoon heeft de PWA zijn eigen glasplaat
+   (skill mobiele-pwa) en een tweede plaat daarin zou hem smaller maken. */
+@media (min-width: 768px) {
+  :root[data-look] .axe-shell .axe-tabruimte {
+    border-radius: 18px;
+    background: var(--surface-bg);
+    box-shadow: var(--surface-edge);
+    padding: 14px 16px;
+  }
+  :root[data-look='glass'] .axe-shell .axe-tabruimte {
+    box-shadow: var(--axe-lift), var(--surface-edge);
+  }
+  /* Een editor, kaart of agenda vult het vak zoals een website: smalle rand. */
+  :root[data-look] .axe-shell .axe-tabruimte.axe-tabruimte--vullen { padding: 8px; }
+  /* Een tabruimte in een tabruimte (schil om schil) is geen tweede plaat. */
+  :root[data-look] .axe-shell .axe-tabruimte .axe-tabruimte {
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    border-radius: 0;
+  }
+}
+
 /* ── De ruimte naast de band ──────────────────────────────────────────────
  *
  * De band is gecentreerd, dus links en rechts blijft precies (100% - band)/2
@@ -5932,6 +5963,16 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
   box-shadow: var(--kaart-rand), var(--kaart-schaduw), 0 32px 64px -26px rgba(var(--accent-rgb), var(--gloed, 0)) !important;
   backdrop-filter: var(--kaart-filter);
   -webkit-backdrop-filter: var(--kaart-filter);
+}
+/* De paginaplaat in Black: hetzelfde materiaal als het browservak hierboven
+   (2 dec). Alleen desktop; zie de plaatregel bij .axe-browser-vak. */
+@media (min-width: 768px) {
+  :root[data-look='black'] .axe-shell .axe-tabruimte:not(.axe-tabruimte .axe-tabruimte) {
+    background: var(--kaart) !important;
+    box-shadow: var(--kaart-rand), var(--kaart-schaduw) !important;
+    backdrop-filter: var(--kaart-filter);
+    -webkit-backdrop-filter: var(--kaart-filter);
+  }
 }
 
 /* Pagina-kaarten: matzwart, geen chatplaat-gloed. */

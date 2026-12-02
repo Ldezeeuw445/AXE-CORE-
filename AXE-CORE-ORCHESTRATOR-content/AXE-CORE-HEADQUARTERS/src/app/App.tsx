@@ -1,4 +1,5 @@
 import { lazy, useEffect, useState } from 'react';
+import { TabRuimte } from '@/presentation/components/layout/tabMaatstaf';
 import { magLuisteren } from '@/infrastructure/gateways/stemVloer';
 import { Routes, Route, Navigate, useNavigate } from 'react-router';
 import { AppShell } from '@/presentation/components/layout/AppShell';
@@ -306,7 +307,8 @@ export default function App() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="ledger" element={<Grootboek />} />
             <Route path="companion" element={<CompanionPage />} />
-            <Route path="notifications" element={<PhoneNotificationsPage start="alerts" />} />
+            {/* In de tabruimte, zoals elke pagina (2 dec): zonder plakte hij tegen de schermrand, zonder plaat. */}
+            <Route path="notifications" element={<TabRuimte><PhoneNotificationsPage start="alerts" /></TabRuimte>} />
             <Route path="memory" element={<MemoryHub />} />
             <Route path="memory/explore" element={<Memory />} />
             <Route path="memory/trading" element={<TradingMemory />} />

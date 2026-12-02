@@ -148,8 +148,10 @@ export default function GeldSlot({ children }: { children: ReactNode }) {
 
   const minuten = record && openTot ? Math.max(1, Math.ceil((openTot - nu) / 60_000)) : 0;
   return (
-    <div data-axe-geld-slot={record ? 'open' : 'geen-pin'} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-end gap-2 px-4 pt-2 text-xs opacity-80">
+    <div data-axe-geld-slot={record ? 'open' : 'geen-pin'} className="relative flex min-h-0 flex-1 flex-col">
+      {/* Op desktop in de hoek van de plaat, niet erboven (2 dec): als eigen rij
+          duwde hij de plaat van Finance 38px lager dan op elke andere pagina. */}
+      <div className="flex flex-wrap items-center justify-end gap-2 px-4 pt-2 text-xs opacity-80 md:absolute md:right-[calc(var(--axe-plaat-marge-inline)+18px)] md:top-4 md:z-10 md:px-0 md:pt-0">
         {modus === 'instellen' ? (
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void stelIn(); }}>
             <span>New PIN</span>

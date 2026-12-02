@@ -11,6 +11,7 @@ import { PlaatChat } from '@/presentation/components/layout/PlaatChat';
 import { TaskCompletionToasts } from '@/presentation/components/layout/TaskCompletionToasts';
 import { RadiaalDok } from '@/presentation/components/layout/RadiaalDok';
 import { useOpenPagina } from '@/presentation/hooks/useOpenPagina';
+import { useCompacteStandPerPagina } from '@/presentation/components/layout/useDashModus';
 import { useNotchBijMinimaliseren } from '@/presentation/hooks/useNotchBijMinimaliseren';
 import { usePetBijStart } from '@/presentation/hooks/usePetBijStart';
 import { useGoedkeurSneltoets } from '@/presentation/hooks/useGoedkeurSneltoets';
@@ -134,6 +135,7 @@ export function AppShell() {
 
   const openPagina = useOpenPagina();
   const location = useLocation();
+  useCompacteStandPerPagina(location.pathname);
 
   /**
    * De chatplaat hoort bij Home, niet bij elke tab.
