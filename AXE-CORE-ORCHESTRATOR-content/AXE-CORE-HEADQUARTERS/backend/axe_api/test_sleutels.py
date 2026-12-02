@@ -265,3 +265,12 @@ def test_proef_wordt_drie_uur_bewaard_en_fout_een_half_uur(monkeypatch):
     assert sl._proef(t + timedelta(minutes=29), stuk) is None
     assert len(oproepen) == 3
     sl._PROEF_CACHE.update(t=None, uitslag=None, geldig=sl.PROEF_GELDIG)
+
+
+def test_twee_workers_met_een_andere_proeftijd_geven_hetzelfde_rapport():
+    """2 dec live: worker A proefde om 00:01, worker B om 00:20; met de tijd in
+    de tekst wisselde het rapport en kwam dezelfde melding vier keer."""
+    a = sl.problemen(sl.status([], NU, {}, edge=EDGE, proef=PROEF), "Trading OS")
+    b = sl.problemen(sl.status([], NU, {}, edge=EDGE, proef={**PROEF, "checked_at": "2026-11-09T17:49:00+00:00"}),
+                     "Trading OS")
+    assert a == b

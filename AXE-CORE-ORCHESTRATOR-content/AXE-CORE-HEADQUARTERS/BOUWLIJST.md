@@ -311,7 +311,12 @@ blijft staan. Wat al ergens anders op de lijst stond, staat hier niet dubbel.
       meet elke pulse de bridge: weg = "MetaTrader 5-bridge antwoordt niet sinds HH:MM UTC" (info,
       geen kaart), terug = de rustige melding, trading uit = apart. Gevonden onderweg: de
       VPS-uitrol stond sinds 27 nov stil op een rode `test_vps_sync` (3 modules niet in het
-      manifest) -- gerepareerd. Bewezen als de Trading OS-manager de kapotte sleutels meldt.
+      manifest) -- gerepareerd, en uitgerold (VPS 1 dec 23:52, dc5b2d7c). GEZIEN 2 dec 00:01:
+      sleutel-proef zegt TWELVEDATA_API_KEY, MASSIVE_API_KEY en NEWSDATA_API_KEY geweigerd (401),
+      PERIGON_API_KEY op limiet (403), POLYGON/FMP/FINNHUB/FRED/THENEWS werken; de Trading
+      OS-manager meldde ze. Maar vier keer in twee uur: twee workers, elk een eigen proeftijd in de
+      tekst -- tijd eruit (2 dec). Bewezen als het rapport daarna één keer komt. Bridge-melding nog
+      niet in het echt gezien (de bridge was er de hele tijd).
 - [~] **Minder dure abonnementen** (gemeten 20 nov: op de iMac deden de stoelen in 30 dagen 0 minuten echt werk -- alle 992 aanroepen waren loginchecks van 0,02 s; het echte coderen loopt via de Mac mini (23 taken/week). Opzeggen is Luka's keuze; hij gebruikt Claude Code zelf ook.): managers en DAX blijven alles kunnen met
       minder Claude/ChatGPT/Cursor-stoelen (eigen lus + goedkope API's/Ollama
       als basis, stoelen als terugval).
