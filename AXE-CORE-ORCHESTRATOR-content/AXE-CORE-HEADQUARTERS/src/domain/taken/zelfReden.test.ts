@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { zelfReden } from './WiensBeurt';
+import { zelfReden } from './zelfReden';
 
 describe('Do it for me', () => {
   it('toont de reden van de VPS zonder het API-voorvoegsel', () => {

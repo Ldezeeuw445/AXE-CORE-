@@ -1056,21 +1056,36 @@ uitgewerkt; ze staan hier zodat de lijst compleet is.
   bekend**, verspreid over acht bestanden. Hieronder per vondst wat het is,
   want de helft is geen werk maar een oordeel.
 
-  Twee weg op 2 dec, allebei aantoonbaar gedragsneutraal:
+  **Zes weg op 2 dec, allemaal aantoonbaar gedragsneutraal** (tsc schoon,
+  hele suite groen):
   - `finance/GeldSlot.tsx:50` — `useState(Date.now())` riep `Date.now()` bij
     élke render aan terwijl het resultaat alleen de eerste keer gebruikt
     wordt. Nu een lazy initialiser. Dat bestand is daarmee schoon.
   - `settings/KeysPerAppSection.tsx:14` — het type `KeyRow` werd
     geïmporteerd en nergens gebruikt.
+  - `settings/ProviderCard.tsx:25` — `usageTekst` naar
+    `settings/providerUsageTekst.ts`, naast `providerIcoon.tsx` dat om
+    dezelfde reden al apart stond. `AgentMotorenSection` importeert nu van
+    daar.
+  - `tasks/WiensBeurt.tsx:25` — `zelfReden` naar
+    `domain/taken/zelfReden.ts`; de test is meeverhuisd naar
+    `domain/taken/zelfReden.test.ts`, want hij toetst zuivere tekst en hoort
+    naast de code te staan die hij toetst.
+  - `tradingTeam/agents/charts.ts:51` — `= null` eraf. **Mijn eerdere notitie
+    hier was fout**: ik schreef dat de typecheck zou klagen over gebruik vóór
+    toekenning. Dat doet hij niet — `try` en `catch` zetten `problem` beide,
+    dus TypeScript ziet hem na het blok als toegekend. Gemeten, niet
+    aangenomen. Nu valt een derde pad dat `problem` vergeet om bij tsc in
+    plaats van stil "geen probleem" te melden over een mislukte call.
+  - `widgets/ModelStatusWidget.tsx` — de false positive hieronder, nu een
+    `eslint-disable-next-line` mét de reden erbij. **Let op waar hij hoort:**
+    de regel meldt op de JSX-regel (`<Icon …>`), niet op de `const Icon =`
+    erboven. Een disable boven de `const` doet niets en levert zelf een
+    "unused eslint-disable directive" op. In JSX moet het dus
+    `{/* eslint-disable-next-line … */}` zijn.
 
   Wat er nog staat, en waarom ik het heb laten liggen:
 
-  - **`widgets/ModelStatusWidget.tsx:72` is een false positive.**
-    `react-hooks/static-components` ziet `const Icon = providerIcoon(icon)`
-    en denkt dat daar een component wordt gemaakt. `providerIcoon` doet
-    `ICONEN[naam] ?? Key` — een opzoektabel, dus de referentie is stabiel en
-    er remount niets. Dit hoort een `eslint-disable-next-line` met déze reden
-    te krijgen, niet een verbouwing.
   - **Vijf keer `react-hooks/set-state-in-effect`**
     (`sphere/SphereStage.tsx` 126/172/178, `pages/BureauPage.tsx:29`,
     `pages/ChatsPage.tsx:68`). Allemaal hetzelfde patroon: `setBezig(true)`
@@ -1088,16 +1103,11 @@ uitgewerkt; ze staan hier zodat de lijst compleet is.
     testresultaten tussen instanties te delen, met een window-event als
     melding. Netjes maken betekent die stand naar een store verhuizen; dat is
     een echte verbouwing, geen lint-fix.
-  - **Twee keer `react-refresh/only-export-components`**
-    (`settings/ProviderCard.tsx:25`, `tasks/WiensBeurt.tsx:25`) — een
-    niet-component naast componenten in één bestand. Oplossing is hetzelfde
-    als bij `notchResultaatDoel.ts`: die ene export naar een eigen bestand.
-    Veilig, maar het raakt de imports van wie ze gebruikt.
-  - **`tradingTeam/agents/charts.ts:51` `no-useless-assignment`** — `let
-    problem: EodProblem | null = null` wordt in de `try` direct overschreven.
-    Weghalen kan níet zomaar: gooit de `try` eerder, dan moet `problem` nog
-    steeds `null` zijn, en dan klaagt de typecheck over gebruik vóór
-    toekenning. Vraagt een kleine herstructurering, geen schrapping.
+
+  Stand na 2 dec: **8 nieuw / 462 bekend** (was 14). Wat er nog staat is
+  vijf keer `set-state-in-effect`, één `purity` en één `immutability` — en
+  die zeven zijn precies de zeven die iemand met de app open moet doen. Er
+  is in deze poort niets meer te halen zonder te kijken.
 
   **Af is:** `npm run lint` zegt `0 new`. Niet door de baseline te laten
   groeien — dat staat er in het script zelf bij, en het is precies hoe je een

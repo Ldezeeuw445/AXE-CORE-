@@ -26,20 +26,19 @@ botsen, ook niet als meerdere sessies tegelijk pushen.
    ```bash
    npx tsc --noEmit && npx vitest run && npx eslint src
    ```
-   **Nullijn, gemeten 5 nov 2026 op `d9a01f5`:** 3161 tests waarvan 3 rood,
-   444 lint-fouten en 34 waarschuwingen, en 3 TS-fouten met `npx tsc --noEmit`.
-   Voeg er geen toe.
+   **De nullijn staat in `AGENTS.md`, onder "De meetlat".** Hier stond een
+   eigen kopie van die getallen, en die liep binnen drie weken achter op de
+   echte — precies de fout die de alinea eronder zelf aankondigde. Twee
+   meetlatten die elkaar tegenspreken is erger dan één die verouderd is: dan
+   weet niemand meer welke de nullijn is. Dus: één bron, en dat is
+   `AGENTS.md`. Klopt een getal daar niet meer, meet opnieuw en werk het
+   dáár bij.
 
    Twee dingen die je anders verkeerd leest, allebei uitgelegd in `AGENTS.md`:
-   `npm run typecheck` geeft 18 in plaats van 3 omdat het twee configuraties
-   draait, en de drie rode tests zijn ratels tegen verval (`colourRule`,
-   `dodeCode`, `generateArchitectureManifest`) — vergelijk dus lijsten en geen
-   aantallen.
-
-   (Stond hier tot vandaag als 733 tests en 427/28, gemeten 9 sep, terwijl
-   `AGENTS.md` 2203 en 457/34 zei van 30 sep. Twee meetlatten die elkaar
-   tegenspreken is erger dan één die verouderd is: dan weet niemand meer welke
-   de nullijn is. Eén bron, en die staat in `AGENTS.md`.)
+   `npm run typecheck` draait twee configuraties en geeft daarom een ander
+   aantal dan `npx tsc --noEmit`, en de rode tests zijn ratels tegen verval
+   (`colourRule`, `dodeCode`, `generateArchitectureManifest`) — vergelijk dus
+   lijsten en geen aantallen.
 5. **Bewijs, geen aanname.** Een test die faalt zonder je wijziging, of een
    meting. "Het staat in de code" telt niet.
 
