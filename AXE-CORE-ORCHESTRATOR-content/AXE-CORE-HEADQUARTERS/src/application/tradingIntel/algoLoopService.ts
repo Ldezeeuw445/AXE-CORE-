@@ -21,7 +21,8 @@ import { runRoles, type RoleInputs } from '@/domain/tradingIntel/algoLoop/roles'
 import { mapRolesToSteps, withMonitorAndLearn, type StepVerdict } from '@/domain/tradingIntel/algoLoop/operatingLoop';
 import { compareToHold, type HoldComparison, type EquityPoint } from '@/domain/tradingIntel/algoLoop/paperMonitor';
 import { scanDrift, withLiveGap, referenceStats, type DriftAlarm } from '@/domain/tradingIntel/algoLoop/drift';
-import { emptyPipeline, recordRevision, retire, retireHoldoutFail, setWeight, type PipelineState } from '@/domain/tradingIntel/algoLoop/pipeline';
+import { emptyPipeline, mayRetune, recordRevision, retire, retireHoldoutFail, setWeight, type PipelineState } from '@/domain/tradingIntel/algoLoop/pipeline';
+import type { IdeaCard } from '@/domain/tradingIntel/algoLoop/ideaCard';
 import { addWarning } from '@/domain/tradingIntel/algoLoop/ideaCard';
 import {
   emptyCadence, due, fileNightly, proposeWeekly, decideWeekly, monthlyRank,
@@ -40,7 +41,7 @@ const KEY_LAST_RUN = 'axe_algo_loop_last_run';
 const BYTE_BUDGET = 48 * 1024;
 const INTERVAL_MS = 12 * 60 * 60 * 1000;
 
-export type LoopBlocker = 'no-bars' | 'too-short' | 'none';
+export type LoopBlocker = 'no-bars' | 'too-short' | 'holdout-retired' | 'none';
 
 export interface AlgoLoopSnapshot {
   journal: JournalState;
@@ -264,6 +265,16 @@ export async function runAlgoLoopNow(opts: {
     };
     return persist(snap);
   }
+  const idea = retunableIdea(snap);
+  if (!idea) {
+    snap.blocker = 'holdout-retired';
+    snap.blockerDetail = 'hold-out failed — idea is retired and is never retuned';
+    snap.lastCycle = {
+      verdict: null, why: null, reasons: [snap.blockerDetail],
+      promotedToPaper: null, refused: 'HOLD_OUT_RETIRED', at: new Date().toISOString(),
+    };
+    return persist(snap);
+  }
   const signal = signalFromStrategy(loaded.bars, strategy);
   const state = toState(snap);
   const result = runImprovementCycle(state, loaded.bars, signal, loaded.source === 'metaapi');
@@ -294,14 +305,12 @@ export async function runAlgoLoopNow(opts: {
   return persist(next);
 }
 
-function activeIdeaId(snap: AlgoLoopSnapshot): string | null {
-  return snap.pipeline.cards.find(c => c.stage !== 'retired' && c.stage !== 'parked')?.id
-    ?? snap.pipeline.cards[0]?.id
-    ?? null;
+function retunableIdea(snap: AlgoLoopSnapshot): IdeaCard | null {
+  return snap.pipeline.cards.find(c => mayRetune(c)) ?? null;
 }
 
 function applyCycleToDesk(snap: AlgoLoopSnapshot, result: CycleResult): AlgoLoopSnapshot {
-  const id = activeIdeaId(snap);
+  const id = retunableIdea(snap)?.id ?? null;
   if (!id) return snap;
   const at = new Date().toISOString();
   try {

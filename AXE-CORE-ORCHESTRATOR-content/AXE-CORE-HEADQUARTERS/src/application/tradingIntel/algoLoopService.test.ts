@@ -83,4 +83,29 @@ describe('algoLoopService fail-closed', () => {
     expect(unknown).toEqual(live);
     vi.mocked(loadSetting).mockImplementation(async (_k, fb) => fb);
   });
+
+  it('draait geen nieuwe cyclus op een idee dat de hold-out al faalde', async () => {
+    vi.mocked(loadSetting).mockImplementation(async (_k, fb) => {
+      if (_k !== 'axe_algo_loop_state') return fb;
+      return {
+        pipeline: {
+          nextId: 2,
+          cards: [{
+            id: 'Q-0001', title: 'retired', strategy: 'mean-reversion', instrument: 'XAUUSD',
+            hypothesis: 'x', rationale: { whoPays: 'a', whyPersist: 'b', whatWouldKill: 'c' },
+            expectedTradesPerYear: 120, warnings: [], revisions: [],
+            stage: 'retired', retiredReason: 'V6', holdoutFailed: true, weight: 1,
+            criteriaLock: null, log: [],
+          }],
+        },
+        journal: { nextId: 1, experiments: [], lessons: [] },
+      };
+    });
+    const snap = await runAlgoLoopNow({ bars: rising(280) });
+    expect(snap.blocker).toBe('holdout-retired');
+    expect(snap.lastCycle.refused).toBe('HOLD_OUT_RETIRED');
+    expect(snap.lastCycle.promotedToPaper).toBeNull();
+    expect(snap.journal.experiments).toHaveLength(0);
+    vi.mocked(loadSetting).mockImplementation(async (_k, fb) => fb);
+  });
 });
