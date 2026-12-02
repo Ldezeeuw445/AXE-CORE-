@@ -324,7 +324,10 @@ async function laadStoelen(): Promise<CodingSeat[]> {
       last_seen_at: s.last_seen_at, config_exists: s.config_exists,
     };
   });
-  return groepeerAbonnementen(rijen).kaarten.map((g) => g.stoel);
+  // Vaste accounts zonder login tellen mee als niet klaar (1 dec): anders zei
+  // Home "5/5 ready" terwijl Claude 4, Cursor 2 en de VPS-stoelen ontbraken.
+  const g = groepeerAbonnementen(rijen);
+  return [...g.kaarten, ...g.uitgelogd].map((x) => x.stoel);
 }
 
 async function laadVandaagTijdlijn() {

@@ -10,6 +10,8 @@ mod omzetten;
 #[cfg(desktop)]
 mod notchknoppen;
 mod gesture_lock;
+mod scherm_slot;
+mod ontgrendelen;
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -583,6 +585,15 @@ const SNELTOETS_ACCELERATOR: &str = "Alt+Space";
 #[cfg(desktop)]
 const SNELTOETS_EVENT: &str = "axe://sneltoets-mic";
 
+// ⌃⌥Y: vanuit elke app naar wat op Luka wacht. Deze twee namen staan ook in
+// src/domain/overlay/goedkeurSneltoets.ts; de frontend (useGoedkeurSneltoets)
+// opent bij dit event de notch op de approvals-tab. Dezelfde afspraak als bij
+// de mic hierboven: verandert er hier één, dan moet die daar mee.
+#[cfg(desktop)]
+const GOEDKEUR_SNELTOETS_ACCELERATOR: &str = "Control+Alt+KeyY";
+#[cfg(desktop)]
+const GOEDKEUR_SNELTOETS_EVENT: &str = "axe://sneltoets-goedkeuring";
+
 /// Toont het venster na de sneltoets, zonder de focus af te pakken waar dat kan.
 ///
 /// `show_main_window` hierboven zet er `set_focus()` bij, en daar is dat goed:
@@ -1041,6 +1052,12 @@ pub fn run() {
         gesture_lock::gesture_lock_load,
         gesture_lock::gesture_lock_save,
         gesture_lock::gesture_lock_clear,
+        scherm_slot::scherm_op_slot,
+        ontgrendelen::toegankelijkheid_toegestaan,
+        ontgrendelen::wachtwoord_bewaren,
+        ontgrendelen::wachtwoord_aanwezig,
+        ontgrendelen::wachtwoord_wissen,
+        ontgrendelen::ontgrendel_nu,
     ]);
     #[cfg(not(desktop))]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -1085,6 +1102,14 @@ pub fn run() {
         .plugin(gesture_lock::plugin())
         .setup(|app| {
             let handle = app.handle().clone();
+
+            /* Zit het scherm op slot? (1 dec 2026)
+               Een eigen draad die elke 1,5 s kijkt en alleen een verandering
+               meldt. Zonder deze meting wist AXE nergens dat het scherm
+               vergrendeld was, en dan kan "praten terwijl het op slot zit"
+               geen grens kennen: de webview zou niet weten wanneer hij hoort
+               te beperken. Zie scherm_slot.rs en domain/voice/opSlotBeleid.ts. */
+            scherm_slot::start(app.handle().clone());
 
             // ── Waarom de vervaging hier zit en niet in CSS ──────────────
             //
@@ -1201,6 +1226,10 @@ pub fn run() {
                 // Option heet op Windows en Linux Alt, en in Tauri heet hij
                 // overal Alt. Zelfde toets, andere naam op de kap.
                 let mic_sneltoets = Shortcut::new(Some(Modifiers::ALT), Code::Space);
+                // ⌃⌥Y: de goedkeuringen. Twee modifier-rijen tegelijk, want een
+                // losse ⌃Y of ⌥Y is in terminals en editors al bezet.
+                let goedkeur_sneltoets =
+                    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyY);
 
                 app.handle().plugin(
                     tauri_plugin_global_shortcut::Builder::new()
@@ -1209,13 +1238,25 @@ pub fn run() {
                             // dezelfde sneltoets twee keer -- ook bij loslaten --
                             // en zet de schakelaar zichzelf meteen weer terug,
                             // zodat je van de mic nooit meer dan een tik hoort.
-                            if shortcut != &mic_sneltoets
-                                || event.state() != ShortcutState::Pressed
-                            {
+                            if event.state() != ShortcutState::Pressed {
                                 return;
                             }
-                            toon_sneltoets_venster(app);
-                            let _ = app.emit(SNELTOETS_EVENT, SNELTOETS_ACCELERATOR);
+                            if shortcut == &mic_sneltoets {
+                                toon_sneltoets_venster(app);
+                                let _ = app.emit(SNELTOETS_EVENT, SNELTOETS_ACCELERATOR);
+                                return;
+                            }
+                            if shortcut == &goedkeur_sneltoets {
+                                // Bewust géén toon_sneltoets_venster: die toont
+                                // het hoofdvenster, en juist dat moet hier niet.
+                                // De goedkeuringen zitten in de notch; de
+                                // frontend (useGoedkeurSneltoets) opent die zelf,
+                                // zonder focus te pakken.
+                                let _ = app.emit(
+                                    GOEDKEUR_SNELTOETS_EVENT,
+                                    GOEDKEUR_SNELTOETS_ACCELERATOR,
+                                );
+                            }
                         })
                         .build(),
                 )?;
@@ -1227,6 +1268,13 @@ pub fn run() {
                 if let Err(err) = app.global_shortcut().register(mic_sneltoets) {
                     eprintln!(
                         "AXE global shortcut ({SNELTOETS_ACCELERATOR}) not registered: {err}"
+                    );
+                }
+                // Zelfde verhaal voor ⌃⌥Y: mislukt de registratie, dan werkt de
+                // rest van de app gewoon en ontbreken alleen deze vier toetsen.
+                if let Err(err) = app.global_shortcut().register(goedkeur_sneltoets) {
+                    eprintln!(
+                        "AXE global shortcut ({GOEDKEUR_SNELTOETS_ACCELERATOR}) not registered: {err}"
                     );
                 }
             }

@@ -35,7 +35,7 @@
  * architecture.test.ts bewaakt (en die hem bij de eerste versie van dit bestand
  * ook meteen ving).
  */
-export type AgentEngine = 'claude' | 'claude2' | 'claude3' | 'claude4' | 'codex' | 'codex2' | 'codex3' | 'cursor' | 'cursor2' | 'kimi' | 'opencode' | 'kilo' | 'agy';
+export type AgentEngine = 'claude' | 'claude2' | 'claude3' | 'claude4' | 'codex' | 'codex2' | 'codex3' | 'cursor' | 'cursor2' | 'opencode' | 'kilo' | 'agy' | 'kimi';
 
 /** De provider-id die deze weg kiest. */
 export const ABONNEMENT_PROVIDER = 'abonnement';
@@ -44,7 +44,7 @@ export const ABONNEMENT_PROVIDER = 'abonnement';
 export const ABONNEMENT_MODUS = 'plan' as const;
 
 /** Elke motor die er is. De code-editor mag ze alle drie. */
-export const ALLE_MOTOREN: readonly AgentEngine[] = ['claude', 'claude2', 'claude3', 'claude4', 'codex', 'codex2', 'codex3', 'cursor', 'cursor2', 'kimi', 'opencode', 'kilo', 'agy'] as const;
+export const ALLE_MOTOREN: readonly AgentEngine[] = ['claude', 'claude2', 'claude3', 'claude4', 'codex', 'codex2', 'codex3', 'cursor', 'cursor2', 'opencode', 'kilo', 'agy', 'kimi'] as const;
 
 /**
  * De motoren die de CHAT mag gebruiken: sinds 14 september alle vier.
@@ -56,7 +56,11 @@ export const ALLE_MOTOREN: readonly AgentEngine[] = ['claude', 'claude2', 'claud
  * `plan`, dus de belofte -- een vraag stellen herschrijft nooit iets -- geldt
  * voor Cursor net zo.
  */
-export const ABONNEMENT_MOTOREN: readonly AgentEngine[] = ALLE_MOTOREN;
+export const ABONNEMENT_MOTOREN: readonly AgentEngine[] = ALLE_MOTOREN.filter((m) => m !== 'kimi');
+// Kimi Code (1 dec 2026) staat er níet in: `kimi -p` keurt zelf alles goed en weigert
+// samen met --plan te starten (kimi.com/code/docs, kimi command). Er is dus geen
+// alleen-lezen chat-stand, en agent_runner weigert hem in plan-modus. Hij werkt wel
+// als stoel voor bouwwerk en als motor van een manager.
 
 /**
  * De motor voor wie niets gekozen heeft.

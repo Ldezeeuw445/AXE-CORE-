@@ -1,0 +1,95 @@
+/* ── FloatPet: het leven van de desktop-pet (2 dec) ─────────────────────────
+ * De vorm komt uit AxeGezicht; dit bestand is alleen het gedrag eromheen:
+ * de one-shot-acties in rust, het hupje als hij op Luka wacht, en de ballon.
+ * De duur van elke animatie staat ook in petVenster.ts (PET_ACTIE_MS) —
+ * verander je hier een duur, pas die daar ook aan, anders valt de klas weg
+ * terwijl de animatie nog loopt. */
+
+.axe-pet__gezicht {
+  will-change: transform;
+  transform-origin: 50% 62%;
+}
+
+.axe-pet__gezicht.axe-pet--draai { animation: axe-pet-draai 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
+.axe-pet__gezicht.axe-pet--wiebel { animation: axe-pet-wiebel 1.2s ease-in-out; }
+.axe-pet__gezicht.axe-pet--spring { animation: axe-pet-spring 0.75s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.axe-pet__gezicht.axe-pet--kijk { animation: axe-pet-kijk 1.4s ease-in-out; }
+
+@keyframes axe-pet-draai {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes axe-pet-wiebel {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-9deg); }
+  75% { transform: rotate(8deg); }
+}
+@keyframes axe-pet-spring {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-16px) scale(1.04); }
+}
+/* Kijken is bewust géén oogverplaatsing: het hele gezicht kantelt mee,
+   alsof hij zijn kopje scheef houdt. */
+@keyframes axe-pet-kijk {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  30% { transform: translateX(-10px) rotate(-4deg); }
+  65% { transform: translateX(10px) rotate(4deg); }
+}
+
+/* Wachten op Luka: een zacht hupje dat je uit je ooghoeken opmerkt. Minder
+   vaak dan ademen, anders wordt het zeuren. */
+.axe-pet[data-toestand='wacht'] .axe-pet__gezicht {
+  animation: axe-pet-wacht 3.2s ease-in-out infinite;
+}
+@keyframes axe-pet-wacht {
+  0%, 100% { transform: translateY(0); }
+  8% { transform: translateY(-7px); }
+  16% { transform: translateY(0); }
+  24% { transform: translateY(-4px); }
+  32% { transform: translateY(0); }
+}
+
+/* De ballon: dezelfde donkere huid als het rechtsklikmenu, witte tekst.
+   Geen gekleurde vulling (wet 10) — de toestand zegt het gezicht al. */
+.axe-pet__ballon {
+  position: absolute;
+  /* Het gezicht is ~150px gecentreerd in 220px: zijn bovenkant zit op ~35px
+     van de vensterrand, dus de ballon eindigt vlak daarboven. */
+  bottom: calc(100% - 28px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 200px;
+  padding: 7px 11px;
+  background: rgba(16, 19, 25, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.92);
+  font: 500 12px/1.35 Inter, system-ui, sans-serif;
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
+  z-index: 9;
+  animation: axe-pet-ballon 0.25s ease-out;
+}
+/* Het staartje van de ballon wijst naar het gezicht. */
+.axe-pet__ballon::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: rgba(16, 19, 25, 0.96);
+}
+@keyframes axe-pet-ballon {
+  from { opacity: 0; transform: translateX(-50%) translateY(4px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .axe-pet__gezicht,
+  .axe-pet[data-toestand='wacht'] .axe-pet__gezicht {
+    animation: none !important;
+  }
+  .axe-pet__ballon { animation: none; }
+}

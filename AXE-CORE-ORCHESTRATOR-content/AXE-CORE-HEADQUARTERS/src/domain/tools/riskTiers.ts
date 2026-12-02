@@ -108,7 +108,6 @@ export const TOOL_TIERS: Record<string, RiskTier> = {
   'terminal.install': 'write',
   'claude_code.run': 'write',
   'cursor.run': 'write',
-  'kimi.run': 'write',
   'codex.run': 'write',
   'memory.write': 'write',
   'pointer.click': 'write',

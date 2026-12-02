@@ -6,6 +6,8 @@
 import { useEffect, useState } from 'react';
 import { loadSetting } from '@/infrastructure/persistence/userSettingsService';
 import { isWakeZin, WAKE_SLEUTEL, wakeAanVan } from '@/domain/voice/luisterBeleid';
+import { magLuisterenOpSlot, OP_SLOT_SLEUTEL, opSlotAanVan } from '@/domain/voice/opSlotBeleid';
+import { opSchermStand, schermStand } from '@/infrastructure/gateways/schermSlot';
 import { useVoiceStore } from '@/presentation/store/voiceStore';
 import { magLuisteren } from '@/infrastructure/gateways/stemVloer';
 
@@ -49,12 +51,18 @@ export function isHoofdvenster(w: unknown = typeof window === 'undefined' ? unde
 
 export function useWakeWord() {
   const [aan, setAan] = useState(false);
+  /** Mag het wekwoord ook werken terwijl het scherm op slot zit? Standaard nee. */
+  const [opSlotAan, setOpSlotAan] = useState(false);
 
   useEffect(() => {
     void loadSetting(WAKE_SLEUTEL, false).then((v) => setAan(wakeAanVan(v)));
     const op = (e: Event) => setAan(wakeAanVan((e as CustomEvent<boolean>).detail));
     window.addEventListener(EVT, op);
     return () => window.removeEventListener(EVT, op);
+  }, []);
+
+  useEffect(() => {
+    void loadSetting(OP_SLOT_SLEUTEL, false).then((v) => setOpSlotAan(opSlotAanVan(v)));
   }, []);
 
   useEffect(() => {
@@ -92,17 +100,34 @@ export function useWakeWord() {
     let heeftFocus = typeof document !== 'undefined' ? document.hasFocus() : true;
     let wachtOpFocus = false;
     let losKoppelen: (() => void) | null = null;
+    /* Scherm op slot (1 dec): de focusregel hierboven zou het luisteren juist
+       dan uitzetten. Vergrendelt het scherm, dan verliest AXE de focus aan het
+       inlogvenster, stopt de herkenner, en hoort hij nooit meer iets -- terwijl
+       dít precies het geval is waarvoor Luka erom vroeg (Mac mini, geen
+       camera). Met een vergrendeld scherm is "een andere app staat vooraan"
+       geen waarheid meer: er KAN niets anders vooraan staan. Dus telt dan de
+       keuze van Luka in plaats van de focus. */
+    const magNuLuisteren = () =>
+      heeftFocus || magLuisterenOpSlot('wake', { aan: opSlotAan, wakeAan: aan, stand: schermStand() });
     const start = () => {
       if (stop || !aan) return;
-      if (!heeftFocus) { wachtOpFocus = true; return; }
+      if (!magNuLuisteren()) { wachtOpFocus = true; return; }
       wachtOpFocus = false;
       try { rec.start(); } catch { /* */ }
     };
     const zetFocus = (f: boolean) => {
       heeftFocus = f;
-      if (f && wachtOpFocus) start();
-      if (!f) { try { rec.stop(); } catch { /* */ } }
+      if (magNuLuisteren() && wachtOpFocus) start();
+      if (!magNuLuisteren()) { try { rec.stop(); } catch { /* */ } }
     };
+    /* Gaat het scherm op slot terwijl de herkenner net gestopt is, dan komt er
+       geen focusgebeurtenis meer om hem weer aan te zetten. Daarom ook op de
+       slotstand zelf reageren. */
+    const losSlot = opSchermStand(() => {
+      if (stop) return;
+      if (magNuLuisteren()) start();
+      else { try { rec.stop(); } catch { /* */ } }
+    });
     const opFocus = () => zetFocus(true);
     const opBlur = () => zetFocus(false);
     rec.onend = start;
@@ -123,7 +148,8 @@ export function useWakeWord() {
       window.removeEventListener('focus', opFocus);
       window.removeEventListener('blur', opBlur);
       losKoppelen?.();
+      losSlot();
       try { rec.stop(); } catch { /* */ }
     };
-  }, [aan]);
+  }, [aan, opSlotAan]);
 }

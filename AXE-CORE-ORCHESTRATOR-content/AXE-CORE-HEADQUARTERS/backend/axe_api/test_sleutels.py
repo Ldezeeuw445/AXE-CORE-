@@ -177,3 +177,100 @@ def test_dax_server_storing_is_geen_sleutelprobleem():
     over = sl.status([], NU, {}, dax=[{"id": "dax-trading-01", "status": "error", "last_error": "timeout"}])
     assert _key(over, "AXE Core", "dax-trading-01 login")["status"] == "broken"
     assert not any("dax-trading-01" in r for r in sl.problemen(over, "AXE Core"))
+
+
+# ── sleutel-proef (1 dec 2026): een echte aanvraag is het bewijs ────────────
+
+PROEF = {"checked_at": "2026-11-09T17:30:00+00:00", "keys": [
+    {"name": "TWELVEDATA_API_KEY", "provider": "twelvedata", "status": "refused", "http": 200},
+    {"name": "NEWSDATA_API_KEY", "provider": "newsdata", "status": "refused", "http": 401},
+    {"name": "FMP_API_KEY", "provider": "fmp", "status": "plan", "http": 403},
+    {"name": "MASSIVE_API_KEY", "provider": "polygon", "status": "rate_limited", "http": 429},
+    {"name": "FRED_API_KEY", "provider": "fred", "status": "works", "http": 200},
+    {"name": "FINNHUB_API_KEY", "provider": "finnhub", "status": "works", "http": 200},
+    {"name": "FINNHUB_API_KEY_2", "provider": "finnhub", "status": "rate_limited", "http": 429},
+]}
+EDGE = {"companion": frozenset({"TWELVEDATA_API_KEY", "NEWSDATA_API_KEY", "FMP_API_KEY", "MASSIVE_API_KEY",
+                                "FRED_API_KEY", "FINNHUB_API_KEY", "FINNHUB_API_KEY_2"})}
+
+
+def _engine(over, naam):
+    return next(k for k in _app(over, "Trading OS")["keys"] if k["name"] == naam and k["where"].startswith("Supabase"))
+
+
+def test_geweigerd_is_kapot_en_werkt_is_werkt():
+    over = sl.status([], NU, {}, edge=EDGE, proef=PROEF)
+    assert _engine(over, "TWELVEDATA_API_KEY")["status"] == "broken"
+    assert _engine(over, "NEWSDATA_API_KEY")["status"] == "broken"
+    assert "HTTP 401" in _engine(over, "NEWSDATA_API_KEY")["detail"]
+    assert _engine(over, "FRED_API_KEY")["status"] == "works"
+
+
+def test_limiet_en_plan_breken_de_statuslijst_niet_maar_worden_gemeld():
+    over = sl.status([], NU, {}, edge=EDGE, proef=PROEF)
+    fmp, massive = _engine(over, "FMP_API_KEY"), _engine(over, "MASSIVE_API_KEY")
+    assert fmp["status"] == "present" and "not on your plan" in fmp["warning"]
+    assert massive["status"] == "present" and "at its limit" in massive["warning"]
+    # FMP is niet meer "unused": engine-proxy gebruikt hem.
+    assert fmp["need"] != "unused"
+    finnhub = _engine(over, "FINNHUB_API_KEY")
+    assert finnhub["status"] == "works" and "FINNHUB_API_KEY_2" in finnhub["warning"]
+    regels = sl.problemen(over, "Trading OS")
+    assert any(r.startswith("TWELVEDATA_API_KEY broken") for r in regels)
+    assert any(r.startswith("NEWSDATA_API_KEY broken") for r in regels)
+    assert any(r.startswith("FMP_API_KEY limited") and "plan" in r for r in regels)
+    assert any(r.startswith("MASSIVE_API_KEY limited") for r in regels)
+    assert any(r.startswith("FINNHUB_API_KEY limited") for r in regels)
+    assert not any(r.startswith("FRED_API_KEY") for r in regels)
+    # Statussen blijven binnen de bekende lijst van de UI.
+    bekend = {"works", "present", "missing", "broken", "unseen", "optional", "unused"}
+    assert all(k["status"] in bekend for a in over["apps"] for k in a["keys"])
+
+
+def test_genummerde_edge_naam_telt_als_aanwezig():
+    over = sl.status([], NU, {}, edge={"companion": frozenset({"PERIGON_API_KEY_3"})})
+    assert _engine(over, "PERIGON_API_KEY")["status"] == "present"
+    assert _engine(over, "THENEWS_API_KEY")["status"] == "optional"
+
+
+def test_zonder_proef_blijft_het_oude_bewijs():
+    over = sl.status([], NU, {}, edge=EDGE)
+    assert _engine(over, "TWELVEDATA_API_KEY")["status"] == "present"
+    assert not any("limited" in r for r in sl.problemen(over, "Trading OS"))
+
+
+def test_proef_wordt_drie_uur_bewaard_en_fout_een_half_uur(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", GEHEIM)
+    sl._PROEF_CACHE.update(t=None, uitslag=None, geldig=sl.PROEF_GELDIG)
+    oproepen = []
+
+    def haal(url, headers):
+        oproepen.append(url)
+        assert GEHEIM not in url
+        return PROEF
+
+    assert sl._proef(NU, haal) == PROEF
+    assert sl._proef(NU + timedelta(hours=2, minutes=59), haal) == PROEF
+    assert len(oproepen) == 1
+    sl._proef(NU + timedelta(hours=3, minutes=1), haal)
+    assert len(oproepen) == 2
+
+    def stuk(url, headers):
+        oproepen.append(url)
+        raise OSError(f"kon niet {url}")
+
+    t = NU + timedelta(hours=7)
+    assert sl._proef(t, stuk) is None
+    assert sl._proef(t + timedelta(minutes=29), stuk) is None
+    assert len(oproepen) == 3
+    sl._PROEF_CACHE.update(t=None, uitslag=None, geldig=sl.PROEF_GELDIG)
+
+
+def test_twee_workers_met_een_andere_proeftijd_geven_hetzelfde_rapport():
+    """2 dec live: worker A proefde om 00:01, worker B om 00:20; met de tijd in
+    de tekst wisselde het rapport en kwam dezelfde melding vier keer."""
+    a = sl.problemen(sl.status([], NU, {}, edge=EDGE, proef=PROEF), "Trading OS")
+    b = sl.problemen(sl.status([], NU, {}, edge=EDGE, proef={**PROEF, "checked_at": "2026-11-09T17:49:00+00:00"}),
+                     "Trading OS")
+    assert a == b

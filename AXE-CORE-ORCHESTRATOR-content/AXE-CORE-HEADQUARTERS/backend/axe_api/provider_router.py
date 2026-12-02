@@ -22,10 +22,10 @@ from typing import Any, Callable
 log = logging.getLogger("axe_provider_router")
 
 KAART_PAD = Path(__file__).with_name("agent_tiers.json")
-SEAT_FAMILIES = ("claude", "codex", "cursor", "kimi")
+SEAT_FAMILIES = ("claude", "codex", "cursor")
 SEAT_VOLGORDE = (
     "claude2", "claude3", "claude4", "claude",
-    "codex", "codex2", "codex3", "cursor", "cursor2", "kimi",
+    "codex", "codex2", "codex3", "cursor", "cursor2",
 )
 HARTSLAG_STALE_S = 180
 WACHT_STANDAARD_S = 300
@@ -470,8 +470,6 @@ def stoel_tool(seat_id: str) -> str:
         return "codex.run"
     if fam == "cursor":
         return "cursor.run"
-    if fam == "kimi":
-        return "kimi.run"
     return "claude_code.run"
 
 
@@ -530,8 +528,7 @@ def stoel_model(seat_id: str, tier: int, model: str = "") -> str:
     fam = re.sub(r"\d+$", "", seat_id or "")
     if fam == "codex":
         return codex_cli_model(model)
-    if fam in ("cursor", "kimi"):
-        # Kimi: leeg = default_model uit ~/.kimi-code/config.toml (het abonnement kiest).
+    if fam == "cursor":
         return (model or "").strip()
     if (model or "").strip():
         return model.strip()
@@ -585,7 +582,6 @@ KETEN: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("codex3", "seat", "codex", ("CODEX3_HOME", "CODEX_BIN")),
     ("cursor", "seat", "cursor", ("CURSOR_BIN", "CURSOR_API_KEY")),
     ("cursor2", "seat", "cursor", ("CURSOR2_API_KEY", "CURSOR_BIN")),
-    ("kimi", "seat", "kimi", ("KIMI_BIN",)),
     ("xai", "grok", "xai", ("XAI_API_KEY", "GROK_API_KEY")),
     ("xai2", "grok", "xai", ("GROK2_API_KEY", "XAI2_API_KEY")),
     ("anthropic", "paid", "anthropic", ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")),

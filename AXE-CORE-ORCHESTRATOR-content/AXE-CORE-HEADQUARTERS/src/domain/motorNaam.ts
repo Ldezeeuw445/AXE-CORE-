@@ -11,15 +11,12 @@ export interface MotorStatus {
   nietGebruikt?: boolean;
   /** Ingelogd, maar de aanbieder wil het account eerst laten verifiëren (Antigravity). */
   moetVerifieren?: boolean;
-  /** Ingelogd, maar het account heeft geen plan dat deze CLI mag gebruiken (Kimi Code). */
-  ingelogdZonderPlan?: boolean;
 }
 
 export function motorNaam(vasteNaam: string, status?: MotorStatus | null): string {
   if (status?.moetVerifieren) {
     return status.account ? `${vasteNaam} · ${status.account} (verify account)` : `${vasteNaam} (verify account)`;
   }
-  if (status?.ingelogdZonderPlan) return `${vasteNaam} (no plan)`;
   if (status?.ingelogd === false) {
     return status.nietGebruikt ? `${vasteNaam} (not used)` : `${vasteNaam} (not logged in)`;
   }

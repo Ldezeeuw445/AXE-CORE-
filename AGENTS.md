@@ -209,10 +209,11 @@ weer meer zijn — kijk daar dus eerst of er iemand anders loopt.
 
 ```bash
 cd AXE-CORE-ORCHESTRATOR-content/AXE-CORE-HEADQUARTERS
-npx tsc --noEmit          # 3 fouten — voeg er geen toe. LET OP: niet hetzelfde
-                          # als `npm run typecheck`, zie hieronder
-npx vitest run            # 3245 tests, 430 bestanden; 1 staat al rood
-npm run lint              # poort t.o.v. eslint-baseline.json — faalt alleen op NIEUWE vondsten
+npx tsc --noEmit          # 0 fouten (1 dec) — houd het zo
+npm run typecheck         # 0 fouten (1 dec) — beide configuraties, zie hieronder
+npx vitest run            # 4027 tests, 547 bestanden; allemaal groen
+npm run lint              # poort t.o.v. eslint-baseline.json — faalt alleen op NIEUWE
+                          # vondsten, en staat nu al rood: 14 nieuw / 462 bekend
 npx eslint src            # volle backlog (~443 fouten, 34 waarschuwingen); na een echte fix: npm run lint:baseline
 python3 scripts/vps_sync.py check   # box en repo eens
 python3 scripts/bouwlijst_stand.py --check   # % klaar bovenaan BOUWLIJST klopt
@@ -222,43 +223,48 @@ In BOUWLIJST.md is `[x]` alleen klaar als het live staat én in het echt
 bewezen is; gebouwd maar niet live of niet bewezen is `[~]`. Het percentage
 bovenaan telt alleen `[x]` en wordt door het script gezet, nooit met de hand.
 
-**Deze getallen zijn een meetlat, geen wens** (gemeten 5 nov 2026 op
-`4e8cbe0`). Ze stonden lang op 733 en 427 terwijl het er 2203 en 457 waren, en
+**Deze getallen zijn een meetlat, geen wens** (gemeten 1 dec 2026 op
+`71001ac`). Ze stonden lang op 733 en 427 terwijl het er 2203 en 457 waren, en
 dan is "is het nog groen?" niet meer te beantwoorden: je ziet rood en weet niet
 of jij dat deed. Klopt een getal niet meer, meet opnieuw en werk het hier bij —
 een meetlat die achterloopt is erger dan geen meetlat.
+
+**`npm run lint` staat zelf al rood, en dat is geen opdracht aan jou.** 14
+vondsten buiten `eslint-baseline.json`, in code die er al stond:
+`SphereStage.tsx` (4), `KeysPerAppSection.tsx` (2), `GeldSlot.tsx`,
+`charts.ts` en nog zes. Ze gaan vrijwel allemaal over `react-hooks/purity` en
+`set-state-in-effect` — regels die strenger zijn geworden, niet code die
+veranderd is. Vergelijk dus ook hier lijsten en geen aantallen (`npm run lint
+2>&1 | grep ^src/`), vóór en ná je wijziging. Ruim ze op als je er toch zit,
+en laat de basis daarna krimpen met `npm run lint:baseline` — nooit groeien.
 
 Lint in de bouwlus (`npm run lint`) faalt alleen op vondsten die niet in
 `eslint-baseline.json` staan. De volle backlog blijft zichtbaar met
 `npx eslint src`. Na een echte fix krimpt de basis met `npm run lint:baseline`;
 groeien verbergt nieuwe fouten.
 
-### De twee typechecks zijn het oneens, en dat is geen detail
+### De twee typechecks
 
-`npx tsc --noEmit` geeft **3** fouten. `npm run typecheck` geeft er **18**,
-want dat script draait twee configuraties achter elkaar:
-`tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.json --noEmit`.
-
-Wie dit bestand volgt ziet dus 3 en denkt dat het klopt; wie het npm-script
-draait ziet 18 en denkt dat hij iets gebroken heeft. Beide zijn waar en geen
-van beide is het hele verhaal. De vijftien extra zitten vrijwel allemaal in
-testbestanden (`stuurAxeJobs.test.ts`, `goldOrb1amNy.test.ts`,
-`agentsTab.test.ts`, `deviceNotifyToken.test.ts`, `agentMemoryHek.test.ts`,
-`chatSlots.test.ts`) plus `goldOrb1amNy.ts` en `unistrokeRecognizer.ts`.
-
-Tot iemand die achttien opruimt: **noem altijd welk commando je draaide.**
-"Typecheck groen" zonder het commando erbij zegt niets.
+`npx tsc --noEmit` en `npm run typecheck` (dat draait `tsconfig.app.json` én
+`tsconfig.json`) gaven lang 6 en 22 fouten, vooral in testbestanden. Op 1 dec
+zijn ze allemaal bij de oorzaak opgelost (geen `@ts-ignore`): beide staan op
+**0**. Draai ze allebei; een nieuwe fout is dus altijd van jou. Noem bij
+"typecheck groen" welk commando je draaide.
 
 ### De rode test, bij naam
 
-Vergelijk lijsten en geen aantallen. Er staat er nog één rood op
-`orchestrator` (gemeten 5 nov). Het is een **ratel tegen verval**, geen bug:
+Vergelijk lijsten en geen aantallen. Op 1 dec 2026 staat er **geen enkele**
+rood: 529 bestanden, 3839 tests, allemaal groen. Ook `dodeCode.test.ts`, die
+hier sinds september stond.
 
-| Bestand | Wat hij zegt |
-|---|---|
-| `src/domain/dodeCode.test.ts` | twee exports zonder aanroeper: `managerNaam` (`domain/agents/bossRoute.ts`), `lintUitlegVan` (`domain/taken/taakFout.ts`) |
+Dat is geen reden om het vergelijken over te slaan. Het betekent alleen dat
+elke FAIL die je ziet van jou is:
 
-De negentien van 30 september zijn er één geworden.
+```bash
+npx vitest run 2>&1 | grep FAIL | sort -u
+```
+
+De negentien van 30 september waren er op 5 nov één geworden, en op 1 dec nul.
 `generateArchitectureManifest` is op 5 nov gerepareerd door de snapshot
 opnieuw te genereren met `AXE_WRITE_ARCHITECTURE=1`. `colourRule` stond op
 129 waar er 128 mochten en is op 5 nov groen gemaakt zoals het hoort: vier

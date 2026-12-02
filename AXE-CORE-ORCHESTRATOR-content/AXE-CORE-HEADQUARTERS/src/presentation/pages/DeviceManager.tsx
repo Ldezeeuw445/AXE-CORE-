@@ -22,6 +22,9 @@ import {
 } from '@/infrastructure/gateways/phoneBridgeService';
 import { A17_SCREEN } from '@/domain/phone/a17';
 import { LockScreenGlance } from '@/presentation/pages/LockScreen';
+import { PortalPaneel } from '@/presentation/pages/PortalPage';
+import { startSchermLus } from '@/domain/phone/schermLus';
+import { useIsWide } from '@/presentation/hooks/useIsWide';
 
 /** "Physical size: 1080x2340" → {w,h}. Valt terug op de A17-maat. */
 function parseSize(stdout: string | undefined): { w: number; h: number } {
@@ -68,7 +71,12 @@ export default function DeviceManager() {
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
   const [pkg, setPkg] = useState('');
+  // De lockscreen-glance haalt drie eigen bronnen op; die wachten tot het
+  // scherm van de telefoon er staat, anders vechten ze om dezelfde verbinding.
+  const [eersteScherm, setEersteScherm] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  // lg (1024) is waar toestel en bediening naast elkaar gaan staan.
+  const naastElkaar = useIsWide(1024);
 
   const pinned = isA17Model(device?.model);
 
@@ -81,8 +89,11 @@ export default function DeviceManager() {
       setDevice(a17);
       setIgnored(usable.filter(d => !isA17Model(d.model)));
       if (a17) {
-        const size = await phoneLook('screen_size', a17.serial).catch(() => null);
-        if (size?.stdout) setDims(parseSize(size.stdout));
+        // Niet afwachten: de maat komt naast het eerste scherm binnen, niet ervoor.
+        void phoneLook('screen_size', a17.serial).then(
+          (size) => { if (size?.stdout) setDims(parseSize(size.stdout)); },
+          () => undefined,
+        );
       }
       return a17;
     } catch (e) {
@@ -93,19 +104,21 @@ export default function DeviceManager() {
 
   /** Lees het scherm: de tikbare elementen, en (op een echt toestel) de foto. */
   const refreshScreen = useCallback(async (serial?: string) => {
+    // Foto en elementen tegelijk vragen, niet na elkaar: de foto is wat je
+    // eerst wilt zien en hoeft niet op uiautomator te wachten (2 dec).
+    const foto = isPhoneDemo()
+      ? Promise.resolve(null)
+      : phoneLook('screenshot', serial).then((shot) => { if (shot?.png) setPng(shot.png); }, () => null);
+    if (isPhoneDemo()) setPng(null);
     try {
       const dump = await phoneLook('ui_dump', serial);
       setElements(dump.elements ?? []);
-      if (!isPhoneDemo()) {
-        const shot = await phoneLook('screenshot', serial).catch(() => null);
-        if (shot?.png) setPng(shot.png);
-      } else {
-        setPng(null);
-      }
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
+    await foto;
+    setEersteScherm(true);
   }, []);
 
   // Bij openen en bij het omzetten van de demo-schakelaar: opnieuw verbinden.
@@ -118,12 +131,23 @@ export default function DeviceManager() {
     return () => { cancelled = true; };
   }, [demo, loadDevice, refreshScreen]);
 
-  // Kijken loopt vanzelf. Elke 1,5 s verversen zolang "Live" aanstaat.
+  // Kijken loopt vanzelf: 1,5 s ná elke ronde, nooit twee tegelijk, en niet
+  // als het venster verborgen is (zie domain/phone/schermLus.ts).
   useEffect(() => {
     if (!live || !device) return;
-    const id = setInterval(() => { void refreshScreen(device.serial); }, 1500);
-    return () => clearInterval(id);
+    return startSchermLus({
+      stap: () => refreshScreen(device.serial),
+      rustMs: 1500,
+      zichtbaar: () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
+    });
   }, [live, device, refreshScreen]);
+
+  // Geen toestel (geen brug): de glance hoeft niet op een scherm te wachten.
+  useEffect(() => {
+    if (eersteScherm) return;
+    const t = window.setTimeout(() => setEersteScherm(true), 2500);
+    return () => window.clearTimeout(t);
+  }, [eersteScherm]);
 
   /** Een tik/veeg/toets, en meteen daarna het scherm opnieuw lezen. */
   const act = useCallback(async (action: string, params: Record<string, unknown> = {}) => {
@@ -159,6 +183,16 @@ export default function DeviceManager() {
     setPng(null);
     setError(null);
   };
+
+  /* Portal (2 dec, Luka: "Portal erin"): foto, bestand of klembord naar de Mac,
+     zonder eerst naar een andere pagina. Eén keer gemount: breed rechts bovenaan,
+     smal (de Samsung zelf) boven het toestelbeeld -- anders scroll je eerst
+     langs een heel telefoonscherm voor je iets kunt gooien. */
+  const portal = (
+    <section className="rounded-[var(--radius,16px)] p-4" style={{ background: 'var(--surface-bg)', border: '1px solid var(--border-subtle)' }} data-axe-device-portal>
+      <PortalPaneel ingebed />
+    </section>
+  );
 
   return (
     <div className="axe-tabruimte axe-device-v3 flex min-h-0 flex-1 flex-col pt-4 sm:pt-5" data-axe-device="v3">
@@ -210,6 +244,7 @@ export default function DeviceManager() {
           scherm over de bediening trekken); vanaf lg staan ze naast elkaar.
           Dezelfde UI, alleen slim herschikt. */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-6 lg:grid lg:space-y-0 lg:gap-3 lg:[grid-template-columns:minmax(280px,360px)_1fr]">
+        {!naastElkaar && portal}
         {/* Toestelframe */}
         <div className="flex min-h-0 flex-col items-center">
           <div
@@ -265,6 +300,8 @@ export default function DeviceManager() {
 
         {/* Bediening + info */}
         <div className="flex min-h-0 flex-col gap-3">
+          {naastElkaar && portal}
+
           {/* Toestand */}
           <section className="rounded-[var(--radius,16px)] p-4" style={{ background: 'var(--surface-bg)', border: '1px solid var(--border-subtle)' }}>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px]">
@@ -357,7 +394,7 @@ export default function DeviceManager() {
 
           {/* Lock Screen — dezelfde glance als /lock, hier als preview + snelkoppeling. */}
           <section className="rounded-[var(--radius,16px)] p-4" style={{ background: 'var(--surface-bg)', border: '1px solid var(--border-subtle)' }}>
-            <LockScreenGlance />
+            {eersteScherm ? <LockScreenGlance /> : <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>Loading…</p>}
           </section>
         </div>
       </div>

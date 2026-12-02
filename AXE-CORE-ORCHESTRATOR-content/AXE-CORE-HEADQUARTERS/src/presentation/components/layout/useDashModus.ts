@@ -17,3 +17,31 @@ export function useDashModus(tab: string, aan = true) {
   }, [tab, aan]);
 }
 
+
+/**
+ * Elke pagina in compacte stand, behalve de Browser (Luka, 2 dec 2026).
+ *
+ * Sinds elke pagina op de plaat van het browservak ligt, zie je de onderrand
+ * van die plaat. Alleen de pagina's die zelf useDashModus aanriepen kregen de
+ * composer van één rij; de rest de grote met agentsbalk erboven. Gemeten:
+ * plaat 661 px op Tasks, 511 op Terminals, 468 op de Code-editor -- de rand
+ * sprong bij elke tab op en neer. De Browser houdt de grote composer: daar is
+ * hij de zoekbalk en de chat van de startpagina.
+ */
+export function paginaInCompacteStand(pad: string): boolean {
+  return !(pad === '/browser' || pad.startsWith('/browser/'));
+}
+
+/** Zet data-axe-dash voor de hele schil; een pagina met eigen useDashModus wint. */
+export function useCompacteStandPerPagina(pad: string) {
+  useEffect(() => {
+    const wortel = document.documentElement;
+    // Ouder-effecten lopen na die van de pagina: heeft de pagina al een eigen
+    // waarde gezet, dan blijft die staan.
+    if (paginaInCompacteStand(pad)) {
+      if (!wortel.dataset.axeDash) wortel.dataset.axeDash = 'pagina';
+    } else if (wortel.dataset.axeDash === 'pagina') {
+      delete wortel.dataset.axeDash;
+    }
+  }, [pad]);
+}

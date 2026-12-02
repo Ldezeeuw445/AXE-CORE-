@@ -174,6 +174,14 @@ function VpsHealthWidget() {
     let cancelled = false;
     // Meet de VPS de modelbox (checks.ollama_box), dan geldt dat; zie domain/modelboxStand.ts.
     let modelboxViaVps = false;
+    /* 29 nov: één gemiste meting (6 s time-out, bv. een overbelaste Mac) zette
+       de API-box en de MT5-bridge 30 s op OFFLINE terwijl de VPS gewoon
+       antwoordde. Nu: eerste misser = stand houden en na 5 s opnieuw meten;
+       pas bij twee missers op rij is het offline. */
+    let stratoMis = 0;
+    let agentsMis = 0;
+    const herhalingen: number[] = [];
+    const opnieuw = (fn: () => Promise<void>) => { herhalingen.push(window.setTimeout(() => { if (!cancelled) void fn(); }, 5_000)); };
 
     // Rechtstreeks: /health is openbaar en de VPS staat CORS toe vanaf
     // axeheadquarters.com. Zo meet deze regel de VPS en niets anders.
@@ -187,6 +195,7 @@ function VpsHealthWidget() {
         };
 
         if (cancelled) return;
+        stratoMis = 0;
         const ms = Math.round(performance.now() - t0);
         const box = modelboxUitHealth(health.checks?.ollama_box);
         modelboxViaVps = box !== null;
@@ -204,6 +213,7 @@ function VpsHealthWidget() {
         }
       } catch {
         if (cancelled) return;
+        if (++stratoMis < 2) { opnieuw(tickStrato); return; }
         setStrato({ status: 'offline', latencyMs: null, detail: 'unreachable' });
       }
     };
@@ -241,6 +251,7 @@ function VpsHealthWidget() {
       try {
         const res = await fetch(`${VPS_API_ORIGIN}/status/vps-agents`, { signal: AbortSignal.timeout(6000) });
         if (cancelled) return;
+        agentsMis = 0;
         const ms = Math.round(performance.now() - t0);
         if (!res.ok) {
           setGcp({ status: 'degraded', latencyMs: ms, detail: `HTTP ${res.status}` });
@@ -267,6 +278,7 @@ function VpsHealthWidget() {
         }
       } catch {
         if (cancelled) return;
+        if (++agentsMis < 2) { opnieuw(tickGcp); return; }
         setGcp({ status: 'offline', latencyMs: null, detail: 'unreachable' });
         setMt5({ status: 'offline', latencyMs: null, detail: 'API box unreachable — not measured' });
       }
@@ -294,6 +306,7 @@ function VpsHealthWidget() {
     return () => {
       cancelled = true;
       window.clearInterval(id);
+      herhalingen.forEach((t) => window.clearTimeout(t));
     };
   }, []);
 

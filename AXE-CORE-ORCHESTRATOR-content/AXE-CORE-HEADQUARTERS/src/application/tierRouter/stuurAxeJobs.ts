@@ -20,7 +20,7 @@ import type { TaakKluisInhoud } from '@/domain/obsidian/kluisBoom';
 import { isGrokManager } from '@/domain/agents/grokManagers';
 import { isCodingOpdracht, managerCodingMeta } from '@/domain/agents/bossRoute';
 
-interface JobStartInput {
+export interface JobStartInput {
   title: string;
   goal: string;
   requested_by?: string;
@@ -32,7 +32,7 @@ interface JobStartInput {
   metadata?: Record<string, unknown>;
 }
 
-interface JobStartResult {
+export interface JobStartResult {
   task: { id: string };
 }
 

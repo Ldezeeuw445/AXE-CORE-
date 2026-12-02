@@ -31,6 +31,15 @@ tauri-plugin-notification = "2"
 window-vibrancy = "0.5"
 cocoa = "0.26"
 objc = "0.2"
+# Het inlogwachtwoord in de Keychain, en niet in een bestand of in
+# localStorage. De crate praat met Security.framework, zodat het item in
+# Keychain Access zichtbaar en met de hand te verwijderen is -- een geheim dat
+# je niet kunt terugvinden kun je ook niet intrekken. Zie ontgrendelen.rs.
+security-framework = "3"
+# CGEvent: de toetsaanslagen naar het inlogvenster. core-graphics geeft een
+# veilige laag over de C-API; met de hand FFI'en zou hier betekenen dat een
+# fout in een pointer het wachtwoord in het verkeerde venster typt.
+core-graphics = "0.24"
 
 # De globale sneltoets (Option+Space) die de mic opent terwijl een ANDERE app
 # voorop staat. Bewust NIET bij de gewone dependencies: op Android en iOS

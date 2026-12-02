@@ -2,12 +2,13 @@
  * sphereDirector — application router for Living Display.
  * Flow: Memory → Router (this) → Workspace → Projection → Sphere
  */
-import { isSplineUrl } from '@/domain/sphere/scene3d';
+import { isScene3dId } from '@/domain/sphere/scene3d';
 import type { NormalizedAttachment } from '@/application/attachments/attachmentService';
 import type { ProjectionPayload, ProjectionMode, ProjectionSource } from '@/domain/sphere/projectionTypes';
 import { resolveChart } from '@/application/sphere/projectionResolvers/chartResolver';
 import { resolveImage, resolveShownContent, wantsShownContent } from '@/application/sphere/projectionResolvers/contentResolver';
 import { resolveMap } from '@/application/sphere/projectionResolvers/mapResolver';
+import { resolveScene3d, wantsScene3d } from '@/application/sphere/projectionResolvers/scene3dResolver';
 
 function id(): string {
   return `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -103,8 +104,12 @@ export function parseProjectMarker(text: string): ProjectionPayload | null {
     const mode = String(raw.mode || 'document') as ProjectionMode;
     const allowed: ProjectionMode[] = ['document', 'image', 'chart', 'map', 'code', 'media', 'html', 'scene3d'];
     if (!allowed.includes(mode)) return null;
-    // 26 nov: een 3D-scène alleen met een echt Spline-adres (url of mediaUrl).
-    if (mode === 'scene3d' && !isSplineUrl(raw.url ?? raw.mediaUrl)) return null;
+    // 2 dec: een 3D-scène is een van de eigen vaste scènes, bij id ("scene").
+    // Een adres (ook een oud Spline-adres) wordt geweigerd: wij tekenen ze zelf.
+    const sceneId = mode === 'scene3d'
+      ? (raw.scene ?? (typeof raw.data === 'object' && raw.data ? (raw.data as Record<string, unknown>).scene : undefined))
+      : undefined;
+    if (mode === 'scene3d' && !isScene3dId(sceneId)) return null;
     // Een voorbeeld zonder eigen tekst: de eerste ```html-blok in hetzelfde antwoord.
     const tekst = raw.text != null
       ? String(raw.text)
@@ -114,9 +119,11 @@ export function parseProjectMarker(text: string): ProjectionPayload | null {
       title: String(raw.title || 'Projection'),
       subtitle: raw.subtitle != null ? String(raw.subtitle) : undefined,
       text: tekst,
-      mediaUrl: raw.mediaUrl != null ? String(raw.mediaUrl) : mode === 'scene3d' && raw.url != null ? String(raw.url) : undefined,
+      mediaUrl: mode !== 'scene3d' && raw.mediaUrl != null ? String(raw.mediaUrl) : undefined,
       mime: raw.mime != null ? String(raw.mime) : undefined,
-      data: typeof raw.data === 'object' && raw.data ? (raw.data as Record<string, unknown>) : undefined,
+      data: mode === 'scene3d'
+        ? { scene: sceneId }
+        : typeof raw.data === 'object' && raw.data ? (raw.data as Record<string, unknown>) : undefined,
       source: 'tool',
     });
   } catch {
@@ -276,6 +283,15 @@ export async function directFromChat(input: {
   }
   if (attachments.length === 1 && !text.trim()) {
     return projectionFromAttachments(attachments, 'drop');
+  }
+
+  // Een vaste 3D-scène alleen als de vraag er echt om vraagt (1 dec,
+  // SPLINE-OPDRACHT punt 3). Staat vóór kaart/grafiek: "de wereldbol met de
+  // NorthSea-routes" bevat "routes" en zou anders een mislukte geocode worden.
+  // Null bij een ongepubliceerde scène is bewust: geen fallback die iets
+  // anders toont dan gevraagd.
+  if (wantsScene3d(text)) {
+    return resolveScene3d(text);
   }
 
   if (wantsSphereChart(text)) {

@@ -73,10 +73,32 @@ def _kort_env(env: str) -> str:
     return env.removesuffix("_API_KEY")
 
 
+def kimi_managers() -> set[str]:
+    """Welke managers Kimi (Moonshot, MOONSHOT_API_KEY) als eerste brein hebben.
+
+    1 dec 2026: Kimi kost per token, de rest van de keten is gratis. Daarom staat hij
+    niet stilletjes in elke keten, maar alleen bij de managers die Luka noemt in
+    AXE_MANAGER_KIMI ("projectsmgr,axon", of "*" voor allemaal). Oude DAX-botnamen
+    mogen ook: ze worden naar hun manager vertaald."""
+    import os
+    ruw = (os.environ.get("AXE_MANAGER_KIMI") or "").strip()
+    if not ruw:
+        return set()
+    if ruw == "*":
+        return set(MANAGERS)
+    return {_mi.normaliseer_manager(d.strip()) for d in ruw.split(",") if d.strip()}
+
+
 def sleutel_volgorde(agent: str) -> list[tuple[str, str]]:
     """(aanbieder, omgevingsnaam) in de volgorde waarin deze manager ze probeert. Alleen namen, nooit waarden."""
-    (or1, or2), (gq1, gq2) = MANAGER_SLEUTELS.get(_mi.normaliseer_manager(agent), MANAGER_SLEUTELS["axemanager"])
-    return [("openrouter", or1), ("openrouter", or2), ("groq", gq1), ("groq", gq2), ("ollama", "OLLAMA_PROXY_KEY")]
+    canon = _mi.normaliseer_manager(agent)
+    (or1, or2), (gq1, gq2) = MANAGER_SLEUTELS.get(canon, MANAGER_SLEUTELS["axemanager"])
+    rij = [("openrouter", or1), ("openrouter", or2), ("groq", gq1), ("groq", gq2), ("ollama", "OLLAMA_PROXY_KEY")]
+    if canon in kimi_managers():
+        # Eerst, want dit is een keuze: wie Kimi kiest wil Kimi horen, niet de gratis
+        # modellen. Zonder sleutel of bij een fout valt hij door naar de gewone keten.
+        rij.insert(0, ("kimi", "MOONSHOT_API_KEY"))
+    return rij
 
 
 def manager_keten(agent: str) -> list[Any]:
@@ -90,6 +112,10 @@ def manager_keten(agent: str) -> list[Any]:
                                         extra={"models": [OPENROUTER_GRATIS_MODEL, *OPENROUTER_GRATIS_RESERVE]}))
         elif basis == "ollama":
             uit.append(next(a for a in _llm.AANBIEDERS if a.naam == "ollama"))
+        elif basis == "kimi":
+            # Eén gedeelde Kimi-sleutel: de naam "kimi" zodat een 429 bij de ene manager
+            # ook de andere laat rusten -- het is hetzelfde account.
+            uit.append(next(a for a in _llm.AANBIEDERS if a.naam == "kimi"))
         else:
             uit.append(_llm.met_sleutel(basis, env, naam))
     return uit

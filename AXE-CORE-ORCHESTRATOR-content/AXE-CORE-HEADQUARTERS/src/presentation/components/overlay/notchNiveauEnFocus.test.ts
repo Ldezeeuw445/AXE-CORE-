@@ -66,7 +66,9 @@ describe('de notch blijft op niveau 25', () => {
 describe('AXE pakt de focus niet uit zichzelf', () => {
   it('de notch verschijnt zonder het toetsenbord over te nemen', () => {
     expect(zweef).toMatch(/focus:\s*type !== 'axe'/);
-    expect(zweef).toMatch(/if \(type !== 'axe'\) await bestaand\.setFocus\(\)/);
+    /* De pet volgt de notch-regel (nooit zelf focus), dus de guard mag er
+       `&& type !== 'pet'` bij hebben — de notch zelf blijft afgedekt. */
+    expect(zweef).toMatch(/if \(type !== 'axe'( && type !== 'pet')?\) await bestaand\.setFocus\(\)/);
   });
 
   it('de klapdetector toont het venster stil', () => {
@@ -90,9 +92,21 @@ describe('de notch klapt in tot een handvat (Luka, 6 nov)', () => {
   });
 
   it('dockTop gebruikt die maten als hij ingeklapt is', () => {
+    // De ternary (`handvat ? HANDVAT_HOOGTE`) is op 1 dec naar
+    // `domain/overlay/notchStand` gegaan toen de pil erbij kwam. De regel die
+    // deze wacht beschermt staat er nog en is nu zelf getoetst: het handvat
+    // wint van alles, en krijgt die twee maten. Zie `notchStand.test.ts`.
     const dock = floatAxe.slice(floatAxe.indexOf('async function dockTop'));
-    expect(dock).toMatch(/handvat \? HANDVAT_HOOGTE/);
-    expect(dock).toMatch(/handvat \? HANDVAT_BREEDTE/);
+    expect(dock).toContain('handvat,');
+    expect(dock).toContain('notchVenster(naar, m, peekAan)');
+  });
+
+  it('en het handvat wint van een peek, een hover en een open paneel', async () => {
+    const { notchStand, notchVenster } = await import('@/domain/overlay/notchStand');
+    const { HANDVAT_BREEDTE, HANDVAT_HOOGTE, notchMaten } = await import('@/domain/overlay/notchMaten');
+    expect(notchStand({ handvat: true, open: true, groot: true, peek: true, hover: true })).toBe('handvat');
+    expect(notchVenster('handvat', notchMaten(1440, 900)))
+      .toEqual({ b: HANDVAT_BREEDTE, h: HANDVAT_HOOGTE });
   });
 
   it('de strook heeft een inklapknop en FloatAxe toont dan alleen het handvat', () => {

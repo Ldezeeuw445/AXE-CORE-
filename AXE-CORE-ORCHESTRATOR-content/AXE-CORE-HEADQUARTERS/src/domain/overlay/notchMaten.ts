@@ -33,6 +33,30 @@ export const HANDVAT_BREEDTE = 180;
 export const HANDVAT_HOOGTE = 16;
 
 /**
+ * De pil: de notch in rust (Luka, 1 dec 2026 -- "de vorm en beweging, zoals
+ * Glance").
+ *
+ * Tot nu was de rusttoestand de hele strook: 80px hoog en minstens 900 breed,
+ * met vijf knoppen en een statuswoord, altijd. Dat is geen notch maar een
+ * balk, en een balk die altijd alles toont heeft geen rust -- er is geen
+ * verschil tussen "er gebeurt niets" en "er gebeurt iets".
+ *
+ * Daarom krimpt hij in rust naar de maat van een echte MacBook-notch (±200x32
+ * punten). Luka werkt op een iMac en een Mac mini, dus er is geen fysieke
+ * notch om omheen te zitten: de pil is er zelf een, bovenaan gecentreerd, met
+ * alleen het gezicht van AXE erin en een getal als er iets wacht.
+ *
+ * Hij rekt uit naar de strook bij drie dingen, in deze volgorde van
+ * betrouwbaarheid: er gebeurt iets (peek of goedkeuring), je klikt erop, of je
+ * gaat er met de muis op. Die drie staan er niet voor de sier. Een
+ * niet-focusable venster op niveau 25 krijgt niet op elke macOS-versie
+ * mouse-enter, dus hover mag nooit de enige uitweg zijn: dan zou een notch die
+ * niet opengaat de enige notch zijn die je hebt.
+ */
+export const PIL_BREEDTE = 190;
+export const PIL_HOOGTE = 34;
+
+/**
  * Compact open (Luka, 27 nov): "niet altijd zo groot als hij uitvouwt maar
  * net als op deze foto's". De strook (80) plus één kaart eronder. Groot
  * (`uitklapH`) gaat alleen open als hij erom vraagt; zie notchGrootte.ts.
@@ -55,6 +79,10 @@ const NOTCH_BREEDTE_DEEL = 0.46;
 export interface NotchMaten {
   /** Breedte van het venster. */
   b: number;
+  /** Breedte in rust: de pil. Altijd `PIL_BREEDTE`. */
+  pilB: number;
+  /** Hoogte in rust: de pil. Altijd `PIL_HOOGTE`. */
+  pilH: number;
   /** Hoogte ingeklapt — altijd `NOTCH_HOOGTE`. */
   inklapH: number;
   /** Hoogte compact open: de strook plus één kaart. De standaard. */
@@ -67,6 +95,8 @@ export function notchMaten(schermB: number, schermH: number): NotchMaten {
   const b = Math.max(NOTCH_MIN_BREEDTE, Math.round(schermB * NOTCH_BREEDTE_DEEL));
   return {
     b,
+    pilB: PIL_BREEDTE,
+    pilH: PIL_HOOGTE,
     inklapH: NOTCH_HOOGTE,
     compactH: NOTCH_COMPACT_HOOGTE,
     uitklapH: Math.max(Math.round(b * 0.7), Math.round(schermH * 0.42), 720),

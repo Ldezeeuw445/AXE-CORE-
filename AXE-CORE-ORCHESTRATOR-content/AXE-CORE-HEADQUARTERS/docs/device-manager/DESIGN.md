@@ -667,3 +667,110 @@ Schermen (elk dark+light):
 
 Regenereren: `node docs/device-manager/mockups/build.mjs && node docs/device-manager/mockups/shot.mjs`.
 Daarna Home-PNGs niet overschrijven — die komen uit `e2e/phone-a17/shots/`.
+
+
+---
+
+## 14. Ronde 2 — klikbaar ontwerp (Kimi, 2 dec 2026)
+
+Aanvulling op §1–§13, geen vervanging. Luka heeft elke ronde gezien en
+goedgekeurd (1–2 dec). Het klikbare prototype (React, 21 schermen op
+384×832) staat in Luka's Kimi-werkruimte, niet in de repo:
+`~/Documents/kimi/tasks/2026-12-01/21-02-30-3b9c351c/app` (`npm run dev`).
+Elke ronde is headless geverifieerd: 0 console-errors, 0 dode requests,
+0 px horizontale scroll op 375 px, schermen visueel bekeken.
+
+### Nagemeten tegen de echte app (geen aannames)
+
+- Agents heet **Managers**: `/agents` redirect naar `/managers`; "Wacht op
+  jou" is `/wacht`. Het ontwerp gebruikt die namen.
+- `/companion` bestaat echt — eigen scherm in de flow, geen "coming".
+- De More-launcher spiegelt `MEER_GROEPEN` uit `navRegistry.ts` (Work /
+  Build & control / System / Apps & business).
+
+### De 21 schermen
+
+| # | Scherm | Kern |
+|---|---|---|
+| 01 | Home | Orb in rust, zes agent-tegels, AXE-brief, composer; mic alleen op tik |
+| 02 | Devices | Vloot: build, achterstand in kleur, cpu/mem/disk, hartslag |
+| 03 | Device detail | Echte acties via core_tasks, tik-twee-keer bij gevaar |
+| 04 | Trading · Markets | Watchlist-first, read-only, nooit een order |
+| 05 | Trading · Chart | Candles, timeframes, SL/TP zien maar niet slepen |
+| 06 | AXE Companion | Account-pulse in seconden (route `/companion`) |
+| 07 | AXON Memory | Capture met één tik (notitie of camera) + recente lessen |
+| 08 | Managers + Wacht op jou | War room + approve/decline op 44px; intern akkoord |
+| 09 | More · launcher | Grid + zoeken, MEER_GROEPEN, pin max 4 naar de balk |
+| 10 | Apps · built in | 13 apps in de schil (zie hieronder), geen store |
+| 11 | App mode | App vult het scherm; alleen de AXE-pil als weg terug |
+| 12 | NorthSea | Pijplijn als fase-chips; draft-review, geen send |
+| 13 | Browser | Safari-chrome voor losse adressen; apps openen chromeless |
+| 14 | Drop · phone → Mac | Foto's/bestanden landen in AXE op de Mac; auto-drop; deel-menu |
+| 15 | On-device AI | Gemma 3 1B (bestaat) + voorstellen: offline-rij, zwevende pil, batterij-bewust |
+| 16 | Biometric gate | Eén sheet per gevaarlijke knop; fallback = toestellslot, nooit eigen pin |
+| 17 | Lock screen | Wacht-op-jou in de melding met Approve/Decline; live teller |
+| 18 | Launcher | De schil ís het beginscherm: klok, brief, widgets, app-grid, dock |
+| 19 | Walkie-talkie | Aan-/uitknop inhouden = praten boven elke app; loslaten stuurt |
+| 20 | Quick settings | AXE-tegels in de shade: mic, drop laatste foto, stil tot 08:00 |
+| 21 | Haptic language | Kort = klaar (90ms), dubbel = wacht op jou (70+70), lang = fout (420) |
+
+### Ingebouwde apps (de Play Store weigert login op een eigen device manager)
+
+- Eigen: Trading OS (tradingosapp.com), AXE Companion (axecompanion.com),
+  AXON Memory (app.axon-memory.com).
+- AI: Claude, ChatGPT, Grok, Kimi, Gemini.
+- Build & control: GitHub, Supabase, Cloudflare.
+- Markets: MetaTrader 5 via de MetaQuotes WebTerminal (broker-login, geen
+  install; de MT5-bridge loopt al als engine).
+- Tik = app mode (chromeless). Adresbalk is één tik verder via de pil.
+- Nieuwe apps voegt AXE toe op verzoek, nooit via een store.
+
+### Zes besluiten (roadmap 1–6, allemaal door Luka goedgekeurd)
+
+1. **Biometrie op wat verandert.** Kijken vrij; approve, restart en
+   update vragen de vinger. Eén gedeelde sheet. Geen vinger → het slot van
+   het toestel zelf, nooit een eigen AXE-pin (geen tweede geheim).
+2. **Meldingen met acties.** Wacht-op-jou op het vergrendelscherm,
+   Approve/Decline in de melding zelf. Approve blijft intern akkoord —
+   er wordt nooit iets verstuurd.
+3. **De launcher ís AXE Home.** De schil wordt de standaard-launcher;
+   er zit geen One UI-homescreen meer tussen.
+4. **Zijknop = walkie-talkie.** Inhouden = praten, loslaten = versturen,
+   boven élke app.
+5. **Quick-settings-tegels.** Alleen toevoegen (mic, drop, quiet), de
+   systeemtegels nooit herschikken.
+6. **Haptische taal.** Drie patronen, zodat het scherm in de zak blijft
+   tot het de moeite is.
+
+### Wat al echt bestaat (geen ontwerp meer)
+
+- On-device model: Gemma 3 1B via de `__AXE_ANDROID__`-bridge
+  (`infrastructure/gateways/onDeviceModel.ts`). ~6 s warm; antwoord
+  gelabeld "answered on this phone"; `LocalModel.kt` stript verzonnen
+  marktcijfers voordat tekst de WebView bereikt.
+- Camera → AXON via dezelfde bridge (`captureToMemoryOnDevice`).
+- Telefoon-push via ntfy / web push (SERVICE-MONITORING.md) — de pijp
+  waar scherm 17 de voorkant van is.
+
+### Nog te bouwen uit deze ronde
+
+**Gebouwd (2 dec, Kimi):** de ingebouwde Apps-lijst en app mode bleken al in
+de Android-schil te zitten (`apps/AppCatalog.kt`, `apps/WebAppActivity.kt`,
+eigen APPS-tab in de shell) — app mode is daar een 44px-balk met sluiten,
+reload en "open in browser" in plaats van een zwevende pil. Twee gaten
+dichtgezet in `axe-core-android` `409b710`: Trading OS opent nu echt
+(tradingosapp.com is live; hij stond op "Not deployed yet") en Gemini stond
+er niet in. De dertien uit dit ontwerp openen nu allemaal als web-app, met
+een test die rood was zonder de fix. APK (`assembleDebug`) gebouwd als
+bewijs; nog niet op de telefoon geïnstalleerd.
+
+| Onderdeel | Hangt aan |
+|---|---|
+| Drop (telefoon → Mac) | Bestaand kanaal VPS + Supabase; share-sheet-hook in de shell |
+| Lock-screen melding-acties | Bestaande push-pijp (ntfy / web push) |
+| Biometric gate | Android BiometricPrompt; één component voor alle acties |
+| Launcher-rol | `com.axecore.core` als HOME-intent |
+| Zijknop-PTT | Key-event in de shell → voiceStore (barge-in bestaat) |
+| Quick-settings-tegels | Android TileService, alleen eigen tegels |
+| Haptische patronen | Vibrator API; drie vaste patronen, instelbaar |
+| Offline-wachtrij + zwevende pil + batterij-bewust laden | Voorstellen op scherm 15, nog geen besluit |

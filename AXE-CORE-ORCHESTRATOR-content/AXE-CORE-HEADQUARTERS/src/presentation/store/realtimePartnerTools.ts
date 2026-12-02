@@ -23,6 +23,8 @@ import {
   lockscreenSnapshot, mcpHubLijst, mcpHubTest, mcpHubRoep,
 } from '@/infrastructure/gateways/axeCoreApiService';
 import type { RealtimeToolDef } from '@/infrastructure/gateways/openAiRealtimeVoice';
+import { magToolOpSlot, opSlotGeldt, opSlotWeigering } from '@/domain/voice/opSlotBeleid';
+import { schermStand } from '@/infrastructure/gateways/schermSlot';
 
 type Args = Record<string, unknown>;
 
@@ -36,6 +38,10 @@ function str(args: Args, key: string): string {
 
 /** De registertools die op dit moment echt kunnen draaien, als stemtools. */
 export function registerStemTools(): RealtimeToolDef[] {
+  // Scherm op slot: geef het model de lijst niet eens. Hem wel aanbieden en
+  // daarna weigeren is slechter dan het lijkt -- dan kondigt AXE hardop aan
+  // dat hij iets gaat doen en gebeurt er niets. Zie domain/voice/opSlotBeleid.
+  if (opSlotGeldt(schermStand())) return [];
   const beschikbaar = new Set(TOOL_RUNTIMES.filter(r => r.available()).map(r => r.id));
   return toolDefs()
     .filter(d => beschikbaar.has(d.name) && !EIGEN_STEMTOOL.has(d.name))
@@ -53,6 +59,15 @@ export function isRegisterTool(naam: string): boolean {
 
 /** Eén registertool, door dezelfde uitvoerder als de getypte chat. */
 export async function runRegisterTool(naam: string, args: Args): Promise<string> {
+  /* Twee sloten en niet één. Hierboven krijgt het model de lijst niet, maar
+     een sessie die al liep vóór het scherm op slot ging heeft de tools nog in
+     zijn geheugen en kan ze gewoon aanroepen. Dat is precies het geval dat
+     telt: Luka praat, loopt weg, het scherm gaat op slot, en iemand anders
+     staat bij het bureau. Het eerste slot bespaart het model werk; dit slot
+     is de grens. */
+  if (opSlotGeldt(schermStand()) && !magToolOpSlot(naam)) {
+    return JSON.stringify({ ok: false, result: opSlotWeigering(naam) });
+  }
   const r = await runToolCall(
     { id: `rt_${Date.now().toString(36)}`, name: naam, input: args },
     { requestApproval: requestActionApproval, record: e => recordEvent({ ...e, details: { ...e.details, via: 'voice' } }) },

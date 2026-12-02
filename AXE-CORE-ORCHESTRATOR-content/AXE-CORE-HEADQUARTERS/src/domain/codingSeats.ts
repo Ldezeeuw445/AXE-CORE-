@@ -10,7 +10,7 @@
  */
 import { isLimietFout, limietTijdstip, STANDAARD_KOELING_MS } from './gebruikslimiet';
 
-export type CodingProvider = 'claude' | 'codex' | 'cursor' | 'kimi' | 'openhands' | 'xai' | 'opencode' | 'kilo' | 'agy';
+export type CodingProvider = 'claude' | 'codex' | 'cursor' | 'openhands' | 'xai' | 'opencode' | 'kilo' | 'agy' | 'kimi';
 
 export interface CodingSeat {
   id: string;
@@ -185,16 +185,17 @@ export function machineLabel(machine: string | null | undefined): string {
   const laag = s.toLowerCase();
   if (laag.includes('imac')) return 'iMac';
   if (laag.includes('mini')) return 'Mac mini';
+  if (laag === 'vps') return 'VPS';
   return s;
 }
 
 function providerVanSeat(seatId: string, provider?: string | null): CodingProvider {
-  if (provider === 'claude' || provider === 'codex' || provider === 'cursor' || provider === 'kimi' || provider === 'openhands' || provider === 'xai' || provider === 'opencode' || provider === 'kilo' || provider === 'agy') {
+  if (provider === 'claude' || provider === 'codex' || provider === 'cursor' || provider === 'openhands' || provider === 'xai' || provider === 'opencode' || provider === 'kilo' || provider === 'agy' || provider === 'kimi') {
     return provider;
   }
   if (seatId.startsWith('codex')) return 'codex';
-  if (seatId.startsWith('cursor')) return 'cursor';
   if (seatId.startsWith('kimi')) return 'kimi';
+  if (seatId.startsWith('cursor')) return 'cursor';
   if (seatId.startsWith('openhands')) return 'openhands';
   if (seatId.startsWith('xai') || seatId.startsWith('grok')) return 'xai';
   return 'claude';
@@ -247,7 +248,108 @@ export type AbonnementGroep = {
   bruikbaarOp: string[];
   stoel: CodingSeat;
   nietGebruikt: boolean;
+  /** De hartslagrijen achter deze kaart (één per machine/stoel). */
+  rijen?: CodingSeat[];
+  /** Welk vast account (Claude 1, ChatGPT 2, ...) deze kaart is. */
+  vast?: VastAccount;
+  /** Alleen bij een vast account dat niet ingelogd is: waar de loginknop staat. */
+  loginOp?: VastAccount;
+  /** Waarom dit vaste account rood is (geen login, of hetzelfde account als een ander). */
+  reden?: string;
 };
+
+/**
+ * De abonnementen die Luka heeft, met de machine en de knop waar elk inlogt
+ * (1 dec 2026). Zelfde verdeling als `terminalSnelacties.ts`; de test
+ * `vasteAccounts.test.ts` houdt de twee gelijk.
+ *
+ * Waarom deze lijst bestaat: Home liet 3× Claude en 2× ChatGPT zien terwijl er
+ * 4 en 2 zijn, plus 2 Cursor en Kimi. Een stoel die nooit inlogde (claude4)
+ * werd "Not used" en een stoel die alleen in een hartslag van de VPS kon staan
+ * kwam nooit langs -- dus niemand zag dat er een login ontbrak. Een vast
+ * account zonder login is daarom een rode kaart met zijn knop, nooit weg.
+ *
+ * Seat-id's zijn per machine, geen accounts: `codex` op de VPS is ChatGPT 1,
+ * `codex` op de iMac is ChatGPT 2 (prive-login.sh codex ~/.codex).
+ */
+export type VastAccount = {
+  seat: string;
+  provider: CodingProvider;
+  naam: string;
+  /** machineLabel() van de machine waar hij hoort. */
+  machine: 'VPS' | 'Mac mini' | 'iMac';
+  /** TerminalHost-id van het vak met de knop. */
+  hostId: 'vps-strato' | 'mac-agents' | 'imac';
+  /** Het label van de knop in dat vak. */
+  knop: string;
+};
+
+export const VASTE_ACCOUNTS: readonly VastAccount[] = [
+  { seat: 'claude', provider: 'claude', naam: 'Claude 1', machine: 'VPS', hostId: 'vps-strato', knop: 'Claude login 1' },
+  { seat: 'claude2', provider: 'claude', naam: 'Claude 2', machine: 'Mac mini', hostId: 'mac-agents', knop: 'Claude login 2' },
+  { seat: 'claude3', provider: 'claude', naam: 'Claude 3', machine: 'iMac', hostId: 'imac', knop: 'Claude login 3' },
+  { seat: 'claude4', provider: 'claude', naam: 'Claude 4', machine: 'VPS', hostId: 'vps-strato', knop: 'Claude login 4' },
+  { seat: 'codex', provider: 'codex', naam: 'ChatGPT 1', machine: 'VPS', hostId: 'vps-strato', knop: 'Codex login 1' },
+  { seat: 'codex', provider: 'codex', naam: 'ChatGPT 2', machine: 'iMac', hostId: 'imac', knop: 'Codex login 2' },
+  { seat: 'cursor', provider: 'cursor', naam: 'Cursor 1', machine: 'VPS', hostId: 'vps-strato', knop: 'Cursor login 1' },
+  { seat: 'cursor2', provider: 'cursor', naam: 'Cursor 2', machine: 'Mac mini', hostId: 'mac-agents', knop: 'Cursor 2' },
+  { seat: 'kimi', provider: 'kimi', naam: 'Kimi', machine: 'VPS', hostId: 'vps-strato', knop: 'Kimi login' },
+];
+
+const VAK_NAAM: Record<VastAccount['hostId'], string> = {
+  'vps-strato': 'VPS API',
+  'mac-agents': 'Mac · agents',
+  imac: 'iMac',
+};
+
+/** "Terminals → VPS API → Claude login 4": waar Luka klikt. */
+export function loginPad(a: VastAccount): string {
+  return `Terminals → ${VAK_NAAM[a.hostId]} → ${a.knop}`;
+}
+
+/**
+ * Welke vaste accounts geen eigen, ingelogde stoel hebben.
+ *
+ * Een account telt als het op zijn eigen machine een stoel heeft met
+ * logged_in=true. Meldt die machine (nog) niets -- bv. een VPS-backend van vóór
+ * 1 dec -- dan telt een ingelogde rij van dezelfde stoel op een andere machine.
+ * Twee vaste accounts die op hetzelfde e-mailadres uitkomen zijn één account:
+ * de tweede is rood. Zo zag je dat cursor2 op de Mac mini zonder
+ * CURSOR2_API_KEY terugvalt op de gewone Cursor-login (1 dec).
+ */
+export function ontbrekendeAccounts(stoelen: CodingSeat[]): Array<{ account: VastAccount; reden: string; rij: CodingSeat | null }> {
+  return vasteToewijzing(stoelen).filter((t) => !t.ok).map(({ account, reden, rij }) => ({ account, reden: reden ?? '', rij }));
+}
+
+/** Per vast account: de rij die hem draagt, en of hij in orde is (zie ontbrekendeAccounts). */
+function vasteToewijzing(stoelen: CodingSeat[]): Array<{ account: VastAccount; ok: boolean; reden: string | null; rij: CodingSeat | null }> {
+  const zichtbaar = stoelen.filter((s) => !verbergStoel(s));
+  const gezien = new Map<string, string>();
+  const uit: Array<{ account: VastAccount; ok: boolean; reden: string | null; rij: CodingSeat | null }> = [];
+  for (const a of VASTE_ACCOUNTS) {
+    const vanStoel = zichtbaar.filter((s) => stoelSleutel(s) === a.seat);
+    const opMachine = vanStoel.filter((s) => machineLabel(s.machine) === a.machine);
+    // Terugval niet op de thuismachine van een ander account met dezelfde
+    // stoel: `codex` op de iMac is ChatGPT 2, nooit ChatGPT 1.
+    const vanAnder = new Set<string>(VASTE_ACCOUNTS.filter((b) => b !== a && b.seat === a.seat).map((b) => b.machine));
+    const kandidaten = opMachine.length ? opMachine : vanStoel.filter((s) => !vanAnder.has(machineLabel(s.machine)));
+    const ingelogd = kandidaten.filter((s) => s.logged_in === true);
+    const rij = winnendeStoel(ingelogd.length ? ingelogd : kandidaten);
+    if (!ingelogd.length) {
+      uit.push({ account: a, ok: false, rij, reden: `${a.naam} is not logged in on the ${a.machine}.` });
+      continue;
+    }
+    const sleutel = rij ? accountSleutel(rij) : null;
+    const eerder = sleutel ? gezien.get(sleutel) : undefined;
+    if (eerder) {
+      uit.push({ account: a, ok: false, rij, reden: `${a.naam} uses the same account as ${eerder}, so it adds no quota. Log in with its own account.` });
+      continue;
+    }
+    if (sleutel) gezien.set(sleutel, a.naam);
+    uit.push({ account: a, ok: true, rij, reden: null });
+  }
+  return uit;
+}
 
 /**
  * Eén kaart per account (e-mail/org + provider). Een restant-login in ~/.claude
@@ -255,7 +357,7 @@ export type AbonnementGroep = {
  * gaan in dezelfde groep. Machines waar logged_in=true staan onder "usable on".
  * config_exists=false verdwijnt. Nooit ingelogd en geen identiteit → 'not used'.
  */
-export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: AbonnementGroep[]; ongebruikt: AbonnementGroep[] } {
+export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: AbonnementGroep[]; ongebruikt: AbonnementGroep[]; uitgelogd: AbonnementGroep[] } {
   const zichtbaar = stoelen.filter((s) => s.provider !== 'xai' && !verbergStoel(s) && stoelSleutel(s));
   const groepen = new Map<string, CodingSeat[]>();
   const rest: CodingSeat[] = [];
@@ -319,6 +421,7 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
       bruikbaarOp,
       stoel: { ...win, id: sid, provider, email: echtOngebruikt ? null : getoondEmail, seat_id: sid },
       nietGebruikt: echtOngebruikt,
+      rijen,
     };
   };
 
@@ -341,7 +444,107 @@ export function groepeerAbonnementen(stoelen: CodingSeat[]): { kaarten: Abonneme
   };
   kaarten.sort(sorteer);
   ongebruikt.sort(sorteer);
-  return { kaarten, ongebruikt };
+
+  // Vaste accounts zonder eigen login: rode kaart met knop, niet "Not used".
+  const uitgelogd: AbonnementGroep[] = [];
+  const toewijzing = vasteToewijzing(stoelen.filter((s) => s.provider !== 'xai'));
+  // Een kaart die een vast account draagt heet zo ("Claude 1"), niet naar zijn map.
+  for (const t of toewijzing) {
+    if (!t.ok || !t.rij) continue;
+    const g = kaarten.find((k) => !k.vast && k.rijen?.includes(t.rij!));
+    if (g) g.vast = t.account;
+  }
+  const ontbreekt = toewijzing.filter((t) => !t.ok);
+  const weg = new Set<string>();
+  for (const { account: a, reden, rij } of ontbreekt) {
+    weg.add(a.seat);
+    const stoel: CodingSeat = {
+      id: a.seat,
+      seat_id: a.seat,
+      provider: a.provider,
+      label: a.naam,
+      email: null,
+      org_id: null,
+      machine: a.machine,
+      logged_in: false,
+      login_command: loginPad(a),
+      current_task: null,
+      rate_limited: false,
+      rate_limit_until: null,
+      last_limit_message: null,
+      remaining_note: '',
+      shared_quota_with: [],
+      last_seen_at: rij?.last_seen_at ?? null,
+      config_exists: true,
+      actie: loginPad(a),
+    };
+    uitgelogd.push({
+      key: `vast:${a.naam}`,
+      provider: a.provider,
+      email: null,
+      seatIds: [a.seat],
+      bruikbaarOp: [],
+      stoel,
+      nietGebruikt: false,
+      rijen: rij ? [rij] : [],
+      vast: a,
+      loginOp: a,
+      reden: reden ?? '',
+    });
+  }
+  // De lege map van een vast account is niet "not used": hij staat nu rood bij uitgelogd.
+  const nogOngebruikt = ongebruikt.filter((g) => !g.seatIds.some((id) => weg.has(id)));
+  // Een verlopen login (met e-mail) was al een rode accountkaart. Nu staat
+  // hetzelfde account rood bij uitgelogd, met de knop erbij: niet twee keer.
+  const nogKaarten = kaarten.filter((g) => !(
+    g.bruikbaarOp.length === 0 && g.stoel.logged_in !== true && g.seatIds.every((id) => weg.has(id))
+  ));
+  return { kaarten: nogKaarten, ongebruikt: nogOngebruikt, uitgelogd };
+}
+
+/**
+ * Alle kaarten in één vaste volgorde: eerst de vaste accounts (Claude 1-4,
+ * ChatGPT 1-2, Cursor 1-2, Kimi), rood of groen op hun eigen plek, daarna de
+ * rest (gratis CLI's). Luka 2 dec: "makkelijk zien waar het account staat" --
+ * dan moet Claude 3 altijd op dezelfde plek staan, niet afhankelijk van wie
+ * er toevallig rood is.
+ */
+export function accountVolgorde(g: { kaarten: AbonnementGroep[]; uitgelogd: AbonnementGroep[] }): AbonnementGroep[] {
+  const rang = (x: AbonnementGroep) => {
+    const i = x.vast ? VASTE_ACCOUNTS.indexOf(x.vast) : -1;
+    return i < 0 ? 100 : i;
+  };
+  return [...g.kaarten, ...g.uitgelogd]
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => rang(a.x) - rang(b.x) || a.i - b.i)
+    .map(({ x }) => x);
+}
+
+export type MachineStand = { machine: string; tekst: string; toon: 'ok' | 'bad' | 'muted' };
+
+/**
+ * Per machine waar dit account staat: ingelogd, uitgelogd of offline. De
+ * thuismachine van een vast account staat er altijd bij, ook als die nog
+ * niets meldt -- juist dan moet je zien waar hij hoort.
+ */
+export function accountMachines(g: AbonnementGroep, nu = Date.now()): MachineStand[] {
+  const perMachine = new Map<string, CodingSeat[]>();
+  for (const r of g.rijen ?? []) {
+    const m = machineLabel(r.machine);
+    perMachine.set(m, [...(perMachine.get(m) ?? []), r]);
+  }
+  if (g.vast && !perMachine.has(g.vast.machine)) perMachine.set(g.vast.machine, []);
+  const rang = (m: string) => (m === g.vast?.machine ? -1 : m === 'VPS' ? 0 : m === 'Mac mini' ? 1 : m === 'iMac' ? 2 : 3);
+  return [...perMachine.entries()]
+    .sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b))
+    .map(([machine, rijen]): MachineStand => {
+      if (!rijen.length) return { machine, tekst: 'not signed in', toon: 'bad' };
+      const vers = rijen.filter((r) => stoelIsVers(r.last_seen_at, nu));
+      if (vers.some((r) => r.logged_in === true)) return { machine, tekst: 'signed in', toon: 'ok' };
+      if (!vers.length) return { machine, tekst: 'offline', toon: 'muted' };
+      if (vers.some((r) => r.logged_in === false)) return { machine, tekst: 'signed out', toon: 'bad' };
+      return { machine, tekst: 'not checked', toon: 'muted' };
+    });
 }
 
 export function verbergStoel(stoel: Pick<CodingSeat, 'config_exists'>): boolean {
@@ -479,16 +682,6 @@ export function moetAccountVerifieren(stoel: Pick<CodingSeat, 'login_command' | 
   return stoel.logged_in !== true && /signed in, but google wants this account verified/i.test(stoel.login_command || '');
 }
 
-/**
- * Kimi is ingelogd, maar het account heeft geen Kimi Code-plan (29 nov gemeten: /usages
- * gaf {} en elke run 403 "does not have access to Kimi Code"). Geen login-probleem:
- * het plan moet aan. De worker zet dat in login_command, zie KIMI_GEEN_PLAN in
- * infra/computer-worker/codingSeats.mjs.
- */
-export function kimiZonderPlan(stoel: Pick<CodingSeat, 'login_command' | 'logged_in'>): boolean {
-  return stoel.logged_in !== true && /has no kimi code plan/i.test(stoel.login_command || '');
-}
-
 /** Wat Luka moet doen als de stoel niet bruikbaar is. Null = niets, hij draait. */
 export function watMoetLukaDoen(stoel: Pick<CodingSeat, 'provider' | 'id' | 'logged_in' | 'login_command' | 'machine' | 'rate_limited' | 'rate_limit_until' | 'config_exists' | 'seat_id' | 'actie' | 'email'>): string | null {
   if (stoel.actie) return stoel.actie;
@@ -505,9 +698,6 @@ export function watMoetLukaDoen(stoel: Pick<CodingSeat, 'provider' | 'id' | 'log
   }
   if (stoel.logged_in !== true) {
     if (sid === 'kilo' || sid === 'opencode') return null;
-    if (kimiZonderPlan(stoel)) {
-      return `Turn on a Kimi Code plan (Plus or higher) at kimi.com/code, then on ${machine}: kimi login`;
-    }
     if (sid === 'cursor2' || sid.startsWith('cursor') && sid !== 'cursor') {
       return `On ${machine}: bash scripts/zet_cursor2_sleutel.sh (Cursor key of your hotmail account)`;
     }

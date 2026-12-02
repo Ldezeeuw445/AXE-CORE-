@@ -26,6 +26,12 @@ import type { KeySlot } from '@/domain/providers';
 import { searchWorkspace, readWorkspaceFile, writeWorkspaceFile } from '@/infrastructure/persistence/workspaceFilesService';
 import { execCommand } from '@/infrastructure/gateways/axeCoreApiService';
 import { buildGlobalMemoryContext } from '@/infrastructure/persistence/globalMemoryService';
+import {
+  importKandidaten,
+  kiesVerwanteBestanden,
+  zoektermenUit,
+  type Trefferregel,
+} from '@/domain/codeStudio/contextKeuze';
 import { writeReflection } from '@/infrastructure/persistence/reflectionService';
 import { AXE_USER_ID } from '@/infrastructure/persistence/chatPersistence';
 import { ECOSYSTEM_CONTEXT } from '@/domain/prompts';
@@ -66,6 +72,15 @@ export interface AgentTurn {
   ranCommand: { command: string; output: string; exitCode: number | null; timedOut: boolean } | null;
   done: boolean;
   iteration: number;
+  /**
+   * Patches die NIET zijn toegepast, met de reden erbij.
+   *
+   * Optioneel omdat `CodeEditorPage` (CLAUDE-SESSIE 3) beurten rendert en niet
+   * hoort te breken op een veld dat hij nog niet kent. Tot die pagina het
+   * toont is het transcript hier de bron: `patches` zonder `appliedPatches`
+   * betekende eerst alleen "er ging iets mis", nooit wát.
+   */
+  overgeslagenPatches?: Array<{ patch: FilePatch; reden: string }>;
 }
 
 /* ─── System prompt ─────────────────────────────────────────────────────── */
@@ -116,19 +131,51 @@ async function gatherContext(
     filesRead.push(activeFile.path);
   }
 
+  /* Verwante bestanden, uit twee bronnen van aflopende zekerheid. De keuze
+     zelf staat in `domain/codeStudio/contextKeuze` — zuivere functies, zodat
+     hij te toetsen is tegen echte instructies in plaats van tegen een
+     screenshot. Wat hier stond: één zoekopdracht uit een regex op
+     CamelCase-namen, en als die niets vond uit de eerste VIER WOORDEN van de
+     instructie. "maak de knop in de statusbalk smaller" zocht dus letterlijk
+     op `maak de knop in`. */
+
+  // 1. De imports van het open bestand. Geen zoekopdracht nodig: wie
+  //    `notchMaten` binnenhaalt, heeft dat bestand vrijwel zeker nodig.
+  const alGelezen = new Set<string>(activeFile ? [activeFile.path] : []);
+  if (activeFile) {
+    let meegenomen = 0;
+    for (const kandidaat of importKandidaten(activeFile.path, activeFile.content)) {
+      if (meegenomen >= MAX_IMPORT_BESTANDEN) break;
+      if (alGelezen.has(kandidaat)) continue;
+      try {
+        const content = await readWorkspaceFile(kandidaat);
+        contextParts.push(`IMPORTED BY ACTIVE FILE: ${kandidaat}\n\`\`\`\n${content.slice(0, 3_000)}\n\`\`\``);
+        filesRead.push(kandidaat);
+        alGelezen.add(kandidaat);
+        meegenomen += 1;
+      } catch {
+        // Bestaat niet met deze extensie — dat is de normale uitkomst, want
+        // per import proberen we er meerdere.
+        alGelezen.add(kandidaat);
+      }
+    }
+  }
+
+  // 2. Zoeken op termen die ergens op lijken, en kiezen wie door de meeste
+  //    termen geraakt wordt.
   try {
-    const componentNames =
-      instruction.match(/\b[A-Z][a-zA-Z]{2,}(?:Page|Component|Hook|Service|Store|Panel|Modal|Card|Button|Form|Table|List|Header|Footer|Nav|Menu|Dialog|Drawer|Tab|Section|Layout|View|Sidebar|Bar|Toolbar)\b/g) || [];
-    const keywords = [...new Set(componentNames)].slice(0, 2);
-    const searchQuery = keywords.length > 0 ? keywords[0] : instruction.trim().split(/\s+/).slice(0, 4).join(' ');
+    const termen = zoektermenUit(instruction);
+    const treffers: Trefferregel[] = [];
+    for (const { term } of termen) {
+      const resultaten = await searchWorkspace(term, { maxResults: 20, glob: '*.{ts,tsx,js,jsx,css}' });
+      for (const r of resultaten) treffers.push({ file: r.file, term });
+    }
 
-    const results = await searchWorkspace(searchQuery, { maxResults: 10, glob: '*.{ts,tsx,js,jsx}' });
-    const relatedPaths = [...new Set(results.map(r => r.file))]
-      .filter(f => f !== activeFile?.path)
-      .filter(f => !f.includes('node_modules') && !f.includes('.git'))
-      .slice(0, 3);
-
-    for (const filePath of relatedPaths) {
+    const verwant = kiesVerwanteBestanden(treffers, {
+      uitsluiten: [...alGelezen],
+      max: MAX_VERWANTE_BESTANDEN,
+    });
+    for (const filePath of verwant) {
       try {
         const content = await readWorkspaceFile(filePath);
         contextParts.push(`RELATED FILE: ${filePath}\n\`\`\`\n${content.slice(0, 3_000)}\n\`\`\``);
@@ -217,9 +264,69 @@ export async function runLocalAgent(
 }
 
 /* ─── Apply a single patch to file content ──────────────────────────────── */
+export type PatchUitkomst =
+  | { ok: true; inhoud: string }
+  | { ok: false; reden: 'niet-gevonden' | 'meerdere-treffers'; treffers: number };
+
+/**
+ * Een patch toepassen, of eerlijk zeggen waarom niet.
+ *
+ * ## Waarom dit niet gewoon `content.replace(...)` is
+ *
+ * Dat stond er, en het is een stille bug. `String.prototype.replace` met een
+ * string als eerste argument vervangt **alleen de eerste treffer**, en er was
+ * geen enkele controle of de zoektekst vaker voorkwam. Stond hij twee keer,
+ * dan werd de bovenste gepatcht en meldde de lus succes.
+ *
+ * In déze codebase is dat geen theorie. Val 3 in `AGENTS.md`: `axe-look.css`
+ * is 2300 regels en dezelfde token staat er soms drie keer, honderden regels
+ * uit elkaar — precies het geval waarin "de eerste" bijna nooit de bedoelde
+ * is. Je ziet dan geen verschil in de app, terwijl het transcript zegt dat de
+ * wijziging is doorgevoerd.
+ *
+ * Twee treffers betekent dus niet "kies er een" maar "de vraag is niet
+ * eenduidig": het model moet meer context in `search` zetten. Daarom een
+ * uitkomst met een reden, en geen gok.
+ */
+export function pasPatchToe(content: string, patch: Pick<FilePatch, 'search' | 'replace'>): PatchUitkomst {
+  if (patch.search === '') return { ok: false, reden: 'niet-gevonden', treffers: 0 };
+
+  let treffers = 0;
+  let vanaf = content.indexOf(patch.search);
+  const eerste = vanaf;
+  while (vanaf !== -1) {
+    treffers += 1;
+    if (treffers > 1) break; // meer dan één is al genoeg om te weigeren
+    vanaf = content.indexOf(patch.search, vanaf + patch.search.length);
+  }
+
+  if (treffers === 0) return { ok: false, reden: 'niet-gevonden', treffers: 0 };
+  if (treffers > 1) return { ok: false, reden: 'meerdere-treffers', treffers };
+  return {
+    ok: true,
+    inhoud: content.slice(0, eerste) + patch.replace + content.slice(eerste + patch.search.length),
+  };
+}
+
+/**
+ * De oude vorm, voor wie alleen "gelukt of niet" wil weten.
+ *
+ * `CodeEditorPage` gebruikt deze op drie plekken en vangt `null` netjes af
+ * ("Patch no longer matches", een toast). Die blijven dus werken, en krijgen
+ * er gratis bij dat een dubbelzinnige patch nu óók wordt geweigerd in plaats
+ * van de verkeerde regel te raken. Hun melding zegt wel "not found" waar het
+ * nu ook "staat er twee keer" kan zijn; dat bestand is van CLAUDE-SESSIE 3.
+ */
 export function applyPatch(content: string, patch: Pick<FilePatch, 'search' | 'replace'>): string | null {
-  if (!content.includes(patch.search)) return null;
-  return content.replace(patch.search, patch.replace);
+  const uitkomst = pasPatchToe(content, patch);
+  return uitkomst.ok ? uitkomst.inhoud : null;
+}
+
+/** Waarom een patch niet is toegepast, in een regel die het model begrijpt. */
+export function patchRedenTekst(uitkomst: Extract<PatchUitkomst, { ok: false }>): string {
+  return uitkomst.reden === 'niet-gevonden'
+    ? 'de zoektekst staat niet in het bestand'
+    : `de zoektekst staat ${uitkomst.treffers}x in het bestand, dus het is niet eenduidig welke bedoeld is — zet er meer omliggende regels bij`;
 }
 
 /* ─── Plan — a short upfront outline before any turn executes, so the user
@@ -248,6 +355,50 @@ async function planTask(
 }
 
 /* ─── Mode 2: iterative agent loop (Agent Mode ON) ──────────────────────── */
+/**
+ * Hoe lang een commando van de agent mag duren, in seconden.
+ *
+ * Stond hard op 60. De lus draagt het model op zijn eigen werk te
+ * verifiëren met een typecheck, build of testrun — en op déze repo duurt
+ * `npx vitest run` ongeveer 90 seconden (gemeten 8 nov 2026: 89,8 s voor
+ * 3266 tests in 432 bestanden). De verificatiestap liep dus per definitie af
+ * op het project waarin hij woont, en een afgelopen commando leest voor het
+ * model als een kapotte build.
+ *
+ * 300 is geen gok: het is ruim drie keer de eigen suite, zodat een trage
+ * machine of een koude cache er ook binnen valt. Een echt hangend commando
+ * kost nu dus maximaal vijf minuten; de Stop-knop (`opts.signal`) blijft de
+ * weg eruit.
+ */
+/** Hoeveel van de imports van het open bestand meegaan. */
+const MAX_IMPORT_BESTANDEN = 3;
+
+/** Hoeveel gezochte bestanden daarnaast meegaan. */
+const MAX_VERWANTE_BESTANDEN = 3;
+
+export const COMMANDO_LIMIET_S = 300;
+
+/** Hoeveel tekens uitvoer het model terugkrijgt. */
+const UITVOER_MAX = 4000;
+
+/**
+ * Het EINDE van de uitvoer, niet het begin.
+ *
+ * Hier stond `.slice(0, 4000)`. Bij precies de commando's waarvoor dit
+ * bedoeld is — een testrun, een typecheck — staan de eerste 4000 tekens vol
+ * met banner en voortgang, en staan de fouten onderaan. Het model kreeg dus
+ * de ruis en niet het probleem.
+ */
+export function laatsteUitvoer(ruw: string, max = UITVOER_MAX): string {
+  const tekst = ruw.trim();
+  if (tekst.length <= max) return tekst;
+  const staart = tekst.slice(tekst.length - max);
+  // Op een regelgrens afknippen leest beter dan midden in een stacktrace.
+  const na = staart.indexOf('\n');
+  const net = na > 0 && na < 200 ? staart.slice(na + 1) : staart;
+  return `[… ${tekst.length - net.length} tekens eerder weggelaten …]\n${net}`;
+}
+
 export interface AgentLoopOptions {
   /** Workspace-relative folder to run commands in, e.g. "my-repo". Empty
    *  string runs at the workspace root. */
@@ -265,6 +416,8 @@ export interface AgentLoopOptions {
   onPlan?: (steps: string[]) => void;
   /** Abort the loop early (e.g. a user-pressed Stop button). */
   signal?: AbortSignal;
+  /** Tijdslimiet per commando in seconden; standaard `COMMANDO_LIMIET_S`. */
+  commandoLimietSeconden?: number;
 }
 
 export async function runAgentLoop(
@@ -312,24 +465,37 @@ export async function runAgentLoop(
     // Agent Mode on. Every attempt (success or failure) is recorded so the
     // transcript never silently drops a change.
     const appliedPatches: FilePatch[] = [];
+    const overgeslagenPatches: Array<{ patch: FilePatch; reden: string }> = [];
     for (const patch of result.patches) {
       try {
         const current = await readWorkspaceFile(patch.file);
-        const next = applyPatch(current, patch);
-        if (next === null) continue; // search string not found — skip, don't fabricate success
-        await writeWorkspaceFile(patch.file, next);
+        const uitkomst = pasPatchToe(current, patch);
+        if (!uitkomst.ok) {
+          // Hier stond een kale `continue`. Een overgeslagen patch verdween
+          // daarmee geruisloos: het model dacht dat zijn wijziging stond en
+          // bouwde erop verder, en in het transcript was alleen te zien dat
+          // hij ontbrak — niet waaróm.
+          overgeslagenPatches.push({ patch, reden: patchRedenTekst(uitkomst) });
+          continue;
+        }
+        await writeWorkspaceFile(patch.file, uitkomst.inhoud);
         appliedPatches.push(patch);
-      } catch { /* unreadable/unwritable file — skip, reflected by omission from appliedPatches */ }
+      } catch (e) {
+        overgeslagenPatches.push({
+          patch,
+          reden: `het bestand kon niet gelezen of geschreven worden (${e instanceof Error ? e.message : String(e)})`,
+        });
+      }
     }
 
     let ranCommand: AgentTurn['ranCommand'] = null;
     if (result.run && !opts.signal?.aborted) {
       const cwd = opts.workspaceRoot ? `cd ${JSON.stringify(opts.workspaceRoot)} && ` : '';
       try {
-        const execResult = await execCommand(`${cwd}${result.run}`, 60);
+        const execResult = await execCommand(`${cwd}${result.run}`, opts.commandoLimietSeconden ?? COMMANDO_LIMIET_S);
         ranCommand = {
           command: result.run,
-          output: `${execResult.stdout}${execResult.stderr}`.trim().slice(0, 4000),
+          output: laatsteUitvoer(`${execResult.stdout}${execResult.stderr}`),
           exitCode: execResult.exit_code,
           timedOut: execResult.timed_out,
         };
@@ -344,18 +510,38 @@ export async function runAgentLoop(
       appliedPatches,
       filesRead: iteration === 1 ? filesRead : [],
       ranCommand,
-      done: result.done && !result.run,
+      // Een beurt waarin een patch is overgeslagen is niet af, ook niet als
+      // het model dat zelf denkt: er staat dan iets anders in het bestand dan
+      // waar de volgende stap van uitgaat.
+      done: result.done && !result.run && overgeslagenPatches.length === 0,
       iteration,
+      overgeslagenPatches,
     };
     turns.push(turn);
     opts.onTurn?.(turn);
 
     if (turn.done) break;
-    if (!ranCommand) break; // nothing more to react to and not done — stop rather than loop blindly
+    // Niets om op te reageren EN niets overgeslagen: dan heeft doorgaan geen
+    // zin. Zijn er patches overgeslagen, dan is er juist wél iets te melden,
+    // en dat was precies wat hier verdween.
+    if (!ranCommand && overgeslagenPatches.length === 0) break;
 
+    const terugkoppeling: string[] = [];
+    if (overgeslagenPatches.length > 0) {
+      terugkoppeling.push(
+        `These patches were NOT applied:\n${overgeslagenPatches
+          .map(({ patch, reden }) => `- ${patch.file}: ${reden}`)
+          .join('\n')}\nThe file on disk is unchanged for those. Re-read the file if you need to and send a patch whose "search" appears exactly once.`,
+      );
+    }
+    if (ranCommand) {
+      terugkoppeling.push(
+        `Command result for \`${ranCommand.command}\` (exit code ${ranCommand.exitCode ?? 'null'}${ranCommand.timedOut ? ', TIMED OUT' : ''}):\n\`\`\`\n${ranCommand.output || '(no output)'}\n\`\`\``,
+      );
+    }
     messages.push({
       role: 'user',
-      content: `Command result for \`${ranCommand.command}\` (exit code ${ranCommand.exitCode ?? 'null'}${ranCommand.timedOut ? ', TIMED OUT' : ''}):\n\`\`\`\n${ranCommand.output || '(no output)'}\n\`\`\`\nRespond with ONLY the next JSON object — fix any real error shown above, or set "done": true if this confirms the task is complete.`,
+      content: `${terugkoppeling.join('\n\n')}\n\nRespond with ONLY the next JSON object — fix any real problem shown above, or set "done": true if this confirms the task is complete.`,
     });
   }
 

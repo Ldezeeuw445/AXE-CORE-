@@ -123,10 +123,10 @@ def test_lege_run_alleen_in_geheugen_niet_als_taak():
     assert "core_approvals" not in db.rijen
 
 
-def test_ja_notice_schrijft_pending_approval_en_een_notification():
-    """A17 + PWA lezen dezelfde rij: /approvals (select *) en core_notifications."""
-    from goedkeuring_melding import LUKA_USER_ID, heeft_a17_velden
-
+def test_ja_notice_maakt_geen_lege_axe_goedkeuring_meer():
+    """1 dec: de deal-vraag staat al als deal-taak in de desk (en in "Wacht op jou");
+    een ja daar landt echt. De AXE-kopie (northsea_notice) deed niets: 182x ja, 0x
+    geland. Nu: geen kopie, geen taak, geen melding -- wel het geheugen."""
     db = _Db()
     data = {
         "notices": [{
@@ -139,35 +139,8 @@ def test_ja_notice_schrijft_pending_approval_en_een_notification():
         "sent": 0,
     }
     uit = schrijf_zichtbaar(db, "operations_sweep", data)
-    assert uit["taken"] == 1
-    taak = db.rijen["core_tasks"][0]
-    approvals = db.rijen["core_approvals"]
-    meldingen = db.rijen["core_notifications"]
-    assert len(approvals) == 1
-    assert len(meldingen) == 1
-    vraag = approvals[0]
-    assert vraag["task_id"] == taak["id"]
-    assert vraag["kind"] == "northsea_notice"
-    assert vraag["status"] == "pending"
-    assert heeft_a17_velden(vraag)
-    assert meldingen[0]["recipient"] == LUKA_USER_ID
-    assert vraag.get("metadata", {}).get("deal_code") == "DEAL-001"
-
-
-def test_tweede_ja_notice_zelfde_deal_maakt_geen_tweede_vraag():
-    db = _Db()
-    data = {
-        "notices": [{
-            "soort": "ja",
-            "titel": "Yes needed: DEAL-002 — Copper",
-            "tekst": "What yes does: review.",
-            "akkoord_nodig": True,
-            "deal_code": "DEAL-002",
-            "deal_id": "opp-2",
-        }],
-        "sent": 0,
-    }
-    schrijf_zichtbaar(db, "operations_sweep", data)
-    schrijf_zichtbaar(db, "operations_sweep", data)
-    assert len(db.rijen["core_approvals"]) == 1
-    assert len(db.rijen["core_tasks"]) == 1
+    assert uit["taken"] == 0
+    assert "core_approvals" not in db.rijen
+    assert "core_tasks" not in db.rijen
+    assert "core_notifications" not in db.rijen
+    assert db.rijen["rag_memories"][0]["category"] == "northsea_desk"

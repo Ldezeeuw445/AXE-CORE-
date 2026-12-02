@@ -60,13 +60,15 @@ const REPO_MAC = '~/AXE-CORE-/AXE-CORE-ORCHESTRATOR-content/AXE-CORE-HEADQUARTER
  * Eén account hoort op één machine: hetzelfde account op twee machines geeft geen
  * extra limiet, ze trekken samen aan dezelfde. De verdeling:
  *
- *   VPS API   Claude 1 (205@gmail), Codex 1 (support@), Cursor 1 (4@gmail), OpenCode, Kilo -- altijd aan
+ *   VPS API   Claude 1 (205@gmail), Claude 4, Codex 1 (support@), Cursor 1 (4@gmail), Kimi, OpenCode, Kilo -- altijd aan
  *   Mac mini  Claude 2 (4@gmail), Cursor 2 (hotmail), Google Antigravity -- wat een Mac met scherm nodig heeft
  *   iMac      Claude 3 (support@), Codex 2 (hotmail) -- voor wat Luka zelf doet
  *
- * Luka heeft 3 Claude-, 2 ChatGPT- en 2 Cursor-accounts (21 nov). Een vierde Claude
- * of derde Codex bestaat niet; die knoppen zijn weg. De mailhint in elke uitleg is
- * het account waarmee die knop echt ingelogd is.
+ * Luka heeft 4 Claude-, 2 ChatGPT- en 2 Cursor-accounts en Kimi (1 dec; op 21 nov
+ * waren het er 3 Claude). Claude 4 staat op de VPS in ~/.claude-vierde (stoel
+ * claude4). Een derde Codex bestaat niet. De mailhint in elke uitleg is het
+ * account waarmee die knop echt ingelogd is. `VASTE_ACCOUNTS` in codingSeats.ts
+ * noemt per account deze knop; vasteAccounts.test.ts houdt ze gelijk.
  *
  * De vier "Mac · ..."-vakken zijn de Mac waarop AXE CORE draait. Op de iMac is dat
  * dus de iMac. Daarom controleert elke Mac-knop zelf op welke machine hij staat:
@@ -84,7 +86,7 @@ export const alleenImac = (cmd: string) =>
 
 const WELKE_AGENTS: Snelactie = {
   label: 'Which agents',
-  cmd: 'for b in claude codex cursor-agent kimi opencode kilo agy; do printf "%-13s %s\\n" "$b" "$(command -v $b || echo MISSING)"; done',
+  cmd: 'for b in claude codex cursor-agent opencode kilo agy kimi; do printf "%-13s %s\\n" "$b" "$(command -v $b || echo MISSING)"; done',
   uitleg: 'Which code CLIs are on this machine',
   groep: 'agents',
   leestAlleen: true,
@@ -96,7 +98,7 @@ const SLEUTELS = (cd: string): Snelactie => ({
   // in zijn omgeving vindt authenticeert daarmee in plaats van met je
   // abonnement -- en dan betaalt de gemeterde API terwijl er in de logs niets
   // verandert. Dit laat zien of dat risico er is.
-  cmd: `${cd} && for k in ANTHROPIC_API_KEY OPENAI_API_KEY OPENAI_BASE_URL ANTHROPIC_AUTH_TOKEN; do printf "%-22s %s\\n" "$k" "$([ -n "\${!k}" ] && echo SET || echo empty)"; done`,
+  cmd: `${cd} && for k in ANTHROPIC_API_KEY OPENAI_API_KEY OPENAI_BASE_URL ANTHROPIC_AUTH_TOKEN MOONSHOT_API_KEY KIMI_API_KEY; do printf "%-22s %s\\n" "$k" "$([ -n "\${!k}" ] && echo SET || echo empty)"; done`,
   uitleg: 'Is there an API key in the environment? It wins over your subscription',
   groep: 'agents',
   leestAlleen: true,
@@ -127,13 +129,6 @@ const MAC_MINI_LOGINS = (repo: string): Snelactie[] => [
     label: 'Google Antigravity',
     cmd: alleenMacMini(`cd ${repo} && agy`),
     uitleg: 'Start Antigravity on the Mac mini; sign in with your Google account',
-    groep: 'agents',
-  },
-  {
-    // Device-code login: de CLI toont een link + code, Luka bevestigt in zijn browser.
-    label: 'Kimi login',
-    cmd: alleenMacMini('PATH="$HOME/.kimi-code/bin:$PATH" kimi login'),
-    uitleg: 'Kimi Code subscription, on the Mac mini: open the link it shows and confirm with your Kimi account',
     groep: 'agents',
   },
   SLEUTELS(`cd ${repo}`),
@@ -187,6 +182,14 @@ const VPS_LOGINS = (repo: string): Snelactie[] => [
     groep: 'agents',
   },
   {
+    // 1 dec 2026: claude4 was op geen enkele machine ooit ingelogd, en er was ook
+    // geen knop voor. Eigen map op de VPS, zodat het een eigen quotum is.
+    label: 'Claude login 4',
+    cmd: 'CLAUDE_CONFIG_DIR=~/.claude-vierde claude auth login',
+    uitleg: 'Claude account 4 -- open the link on your Mac in a private window, pick the fourth account, paste the code here',
+    groep: 'agents',
+  },
+  {
     label: 'Codex login 1',
     cmd: 'codex login --device-auth',
     uitleg: 'ChatGPT account 1 (support@axeheadquarters) -- open the link and type the code shown here',
@@ -196,6 +199,22 @@ const VPS_LOGINS = (repo: string): Snelactie[] => [
     label: 'Cursor login 1',
     cmd: 'cursor-agent login',
     uitleg: 'Cursor account 1 (lukadezeeuw4@gmail) -- open the link and sign in',
+    groep: 'agents',
+  },
+  // Kimi Code (Moonshot AI), 1 dec 2026. Op de VPS omdat die altijd aan staat, net als
+  // Claude 1 en Codex 1. `kimi login` is een device-code: hij print een link en een code,
+  // Luka opent de link op zijn Mac en typt de code. Geen browser op de VPS nodig.
+  // De npm-versie wil Node >= 22.19; het install-script van Kimi zelf brengt zijn eigen mee.
+  {
+    label: 'Install Kimi',
+    cmd: '(npm i -g @moonshot-ai/kimi-code || curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash) && kimi --version',
+    uitleg: 'Put Kimi Code (Moonshot) on the VPS',
+    groep: 'agents',
+  },
+  {
+    label: 'Kimi login',
+    cmd: 'kimi login',
+    uitleg: 'Kimi Code account -- open the link on your Mac, sign in, type the code shown here',
     groep: 'agents',
   },
   {
@@ -504,7 +523,10 @@ const VPS: Snelactie[] = [
  * link en een code (device-auth). Open de link in een privévenster als je een
  * ander account wilt dan dat van je browser.
  */
-const DAX_BOTS = ['developer', 'trading', 'northsea', 'thinktank', 'browser'] as const;
+// companion en axon kwamen op 26 nov (managers_zijn_dax.sql) en draaien sinds
+// dien op Strato, maar stonden hier niet: zonder knop konden ze nooit inloggen
+// (1 dec). Volgt DAX_APP_EIGENAAR in agents/daxOverzicht.ts; de test houdt ze gelijk.
+export const DAX_BOTS = ['developer', 'trading', 'northsea', 'thinktank', 'companion', 'axon', 'browser'] as const;
 
 const STRATO: Snelactie[] = [
   {
@@ -529,8 +551,8 @@ const STRATO: Snelactie[] = [
   },
   {
     label: 'DAX-logins',
-    cmd: 'for c in $(docker ps --format "{{.Names}}" | grep ^dax-); do printf "%-18s claude:%s codex:%s\\n" "$c" "$(docker exec $c sh -c \'test -f ~/.claude/.credentials.json && echo yes || echo no\')" "$(docker exec $c sh -c \'test -f ~/.codex/auth.json && echo yes || echo no\')"; done',
-    uitleg: 'Per DAX bot: are Claude and Codex signed in',
+    cmd: 'for c in $(docker ps --format "{{.Names}}" | grep ^dax-); do printf "%-18s claude:%s codex:%s kimi:%s\\n" "$c" "$(docker exec $c sh -c \'test -f ~/.claude/.credentials.json && echo yes || echo no\')" "$(docker exec $c sh -c \'test -f ~/.codex/auth.json && echo yes || echo no\')" "$(docker exec $c sh -c \'ls ~/.kimi-code/credentials/*.json >/dev/null 2>&1 && echo yes || echo no\')"; done',
+    uitleg: 'Per DAX bot: are Claude, Codex and Kimi signed in',
     groep: 'agents',
     leestAlleen: true,
   },
@@ -545,6 +567,14 @@ const STRATO: Snelactie[] = [
       label: `${b} · Codex`,
       cmd: `docker exec -it dax-${b}-01 codex login --device-auth`,
       uitleg: `DAX ${b}: sign in to Codex -- open the link and type the code shown here`,
+      groep: 'agents',
+    },
+    {
+      label: `${b} · Kimi`,
+      // Device-code, net als Codex. Een oud image zonder kimi: eerst de DAX herbouwen
+      // (infra/dax/Dockerfile), anders zegt deze knop "kimi: not found".
+      cmd: `docker exec -it dax-${b}-01 kimi login`,
+      uitleg: `DAX ${b}: sign in to Kimi Code -- open the link and type the code shown here`,
       groep: 'agents',
     },
   ]),

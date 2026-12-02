@@ -1,57 +1,49 @@
+// 1 dec 2026: Kimi Code als stoel. Vorm van /coding/v1/usages zoals anderen hem tegen een
+// echt account maten (kimi-code issue #3908): getallen als tekst, week in `usage`, 5 u in `limits`.
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KIMI_GEEN_PLAN, kimiBaseUrl, kimiQuotum, probeKimi } from './codingSeats.mjs';
+import { SEATS, kimiCredentialFiles, kimiUsageToPercent, seatConfigured } from './codingSeats.mjs';
 
-function login(home, verlooptOverS) {
-  const thuis = join(home, '.kimi-code');
-  mkdirSync(join(thuis, 'credentials'), { recursive: true });
-  writeFileSync(join(thuis, 'credentials', 'kimi-code-env-x.json'), JSON.stringify({
-    access_token: 'a.eyJ1c2VyX2lkIjoidTEifQ.c', refresh_token: 'r', expires_at: Date.now() / 1000 + verlooptOverS,
-  }));
-  writeFileSync(join(thuis, 'config.toml'), '[providers."managed:kimi-code"]\nbase_url = "https://api.kimi.ai/coding/v1"\n');
-}
+const ECHT = {
+  usage: { limit: '100', used: '29', remaining: '71', resetTime: '2026-10-02T12:58:51Z' },
+  limits: [{ window: { duration: 300, timeUnit: 'TIME_UNIT_MINUTE' }, detail: { limit: '100', used: '88', remaining: '12' } }],
+  usages: { limit_5h: { used_ratio: 0 }, limit_7d: { used_ratio: 0 } },
+};
 
-describe('Kimi-stoel in de hartslag', () => {
-  it('base_url uit config.toml, anders de CLI-standaard', () => {
-    expect(kimiBaseUrl('default_model = "x"\n[providers."managed:kimi-code"]\nbase_url = "https://api.kimi.ai/coding/v1/"\n')).toBe('https://api.kimi.ai/coding/v1');
-    expect(kimiBaseUrl('')).toBe('https://api.kimi.com/coding/v1');
+describe('Kimi-stoel', () => {
+  it('staat in de lijst met kimi login', () => {
+    expect(SEATS.find(s => s.id === 'kimi')).toMatchObject({ provider: 'kimi', login: 'kimi login' });
   });
 
-  it('quotum: week uit usage, sessie uit het 5-uursvenster; {} = geen quotum', () => {
-    expect(kimiQuotum({ usage: { used: 40, limit: 1000 }, limits: [{ detail: { used: 30, limit: 100 }, window: { duration: 300, timeUnit: 'TIME_UNIT_MINUTE' } }] }))
-      .toEqual({ used_week: 4, used_session: 30 });
-    expect(kimiQuotum({})).toBeNull();
+  it('leest sessie en week uit limits en usage, niet uit de nul-ratio', () => {
+    expect(kimiUsageToPercent(ECHT)).toEqual({ session: 88, week: 29 });
   });
 
-  it('ingelogd zonder plan: logged_in false, met de zin die de kaart herkent', async () => {
+  it('rekent met remaining als used ontbreekt', () => {
+    expect(kimiUsageToPercent({ usage: { limit: '50', remaining: '40' } })).toEqual({ session: null, week: 20 });
+  });
+
+  it('niets bruikbaars = null, niet 0', () => {
+    expect(kimiUsageToPercent({})).toEqual({ session: null, week: null });
+    expect(kimiUsageToPercent({ usage: { limit: '0', used: '0' } })).toEqual({ session: null, week: null });
+  });
+
+  it('telt alleen OAuth-bestanden, niet de MCP-map', () => {
     const home = mkdtempSync(join(tmpdir(), 'kimi-'));
-    login(home, 600);
-    let url = '';
-    const haal = async (u, opts) => {
-      url = u;
-      expect(opts.headers.Authorization).toMatch(/^Bearer /);
-      return { ok: true, status: 200, json: async () => ({}) };
-    };
-    const r = await probeKimi(home, {}, haal);
-    expect(url).toBe('https://api.kimi.ai/coding/v1/usages');
-    expect(r).toMatchObject({ loggedIn: false, geenPlan: true, orgId: 'u1' });
-    expect(KIMI_GEEN_PLAN).toMatch(/has no kimi code plan/i);
-    // Token verlopen: geen netwerk, de bewaarde meting blijft gelden.
-    const r2 = await probeKimi(home, {}, async () => { throw new Error('geen netwerk verwacht'); }, Date.now() + 3600_000);
-    expect(r2.geenPlan).toBe(true);
+    expect(kimiCredentialFiles(home, {})).toEqual([]);
+    mkdirSync(join(home, '.kimi-code/credentials/mcp'), { recursive: true });
+    writeFileSync(join(home, '.kimi-code/credentials/mcp/x-1.json'), '{}');
+    expect(kimiCredentialFiles(home, {})).toEqual([]);
+    writeFileSync(join(home, '.kimi-code/credentials/kimi-code.json'), '{}');
+    expect(kimiCredentialFiles(home, {})).toEqual([join(home, '.kimi-code/credentials/kimi-code.json')]);
   });
 
-  it('met plan: ingelogd en het quotum gaat mee in de rij', async () => {
+  it('is zichtbaar zodra ~/.kimi-code bestaat', () => {
     const home = mkdtempSync(join(tmpdir(), 'kimi-'));
-    login(home, 600);
-    const r = await probeKimi(home, {}, async () => ({ ok: true, status: 200, json: async () => ({ usage: { used: 10, limit: 100 } }) }));
-    expect(r).toMatchObject({ loggedIn: true, quotum: { used_week: 10, used_session: null } });
-  });
-
-  it('geen login-bestand: niet ingelogd', async () => {
-    const r = await probeKimi(mkdtempSync(join(tmpdir(), 'kimi-')), {}, async () => { throw new Error('nee'); });
-    expect(r.loggedIn).toBe(false);
+    const seat = SEATS.find(s => s.id === 'kimi');
+    mkdirSync(join(home, '.kimi-code'));
+    expect(seatConfigured(seat, home, {})).toBe(true);
   });
 });

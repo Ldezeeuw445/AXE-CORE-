@@ -1,5 +1,10 @@
 # Opdracht: het 3D-vak van AXE CORE in Spline (voor een nieuwe sessie)
 
+> **Afgesloten, 2 dec 2026.** Luka koos voor eigen scènes ("ja doe three.js"):
+> AXE Core tekent de vier scènes nu zelf met Three.js
+> (`src/presentation/components/axe-core/sphere/eigenScene/`). Er is geen
+> Spline-adres of -script meer in de app. Dit bestand is geschiedenis.
+
 Luka, 26 nov: het 3D-vak op Home moet *echt goed* worden -- realistisch, echte goede
 beelden, en wat er staat moet 100% kloppen. Lees eerst `AGENTS.md`.
 

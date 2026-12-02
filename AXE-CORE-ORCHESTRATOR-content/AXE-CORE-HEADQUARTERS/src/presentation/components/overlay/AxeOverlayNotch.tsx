@@ -5,8 +5,10 @@
  * Icons are wired; body always fills the window when open (no empty glass).
  */
 import { berichtTijd, balkTijd } from '@/domain/overlay/notchWidgets';
+import { aankomend, overTekst, vergaderPil, type Aankomend } from '@/domain/overlay/notchWidgets';
+import { AFSPRAKEN_EVENT, laadAfspraken } from '@/infrastructure/persistence/afsprakenService';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
-import { ArrowRight, Bot, Check, CalendarDays, CheckCircle2, ChevronUp, History, Home, LayoutGrid, Maximize2, MessageSquare, Mic, Minimize2, Plus, RotateCcw, Settings, SquareTerminal, Users, Paperclip, X } from 'lucide-react';
+import { ArrowRight, Bot, Check, CalendarDays, CheckCircle2, ChevronUp, History, Home, LayoutGrid, Maximize2, MessageSquare, Mic, Minimize2, Plus, RotateCcw, Settings, SquareTerminal, Users, Paperclip, Video, X } from 'lucide-react';
 import { claudeLive, klok, leesStand, type ClaudeLive } from '@/domain/overlay/claudeLive';
 import { vpsAuthHeaders, isTauriRuntime, VPS_API_ORIGIN } from '@/infrastructure/config/apiUrl';
 import {
@@ -42,6 +44,7 @@ import { isVoorMij, landTekst } from '@/domain/portal/portal';
 import { claimWorp, getekendeLink, openWorpen } from '@/infrastructure/gateways/portalService';
 import { ditToestel } from '@/infrastructure/gateways/axeDeviceService';
 import { eerstvolgende, geluidVoor, homeStand, nieuwePeeks, PEEK_MS, zetInRij, type NotchMoment, type Peek, kiesOkStrook } from '@/domain/overlay/notchPeeks';
+import { AANWEZIG_POLL_MS, beoordeelAanwezigheid } from '@/domain/overlay/aanwezigheid';
 import { geluidAan, speelToon, zetGeluid } from './notchToon';
 import { calendarJobs, gedeeldeStappen, logRitme, type GedeeldeStap } from '@/infrastructure/gateways/axeCoreApiService';
 import { ritmeStrook, type RitmeDag } from '@/domain/overlay/ritme';
@@ -205,6 +208,7 @@ export function AxeOverlayNotch({
   onInklappen,
   onPeekChange,
   onGrootteChange,
+  onHoverChange,
 }: {
   onHome?: () => void;
   onSend?: (text: string) => void;
@@ -215,6 +219,16 @@ export function AxeOverlayNotch({
   onPeekChange?: (aan: boolean) => void;
   /** Compact of groot open (27 nov): FloatAxe zet het venster op die hoogte. */
   onGrootteChange?: (g: NotchGrootte) => void;
+  /**
+   * De muis komt op de notch of gaat eraf (1 dec).
+   *
+   * In rust is de notch een pil van 190x34 (`notchStand`), en daar passen de
+   * knoppen niet in. Hover rekt hem uit tot de strook. Het is niet de enige
+   * uitweg: klikken en een binnenkomende peek doen het ook, want een
+   * niet-focusable venster op niveau 25 krijgt niet op elke macOS-versie
+   * mouse-enter en dan zou de pil klemzitten.
+   */
+  onHoverChange?: (aan: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   /* 27 nov: openvouwen = Home, compact. Hier stond 'chat', en dan opende de
@@ -855,6 +869,59 @@ export function AxeOverlayNotch({
     approvals.map((a) => ({ id: a.id, titel: a.title || a.kind || 'Approval', detail: a.wat || a.detail || '', gevaarlijk: isDangerousApproval(a) })),
     open, Boolean(peek),
   );
+
+  /* Vergader-pil (2 dec): vlak voor een call zit de notch juist dicht, dus
+     de Join-kaart in de widgets helpt dan niet. Onder de dichte balk komt
+     een pil met camera, titel en aftelling. Alleen dicht, en alleen als er
+     geen peek of goedkeur-strook uit zakt: het venster groeit met één rij
+     (het peek-kanaal) en meer passen daar niet in. */
+  const [pil, setPil] = useState<Aankomend | null>(null);
+  useEffect(() => {
+    if (open) return;
+    let weg = false;
+    const laad = () => void laadAfspraken()
+      .then((l) => { if (!weg) setPil(vergaderPil(aankomend(l, new Date()))); })
+      .catch(() => undefined);
+    laad();
+    /* 30 s: de aftelling telt in minuten, dus dat is vaak genoeg; het event
+       dekt het geval dat de agenda nét veranderde. */
+    const id = window.setInterval(laad, 30_000);
+    window.addEventListener(AFSPRAKEN_EVENT, laad);
+    return () => { weg = true; window.clearInterval(id); window.removeEventListener(AFSPRAKEN_EVENT, laad); };
+  }, [open]);
+  const pilZichtbaar = !open && pil !== null && !peek && !okStrook;
+
+  /* Aanwezigheid (2 dec): geen camera, wel de systeem-idletijd. Zakt die van
+     minuten naar seconden, dan zit Luka er weer — dan groet de notch met een
+     peek (en de rand licht op via --blik), en de pet op het bureaublad wordt
+     even blij. Alleen in de echte app; de browser heeft geen idle-klok. */
+  const wegRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let weg = false;
+    const tik = async () => {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const idleS = await invoke<number | null>('systeem_idle_s');
+        if (weg || typeof idleS !== 'number') return;
+        const uit = beoordeelAanwezigheid(wegRef.current, idleS);
+        wegRef.current = uit.weg;
+        if (!uit.kwamTerug) return;
+        const titel = groet(new Date().getHours());
+        const tekst = approvals.length > 0 ? wachtZin(approvals.length) : 'All quiet — managers are working';
+        if (openRef.current) {
+          setStatusNote(`${titel} — ${tekst}`);
+        } else {
+          setPeekRij((rij) => zetInRij(rij, [{ id: `aanwezig-${Date.now()}`, soort: 'aanwezig', titel, tekst, tab: 'home' }]));
+        }
+        void import('@tauri-apps/api/event').then(({ emit }) => emit('axe-pet:terug')).catch(() => undefined);
+      } catch { /* oudere build zonder de opdracht: volgende tik opnieuw */ }
+    };
+    void tik();
+    const id = window.setInterval(() => void tik(), AANWEZIG_POLL_MS);
+    return () => { weg = true; window.clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [okBezig, setOkBezig] = useState(false);
   const beslisOk = async (id: string, ja: boolean) => {
     const a = approvals.find((x) => x.id === id);
@@ -871,9 +938,9 @@ export function AxeOverlayNotch({
     }
   };
   useEffect(() => {
-    onPeekChange?.(Boolean(peek || okStrook));
+    onPeekChange?.(Boolean(peek || okStrook || pilZichtbaar));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(peek || okStrook)]);
+  }, [Boolean(peek || okStrook || pilZichtbaar)]);
   useEffect(() => {
     if (!peek) return;
     const id = window.setTimeout(() => setPeekRij((r) => r.slice(1)), PEEK_MS);
@@ -1112,13 +1179,23 @@ export function AxeOverlayNotch({
     </>
   );
 
+  /* De toestand zit op de schil, niet alleen op de bol: de gloedrand aan de
+     onderrand van het eiland is op 2 dec gekomen omdat Luka in rust helemaal
+     niets aan de notch kon zien. Bij een peek licht hij even op, zodat een
+     uitgezakte regel ook zicht geeft zonder open te gaan. */
   return (
     <div
-      className={`axe-ov ${open ? 'axe-ov--open' : 'axe-ov--notch'} ${compact ? 'axe-ov--compact' : ''} ${dragging ? 'axe-ov--drag' : ''}`}
+      className={`axe-ov ${open ? 'axe-ov--open' : 'axe-ov--notch'} ${compact ? 'axe-ov--compact' : ''} ${dragging ? 'axe-ov--drag' : ''} ${peek || okStrook ? 'axe-ov--blik' : ''}`}
       data-axe-overlay
+      data-toestand={leven.toestand}
       ref={wortelRef}
       onMouseMove={volgMuis}
-      onMouseLeave={() => { wortelRef.current?.style.setProperty('--axe-kijk-x', '0'); wortelRef.current?.style.setProperty('--axe-kijk-y', '0'); }}
+      onMouseEnter={() => onHoverChange?.(true)}
+      onMouseLeave={() => {
+        wortelRef.current?.style.setProperty('--axe-kijk-x', '0');
+        wortelRef.current?.style.setProperty('--axe-kijk-y', '0');
+        onHoverChange?.(false);
+      }}
       onDragEnter={(e: DragEvent) => {
         e.preventDefault();
         dragDepth.current += 1;
@@ -1216,7 +1293,10 @@ export function AxeOverlayNotch({
               }}
             >
               {leven.telling !== null && <b>{leven.telling}</b>}
-              {leven.woord}
+              {/* Het woord in een eigen span: in de pil (34px hoog) past
+                  alleen het getal, en een los tekstknooppunt is met CSS niet
+                  te verbergen. */}
+              <span className="axe-ov__leven-woord">{leven.woord}</span>
             </button>
           )}
         </div>
@@ -1264,6 +1344,36 @@ export function AxeOverlayNotch({
                 <X size={14} strokeWidth={2.6} aria-hidden />
               </button>
             </>
+          )}
+        </div>
+      )}
+
+      {pilZichtbaar && pil && (
+        <div className="axe-ov__peek axe-ov__vergader" role="group" aria-label={`Vergadering: ${pil.titel}`}>
+          <button
+            type="button"
+            className="axe-ov__ok-tekst"
+            onClick={() => { set(true); setTab('home'); }}
+            title="Open Home"
+          >
+            <span className="axe-ov__peek-titel"><Video size={13} strokeWidth={2} aria-hidden /> {pil.titel}</span>
+            <span className="axe-ov__peek-tekst">{pil.tijd} · {overTekst(pil.over)}</span>
+          </button>
+          {pil.link && (
+            <button
+              type="button"
+              className="axe-ov__ok-knop axe-ov__ok-knop--ja"
+              onClick={() => {
+                const link = pil.link as string;
+                if (isTauriRuntime()) {
+                  void import('@tauri-apps/api/core').then(({ invoke }) => invoke('open_link', { url: link })).catch(() => window.open(link, '_blank', 'noopener'));
+                } else {
+                  window.open(link, '_blank', 'noopener');
+                }
+              }}
+            >
+              Join
+            </button>
           )}
         </div>
       )}

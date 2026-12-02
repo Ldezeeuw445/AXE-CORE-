@@ -188,6 +188,11 @@ export async function axonContextPack(input: {
 
 /** Cheapest call that proves the key is accepted. */
 export async function axonTestKey(key: string): Promise<AxonResult<unknown>> {
+  // Leeg is iets anders dan verkeerd geplakt: "doesn't look like a key" liet
+  // denken dat er een foute sleutel stond terwijl er niets stond.
+  if (!key.trim()) {
+    return { ok: false, error: 'No AXON key saved yet. Paste your axon_live_… key in Settings → AXON Memory.' };
+  }
   if (!looksLikeAxonKey(key)) {
     return { ok: false, error: 'That does not look like an AXON key (expected axon_live_…).' };
   }

@@ -75,15 +75,18 @@ const SERVICE_DISPLAY_NAMES: Record<string, string> = {
 // work. axe-core-api sits right next to all of them, so it does the actual
 // reachability probe and this just reads the result — one shared open
 // (no key) VPS endpoint instead of six broken direct fetches.
-let _vpsAgentsCache: { at: number; data: Record<string, { configured: boolean; reachable: boolean; latency_ms?: number }> } | null = null;
-let vpsStatusPending: Promise<NonNullable<typeof _vpsAgentsCache>['data']> | undefined;
+type VpsAgentsStatus = Record<string, { configured: boolean; reachable: boolean; latency_ms?: number }>;
+let _vpsAgentsCache: { at: number; data: VpsAgentsStatus } | null = null;
+// Eén benoemd type: `typeof _vpsAgentsCache` hierin vernauwde tsc na de
+// cache-check tot `never`, waardoor de lopende belofte niet meer paste.
+let vpsStatusPending: Promise<VpsAgentsStatus> | undefined;
 
-async function fetchVpsAgentsStatus(): Promise<Record<string, { configured: boolean; reachable: boolean; latency_ms?: number }>> {
+async function fetchVpsAgentsStatus(): Promise<VpsAgentsStatus> {
   if (_vpsAgentsCache && Date.now() - _vpsAgentsCache.at < 3000) return _vpsAgentsCache.data;
-  vpsStatusPending ??= (async () => {
+  vpsStatusPending ??= (async (): Promise<VpsAgentsStatus> => {
     const res = await fetch(`${VPS_API_ORIGIN}/status/vps-agents`, { signal: AbortSignal.timeout(12_000) });
     if (!res.ok) throw new Error(`VPS status HTTP ${res.status}`);
-    const data = await res.json();
+    const data = (await res.json()) as VpsAgentsStatus;
     _vpsAgentsCache = { at: Date.now(), data };
     return data;
   })().finally(() => { vpsStatusPending = undefined; });

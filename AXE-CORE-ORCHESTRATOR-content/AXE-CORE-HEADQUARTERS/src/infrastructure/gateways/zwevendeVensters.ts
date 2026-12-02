@@ -12,8 +12,9 @@
  */
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
 import { HANDVAT_BREEDTE, HANDVAT_HOOGTE, NOTCH_HOOGTE, NOTCH_MIN_BREEDTE, notchMaten } from '@/domain/overlay/notchMaten';
+import { PET_VENSTER_B, PET_VENSTER_H, bewaarPetAan, petPlek } from '@/domain/overlay/petVenster';
 
-export type ZwevendType = 'notes' | 'phone' | 'axe';
+export type ZwevendType = 'notes' | 'phone' | 'axe' | 'pet';
 
 interface Ontwerp { label: string; route: string; titel: string; b: number; h: number; minB: number; minH: number }
 
@@ -35,6 +36,18 @@ export const ZWEVENDE_VENSTERS: Record<ZwevendType, Ontwerp> = {
     h: NOTCH_HOOGTE,
     minB: NOTCH_MIN_BREEDTE,
     minH: NOTCH_HOOGTE,
+  },
+  /* De desktop-pet (Luka, 1 dec 2026): het AXE-driehoekje los op het
+     bureaublad. Maat komt uit domain/overlay/petVenster, niet hier los —
+     de pagina tekent op diezelfde maat. */
+  pet: {
+    label: 'axe-float-pet',
+    route: '/float/pet',
+    titel: 'AXE Pet',
+    b: PET_VENSTER_B,
+    h: PET_VENSTER_H,
+    minB: PET_VENSTER_B,
+    minH: PET_VENSTER_H,
   },
 };
 
@@ -67,12 +80,12 @@ export async function openZwevend(type: ZwevendType): Promise<void> {
   const bestaand = await WebviewWindow.getByLabel(o.label);
   if (bestaand) {
     await bestaand.show();
-    /* Niet voor de notch. Die komt ook vanzelf op (useNotchBijMinimaliseren),
-       en setFocus is in tao `activateIgnoringOtherApps` — dan springt je
-       toetsenbord weg uit wat je op je andere scherm aan het typen was. De
-       notch is een strook om naar te kijken; klik je erin, dan krijgt hij de
-       focus vanzelf. */
-    if (type !== 'axe') await bestaand.setFocus();
+    /* Niet voor de notch en de pet. Die komen ook vanzelf op
+       (useNotchBijMinimaliseren, usePetBijStart), en setFocus is in tao
+       `activateIgnoringOtherApps` — dan springt je toetsenbord weg uit wat
+       je op je andere scherm aan het typen was. Klik je erin, dan krijgen ze
+       de aandacht vanzelf. */
+    if (type !== 'axe' && type !== 'pet') await bestaand.setFocus();
     return;
   }
   const opgeslagen = leesFrame(type);
@@ -110,6 +123,29 @@ export async function openZwevend(type: ZwevendType): Promise<void> {
       }
     } catch { /* fall through */ }
   }
+  /* De pet hoort de eerste keer rechtsonder, boven het Dock — niet in het
+     midden van het scherm waar je net iets aan het lezen was. Daarna wint de
+     bewaarde plek (hierboven al verwerkt in `plek`). */
+  if (type === 'pet' && !opgeslagen) {
+    try {
+      const { primaryMonitor, currentMonitor } = await import('@tauri-apps/api/window');
+      const mon = (await currentMonitor()) || (await primaryMonitor());
+      if (mon) {
+        const scale = mon.scaleFactor || 1;
+        plek = petPlek({
+          x: mon.position.x / scale,
+          y: mon.position.y / scale,
+          b: mon.size.width / scale,
+          h: mon.size.height / scale,
+        });
+      }
+    } catch { /* blijft gecentreerd */ }
+  }
+  /* De pet deelt met de notch: nooit zelf toetsenbordfocus, vaste maat, geen
+     rechthoekige OS-schaduw om een transparante vorm. De tests op die regels
+     pinnen de `type !== 'axe'`-uitdrukkingen hieronder letterlijk — daarom
+     staan ze er als `&& type !== 'pet'` bij, in plaats van samengevoegd in
+     een hulpvariabele die de tests dan niet meer herkennen. */
   const win = new WebviewWindow(o.label, {
     url: `index.html#${o.route}`,
     title: o.titel,
@@ -126,17 +162,18 @@ export async function openZwevend(type: ZwevendType): Promise<void> {
        menubalk. Het dokken zet zelf het juiste niveau. */
     alwaysOnTop: type !== 'axe',
     /* Verschijnen zonder het toetsenbord over te nemen. */
-    focus: type !== 'axe',
+    focus: type !== 'axe' && type !== 'pet',
     /* 18 nov (Mac mini, focus.log: elke ~10 s 'focus axe-float-axe', ook na de
        wekwoord-fix): de notch mag de toetsenbordfocus NOOIT vanzelf krijgen.
        Niet-focusable = macOS maakt hem nooit 'key'; klikken werkt gewoon.
-       Pas als Luka de notch zelf openklikt om te typen, zet FloatAxe dit aan. */
-    focusable: type !== 'axe',
+       Pas als Luka de notch zelf openklikt om te typen, zet FloatAxe dit aan.
+       Hetzelfde geldt voor de pet: aanklikken mag, typen hoeft nooit. */
+    focusable: type !== 'axe' && type !== 'pet',
     visibleOnAllWorkspaces: true,
-    resizable: type !== 'axe',
+    resizable: type !== 'axe' && type !== 'pet',
     /* Notch: OS-schaduw op een transparent rechthoek + CSS-radius = donkere
        diagonale streepjes in de onderste hoeken (Luka 5 nov). */
-    shadow: type !== 'axe',
+    shadow: type !== 'axe' && type !== 'pet',
     theme: 'dark',
     ...plek,
   });
@@ -166,4 +203,14 @@ export async function wisselZwevend(type: ZwevendType): Promise<void> {
   } else {
     await openZwevend(type);
   }
+}
+
+/** Pet aan/uit, mét geheugen: stond hij aan bij het afsluiten, dan komt hij
+ *  bij de volgende start vanzelf terug (usePetBijStart). Sluiten via de knop
+ *  én via het venster zelf (FloatPet vangt onCloseRequested) zetten dezelfde
+ *  vlag uit, dus de twee lopen nooit uit elkaar. */
+export async function wisselPet(): Promise<void> {
+  const wasOpen = await zwevendOpen('pet');
+  await wisselZwevend('pet');
+  bewaarPetAan(!wasOpen);
 }

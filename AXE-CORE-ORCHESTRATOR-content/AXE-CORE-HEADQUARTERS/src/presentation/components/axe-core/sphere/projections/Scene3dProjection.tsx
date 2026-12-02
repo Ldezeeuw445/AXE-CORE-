@@ -1,34 +1,13 @@
 /**
- * Een Spline-scène groot in het vak (26 nov). Alleen gepubliceerde Spline-adressen
- * (domain/sphere/scene3d.ts).
- *
- * Eerst in een afgeschermd frame: dat bleef zwart, want Spline's viewer heeft
- * IndexedDB/localStorage nodig en die bestaan niet in een frame zonder eigen
- * origin. Nu Spline's officiële <spline-viewer> direct in de app; het script
- * komt pas binnen als er echt een scène getoond wordt. Een my.spline.design-
- * pagina blijft een frame (die heeft zijn eigen origin).
+ * Een vaste 3D-scène groot in het vak (26 nov). Sinds 2 dec tekent AXE Core
+ * de scène zelf met Three.js (eigenScene/); er komt geen Spline-frame, geen
+ * extern script en geen "Built with Spline" meer in het vak.
  */
-import { createElement, useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ProjectionPayload } from '@/domain/sphere/projectionTypes';
-import { isSplineUrl, splineVorm } from '@/domain/sphere/scene3d';
-
-const VIEWER = 'https://unpkg.com/@splinetool/viewer@1.10.57/build/spline-viewer.js';
-let laden: Promise<void> | null = null;
-
-function laadViewer(): Promise<void> {
-  if (customElements.get('spline-viewer')) return Promise.resolve();
-  if (!laden) {
-    laden = new Promise((klaar, fout) => {
-      const s = document.createElement('script');
-      s.type = 'module';
-      s.src = VIEWER;
-      s.onload = () => customElements.whenDefined('spline-viewer').then(() => klaar());
-      s.onerror = () => { laden = null; fout(new Error('Spline viewer did not load')); };
-      document.head.appendChild(s);
-    });
-  }
-  return laden;
-}
+import { scene3dVanPayload } from '@/domain/sphere/scene3d';
+import { AxeScene } from '@/presentation/components/axe-core/sphere/eigenScene/AxeScene';
+import { PRODUCT_KLEUR } from '@/presentation/components/axe-core/sphere/eigenScene/bouwGlobe';
 
 function Leeg({ tekst }: { tekst: string }) {
   return (
@@ -39,27 +18,20 @@ function Leeg({ tekst }: { tekst: string }) {
 }
 
 export function Scene3dProjection({ payload }: { payload: ProjectionPayload }) {
-  const url = payload.mediaUrl;
-  const geldig = isSplineUrl(url);
-  const scene = geldig && splineVorm(url) === 'scene';
-  const [stand, setStand] = useState<'laden' | 'klaar' | 'fout'>('laden');
-
-  useEffect(() => {
-    if (!scene) return;
-    let levend = true;
-    laadViewer().then(() => levend && setStand('klaar'), () => levend && setStand('fout'));
-    return () => { levend = false; };
-  }, [scene]);
-
-  if (!geldig) return <Leeg tekst="This 3D scene has no published Spline address." />;
-  if (!scene) {
-    return <iframe title={payload.title} src={url} sandbox="allow-scripts allow-same-origin" className="absolute inset-0 h-full w-full border-0" style={{ background: '#0a0a0b' }} data-axe-scene3d />;
-  }
-  if (stand === 'fout') return <Leeg tekst="The Spline viewer did not load. Check the connection and try again." />;
-  if (stand === 'laden') return <Leeg tekst="Loading the 3D scene…" />;
+  const scene = scene3dVanPayload(payload);
+  const [fout, setFout] = useState(false);
+  if (!scene) return <Leeg tekst="This 3D scene does not exist." />;
+  if (fout) return <Leeg tekst="This window cannot draw 3D (no WebGL)." />;
   return (
-    <div className="absolute inset-0" style={{ background: '#0a0a0b' }} data-axe-scene3d>
-      {createElement('spline-viewer', { url, style: { width: '100%', height: '100%', display: 'block' } })}
+    <div className="absolute inset-0" style={{ background: '#0a0a0b' }} data-axe-scene3d={scene}>
+      <AxeScene id={scene} onFout={() => setFout(true)} />
+      {scene === 'northsea-globe' && (
+        <div className="absolute left-4 bottom-3 text-[11px] flex gap-3" style={{ color: 'var(--text-muted)' }}>
+          <span style={{ color: PRODUCT_KLEUR.rijst }}>Rice</span>
+          <span style={{ color: PRODUCT_KLEUR.koper }}>Copper</span>
+          <span>Deals as of 26 Nov</span>
+        </div>
+      )}
     </div>
   );
 }

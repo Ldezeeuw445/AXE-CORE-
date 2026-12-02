@@ -16,11 +16,12 @@ const PROVIDER_NAAM: Record<string, string> = {
   openai: 'OpenAI', anthropic: 'Anthropic', claude: 'Claude', openrouter: 'OpenRouter', ollama: 'Ollama',
   xai: 'xAI', grok: 'Grok', gemini: 'Gemini', google: 'Gemini', groq: 'Groq', mistral: 'Mistral',
   deepseek: 'DeepSeek', cerebras: 'Cerebras', together: 'Together', perplexity: 'Perplexity',
+  moonshot: 'Kimi', kimi: 'Kimi',
 };
 
 /** Alleen taalmodellen; zoek (Exa), stem (ElevenLabs) en agents (OpenHands) horen niet in deze kaart. */
 const LLM_PROVIDERS = new Set(['openai', 'anthropic', 'google', 'gemini', 'groq', 'openrouter', 'xai', 'cerebras',
-  'perplexity', 'ollama', 'mistral', 'deepseek', 'together']);
+  'perplexity', 'ollama', 'mistral', 'deepseek', 'together', 'moonshot', 'kimi']);
 
 function providerNaam(id: string): string {
   return PROVIDER_NAAM[id.toLowerCase()] ?? id.charAt(0).toUpperCase() + id.slice(1);
@@ -380,6 +381,11 @@ export function limietRegels(accounts: readonly LimietAccount[], stoelen: readon
       const delen = [s != null ? `session ${Math.round(s)}%` : '', w != null ? `week ${Math.round(w)}%` : ''].filter(Boolean).join(' · ');
       const kritiek = s != null && w != null && w > s ? a.week : a.sessie ?? a.week;
       uit.push({ id: a.motor, naam, pct, regel: delen + resetKort(kritiek?.reset, nu), toon: toonVanPct(pct, a.limiet_bereikt) });
+    } else if (a.status === 'ok' && fam === 'kimi') {
+      gemeten.add('kimi');
+      // Kimi geeft zijn cijfers via /coding/v1/usages; komt daar niets uit, dan zeggen
+      // we dat, in plaats van de regel weg te laten alsof er geen Kimi is.
+      uit.push({ id: a.motor, naam: a.label.split(' · ')[0] || 'Kimi Code', pct: null, regel: 'not measured', toon: 'uit' });
     } else if (a.status === 'not_logged_in' || a.status === 'expired') {
       uitgelogd.push(a.label.replace(/\s*\(not logged in\)\s*/i, ''));
     }

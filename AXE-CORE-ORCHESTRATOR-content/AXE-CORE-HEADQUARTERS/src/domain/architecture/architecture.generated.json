@@ -1600,6 +1600,19 @@
       ]
     },
     {
+      "id": "provider:moonshot",
+      "kind": "provider",
+      "label": "Kimi (Moonshot)",
+      "appId": "app:axe_core",
+      "details": {
+        "providerId": "moonshot",
+        "defaultModel": "kimi-k2.6"
+      },
+      "sources": [
+        "src/domain/providers.ts"
+      ]
+    },
+    {
       "id": "provider:ollama",
       "kind": "provider",
       "label": "Ollama",
@@ -6623,6 +6636,16 @@
       "id": "uses-provider:app:axe_core:provider:hermes",
       "source": "app:axe_core",
       "target": "provider:hermes",
+      "relation": "uses-provider",
+      "label": "uses-provider",
+      "sources": [
+        "src/domain/providers.ts"
+      ]
+    },
+    {
+      "id": "uses-provider:app:axe_core:provider:moonshot",
+      "source": "app:axe_core",
+      "target": "provider:moonshot",
       "relation": "uses-provider",
       "label": "uses-provider",
       "sources": [

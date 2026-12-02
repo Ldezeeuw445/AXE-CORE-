@@ -16,6 +16,8 @@ import { STANDAARD_MOTOR } from '@/domain/abonnementChat';
 
 export type ProviderId =
   | 'anthropic' | 'openai' | 'google' | 'xai' | 'groq' | 'openrouter' | 'openrouter2' | 'cerebras'
+  /** Kimi (Moonshot AI), OpenAI-compatibel, 1 dec 2026. */
+  | 'moonshot'
   | 'ollama' | 'openhands' | 'openjarvis' | 'openclaw' | 'kilocode' | 'crewai' | 'hermes'
   /** De codeer-CLI's op je eigen abonnement. Zie domain/abonnementChat.ts. */
   | 'abonnement';
@@ -107,6 +109,10 @@ export const PROVIDERS: ProviderCfg[] = [
   // works for this setup — the VPS's 7.7GB RAM OOM-kills any 8B+ local
   // Ollama pull, confirmed live 2026-08-18 (see ollamaModelCatalog.ts).
   { id:'cerebras', name:'Cerebras', baseUrl:'https://api.cerebras.ai', defaultModel:'gpt-oss-120b', format:'openai', needsKey:true },
+  // Kimi (Moonshot AI): OpenAI-compatibel op api.moonshot.ai/v1. De gateway en de VPS-proxy
+  // zetten zelf /v1/chat/completions achter de basis. kimi-k2.6 is wat platform.kimi.ai
+  // aanraadt (1 dec 2026); de oude K2-namen zijn uitgezet.
+  { id:'moonshot', name:'Kimi (Moonshot)', baseUrl:'https://api.moonshot.ai', defaultModel:'kimi-k2.6', format:'openai', needsKey:true },
   // Default is the small, fast local model that fits an 8GB Mac Mini
   // (gemma4 8B needs ~9.6GB and gemma4:e2b ~6GB free — neither fits reliably
   // on 8GB alongside AXE + browser). qwen3.5:2b (~2.7GB) loads, stays warm,

@@ -1,4 +1,5 @@
 import { lazy, useEffect, useState } from 'react';
+import { TabRuimte } from '@/presentation/components/layout/tabMaatstaf';
 import { magLuisteren } from '@/infrastructure/gateways/stemVloer';
 import { Routes, Route, Navigate, useNavigate } from 'react-router';
 import { AppShell } from '@/presentation/components/layout/AppShell';
@@ -69,6 +70,7 @@ const ComputerUseOverlay = lazy(() => import('@/presentation/pages/ComputerUseOv
 const FloatNotes = lazy(() => import('@/presentation/pages/FloatNotes'));
 const FloatPhone = lazy(() => import('@/presentation/pages/FloatPhone'));
 const FloatAxe = lazy(() => import('@/presentation/pages/FloatAxe'));
+const FloatPet = lazy(() => import('@/presentation/pages/FloatPet'));
 const StandaloneNorthseaPage = lazy(() => import('@/presentation/pages/StandaloneNorthseaPage'));
 import StandaloneBrowserPage from '@/presentation/pages/StandaloneBrowserPage';
 import { ontwerpModus, zaaiOntwerpOpslag } from '@/infrastructure/supabase/ontwerpModus';
@@ -199,6 +201,13 @@ export default function App() {
     import('@/application/system/axeBootstrap')
       .then(({ runAxeBootstrap }) => runAxeBootstrap())
       .catch((e) => console.error('[AXE] opstartroutine niet geladen', e));
+    /* Zit het scherm op slot? (1 dec) Zonder deze meting blijft de stand
+       `onbekend`, en dan verandert er niets: geen beperkingen en ook geen
+       microfoon. Stil opvangen is dus goed -- een oudere build zonder het
+       Rust-commando hoort zich te gedragen zoals hij zich altijd gedroeg. */
+    void import('@/infrastructure/gateways/schermSlot')
+      .then(({ startSchermSlot }) => startSchermSlot())
+      .catch(() => undefined);
     if (!isAndroidShellRuntime()) {
       import('@/infrastructure/persistence/pushAanmelding')
         .then(({ herstelAanmelding }) => herstelAanmelding())
@@ -282,6 +291,7 @@ export default function App() {
           <Route path="/float/notes" element={<RequireAuth><FloatNotes /></RequireAuth>} />
           <Route path="/float/phone" element={<RequireAuth><FloatPhone /></RequireAuth>} />
           <Route path="/float/axe" element={<RequireAuth><FloatAxe /></RequireAuth>} />
+          <Route path="/float/pet" element={<RequireAuth><FloatPet /></RequireAuth>} />
           <Route path="/northsea-desktop" element={<RequireAuth><StandaloneNorthseaPage /></RequireAuth>} />
           <Route element={<RequireAuth><AndroidLockGate><AppShell /></AndroidLockGate></RequireAuth>}>
             <Route index element={<HomeEntry />} />
@@ -297,7 +307,8 @@ export default function App() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="ledger" element={<Grootboek />} />
             <Route path="companion" element={<CompanionPage />} />
-            <Route path="notifications" element={<PhoneNotificationsPage start="alerts" />} />
+            {/* In de tabruimte, zoals elke pagina (2 dec): zonder plakte hij tegen de schermrand, zonder plaat. */}
+            <Route path="notifications" element={<TabRuimte><PhoneNotificationsPage start="alerts" /></TabRuimte>} />
             <Route path="memory" element={<MemoryHub />} />
             <Route path="memory/explore" element={<Memory />} />
             <Route path="memory/trading" element={<TradingMemory />} />

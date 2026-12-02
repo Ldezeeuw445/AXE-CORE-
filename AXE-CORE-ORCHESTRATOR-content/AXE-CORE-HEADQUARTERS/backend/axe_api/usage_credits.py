@@ -50,9 +50,11 @@ STOELEN: tuple[dict[str, Any], ...] = (
     {"id": "cursor2", "label": "Cursor Pro 2", "family": "cursor", "kind": "paid",
      "sessions_min": 0, "sessions_max": 3, "window_hours": None,
      "notes": "second Cursor account (hotmail), via CURSOR2_API_KEY"},
+    # 1 dec 2026: Kimi Code (Moonshot). Kimi zelf meet een 5-uursvenster en een week;
+    # de echte procenten staan op Settings > Subscriptions (abonnement_verbruik._kimi).
     {"id": "kimi", "label": "Kimi Code", "family": "kimi", "kind": "paid",
      "sessions_min": 0, "sessions_max": 3, "window_hours": 5,
-     "notes": "kimi.com/code subscription via `kimi login`; Kimi reports its own 5h window on /usages"},
+     "notes": "Kimi Code subscription (kimi login); real % from api.kimi.com usages"},
     {"id": "xai", "label": "Grok (xAI)", "family": "grok", "kind": "grok",
      "sessions_min": 0, "sessions_max": 8, "window_hours": None,
      "notes": "VPS XAI_API_KEY; first of the Grok Bot twins"},
@@ -90,8 +92,8 @@ _STOEL_ALIAS = {
     "codex-tweede": "codex2", "codex_2": "codex2", "chatgpt": "codex",
     "chatgpt2": "codex2", "gpt": "codex",
     "codex-derde": "codex3",
-    "moonshot": "kimi", "kimi-code": "kimi", "kimi_code": "kimi",
     "cursor-tweede": "cursor2", "cursor_2": "cursor2", "cursor-2": "cursor2",
+    "kimi-code": "kimi", "kimi_code": "kimi", "moonshot": "kimi",
     "grok": "xai", "grok-bot": "xai", "x-ai": "xai",
     "grok2": "xai2", "grok-2": "xai2", "xai-2": "xai2", "twins": "xai2",
     "qwen": "ollama", "qwen-coder": "ollama", "qwen_coder": "ollama",

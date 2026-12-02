@@ -109,6 +109,21 @@ export function overTekst(over: number): string {
   return m ? `in ${u}h ${m}m` : `in ${u}h`;
 }
 
+/* ── Vergader-pil in de DICHTE notch (2 dec, Luka) ─────────────────────────
+ * De Join-kaart in de widgets helpt alleen als de notch open is, en vlak voor
+ * een call is hij juist dicht. Vanaf 5 min voor de start tot 10 min erna
+ * verschijnt daarom een pil onder de balk: camera, titel, aftelling en Join.
+ * Het venster groeit via hetzelfde peek-kanaal als een melding. */
+
+/** Binnen dit venster (minuten t.o.v. de start) is de pil zichtbaar. */
+export const PIL_VOOR_MIN = 5;
+export const PIL_NA_MIN = 10;
+
+export function vergaderPil(a: Aankomend | null): Aankomend | null {
+  if (!a) return null;
+  return a.over <= PIL_VOOR_MIN && a.over >= -PIL_NA_MIN ? a : null;
+}
+
 /* ── Weer ────────────────────────────────────────────────────────────────── */
 
 /** WMO-weercode (open-meteo) naar een teken en één woord. */

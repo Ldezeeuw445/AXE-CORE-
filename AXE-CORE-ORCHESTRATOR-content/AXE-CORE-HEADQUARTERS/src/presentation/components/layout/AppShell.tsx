@@ -11,7 +11,10 @@ import { PlaatChat } from '@/presentation/components/layout/PlaatChat';
 import { TaskCompletionToasts } from '@/presentation/components/layout/TaskCompletionToasts';
 import { RadiaalDok } from '@/presentation/components/layout/RadiaalDok';
 import { useOpenPagina } from '@/presentation/hooks/useOpenPagina';
+import { useCompacteStandPerPagina } from '@/presentation/components/layout/useDashModus';
 import { useNotchBijMinimaliseren } from '@/presentation/hooks/useNotchBijMinimaliseren';
+import { usePetBijStart } from '@/presentation/hooks/usePetBijStart';
+import { useGoedkeurSneltoets } from '@/presentation/hooks/useGoedkeurSneltoets';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { TopNav } from '@/presentation/components/layout/TopNav';
 import { Sidebar } from '@/presentation/components/layout/Sidebar';
@@ -123,9 +126,16 @@ export function AppShell() {
      twee wegen en geen derde — zelf openklikken in het radiale dok, of hij
      komt als AXE Core geminimaliseerd wordt. Die tweede zit hierin. */
   useNotchBijMinimaliseren();
+  /* Anders dan de notch komt de pet niet vanzelf op — alleen terug als hij
+     aan stond toen de app sloot (vlag in domain/overlay/petVenster). */
+  usePetBijStart();
+  /* ⌃⌥Y vanuit elke app: de goedkeuringen openen in de notch. De listener
+     zit hier omdat het hoofdvenster altijd leeft (sluiten = verbergen). */
+  useGoedkeurSneltoets();
 
   const openPagina = useOpenPagina();
   const location = useLocation();
+  useCompacteStandPerPagina(location.pathname);
 
   /**
    * De chatplaat hoort bij Home, niet bij elke tab.

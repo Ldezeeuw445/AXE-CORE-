@@ -19,7 +19,7 @@ export type ProjectionMode =
   | 'media'
   /** Een live voorbeeld dat AXE zelf maakt: HTML/SVG in een afgeschermd frame. */
   | 'html'
-  /** Een gepubliceerde Spline-scène (26 nov): echte 3D in het vak, mediaUrl = Spline-adres. */
+  /** Een eigen vaste 3D-scène (Three.js, 2 dec): data.scene = id uit SCENE3D_TABEL. */
   | 'scene3d';
 
 export type ProjectionSource = 'chat' | 'drop' | 'tool' | 'user' | 'director';

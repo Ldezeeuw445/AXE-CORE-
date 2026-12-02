@@ -25,9 +25,28 @@ describe('compact open is de standaard, groot alleen op verzoek', () => {
   });
 
   it('FloatAxe zet het open venster op compact of groot', () => {
+    // Stond hier als letterlijke ternary (`open ? (groot ? m.uitklapH :
+    // m.compactH)`). Die keuze is op 1 dec naar `domain/overlay/notchStand`
+    // gegaan, omdat er een vijfde stand bij kwam (de pil) en vier
+    // beslissingen in één expressie in een React-pagina niet te toetsen zijn
+    // — de suite draait zonder DOM. Wat deze wacht beschermt is onveranderd:
+    // FloatAxe verzint geen eigen maten. Dat is nu strenger te stellen dan
+    // met een ternary, want nu mag er helemaal geen maat meer in staan.
     const dock = floatAxe.slice(floatAxe.indexOf('async function dockTop'));
-    expect(dock).toMatch(/open \? \(groot \? m\.uitklapH : m\.compactH\)/);
+    expect(dock).toContain('notchVenster(naar, m, peekAan)');
+    expect(dock).toContain('notchStand({');
+    expect(dock).not.toMatch(/m\.(compactH|uitklapH|inklapH|pilH|pilB)/);
     expect(floatAxe).toContain('onGrootteChange=');
+  });
+
+  it('en compact vs groot wordt in het domein beslist, waar het te toetsen is', async () => {
+    const { notchStand, notchVenster } = await import('@/domain/overlay/notchStand');
+    const basis = { handvat: false, open: true, peek: false, hover: false };
+    expect(notchStand({ ...basis, groot: false })).toBe('compact');
+    expect(notchStand({ ...basis, groot: true })).toBe('groot');
+    const m = notchMaten(1440, 900);
+    expect(notchVenster('compact', m).h).toBe(m.compactH);
+    expect(notchVenster('groot', m).h).toBe(m.uitklapH);
   });
 
   it('de notch heeft de knop, ⌘E/Esc en onthoudt de keuze', () => {

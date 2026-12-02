@@ -2,7 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AxeOverlayNotch } from '@/presentation/components/overlay/AxeOverlayNotch';
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
-import { HANDVAT_BREEDTE, HANDVAT_HOOGTE, notchMaten, type NotchMaten } from '@/domain/overlay/notchMaten';
+import { notchMaten, type NotchMaten } from '@/domain/overlay/notchMaten';
+import { groeit, notchStand, notchVenster, PIL_VEER_MS, type NotchStand } from '@/domain/overlay/notchStand';
 
 /**
  * De maten komen uit `domain/overlay/notchMaten`, niet uit dit bestand.
@@ -29,6 +30,14 @@ function applyCssVars(m: NotchMaten) {
   // Alleen de hoogte. `--axe-notch-w` werd hier gezet en door geen enkele
   // regel CSS gelezen, en radius/scale zijn gelijk aan hun eigen standaard.
   document.documentElement.style.setProperty('--axe-notch-h', `${m.inklapH}px`);
+  /* De twee breedtes waartussen de schil schuift, beide in px.
+     Niet `width: 100%` voor de strook: het venster verandert op hetzelfde
+     moment van maat, en een overgang van 190px naar een percentage van een
+     container die zelf meegroeit is geen overgang maar een sprong. Twee vaste
+     px-waarden interpoleren wel. */
+  document.documentElement.style.setProperty('--axe-notch-pil-b', `${m.pilB}px`);
+  document.documentElement.style.setProperty('--axe-notch-pil-h', `${m.pilH}px`);
+  document.documentElement.style.setProperty('--axe-notch-b', `${m.b}px`);
 }
 
 /**
@@ -92,25 +101,63 @@ async function zetFocusbaar(aan: boolean) {
   } catch { /* oudere build zonder het recht: dan blijft het zoals het was */ }
 }
 
-/** Een peek (18 nov): de dichte notch zakt zoveel uit voor één regel. */
-const PEEK_EXTRA_H = 58;
+/* De peek-hoogte stond hier als enige maat die niet uit notchMaten kwam; hij
+   staat nu bij de stand waar hij bij hoort (domain/overlay/notchStand.ts). */
 let peekAan = false;
 /** Open: compact (standaard) of groot. AxeOverlayNotch beslist, dit volgt. */
 let groot = false;
+/** De muis is op de notch. */
+let hover = false;
+/** Zo lang blijft de strook staan nadat de muis eraf is. Zie `zetHover`. */
+const HOVER_UIT_MS = 500;
+/** De stand van nu, zodat we weten of de volgende groeit of krimpt. */
+let stand: NotchStand = 'pil';
+
+/**
+ * Welke vorm de schil moet aannemen, voor de CSS.
+ *
+ * Staat op `documentElement` en niet op de component, omdat de pil ook de
+ * paginaklip (`html[data-axe-notch]`) kleiner maakt: in de pil horen de
+ * onderhoeken ronder te zijn dan in de strook, anders ziet een pil van 34px
+ * hoog eruit als een afgesneden balk.
+ */
+function zetStandOpHtml(s: NotchStand) {
+  document.documentElement.dataset.axeNotchStand = s;
+}
 
 async function dockTop(open: boolean) {
-  if (!isTauriRuntime()) return;
+  const naar = notchStand({ handvat, open, groot, peek: peekAan, hover });
+  const vorige = stand;
+  stand = naar;
+  /* Krimpt hij, dan gaat de schil éérst naar binnen en pas daarna het
+     venster: anders staat er een frame lang een pil-groot venster met een
+     strook-brede schil erin, en dat ziet eruit als knippen. Groeit hij, dan
+     precies andersom -- het venster moet al ruim zijn voordat de schil
+     uitrekt, anders loopt hij tegen een rand van 190px aan. Zie `groeit()`. */
+  const wordtGroter = groeit(vorige, naar);
+  if (!wordtGroter) zetStandOpHtml(naar);
+  if (!isTauriRuntime()) {
+    // In een browser (ontwerpmodus, Playwright) is er geen venster om te
+    // verzetten, maar de schil hoort wel de juiste vorm te hebben.
+    zetStandOpHtml(naar);
+    return;
+  }
   try {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     const { LogicalSize } = await import('@tauri-apps/api/dpi');
     const { invoke } = await import('@tauri-apps/api/core');
     const m = await readMetrics();
     const w = getCurrentWindow();
-    const height = handvat ? HANDVAT_HOOGTE : open ? (groot ? m.uitklapH : m.compactH) : m.inklapH + (peekAan ? PEEK_EXTRA_H : 0);
-    const width = handvat ? HANDVAT_BREEDTE : m.b;
+    if (!wordtGroter && vorige !== naar) {
+      // Wachten tot de schil klaar is met krimpen. Hetzelfde getal als de
+      // CSS-overgang; `notchVeerKlopt.test.ts` houdt ze gelijk.
+      await new Promise<void>((r) => window.setTimeout(r, PIL_VEER_MS));
+    }
+    const { b: width, h: height } = notchVenster(naar, m, peekAan);
     const mon = await huidigeMonitor();
     if (!mon) {
       await w.setSize(new LogicalSize(width, height));
+      if (wordtGroter) zetStandOpHtml(naar);
       return;
     }
     const scale = mon.scaleFactor || 1;
@@ -143,7 +190,15 @@ async function dockTop(open: boolean) {
       ));
       await w.setAlwaysOnTop(true);
     }
-  } catch { /* preview browser */ }
+    /* Pas nu. Het venster is ruim, dus de schil kan ernaartoe schuiven
+       zonder tegen zijn eigen rand te lopen. */
+    if (wordtGroter) zetStandOpHtml(naar);
+  } catch {
+    /* Preview-browser of een mislukte invoke: dan is de vorm het enige dat we
+       nog goed kunnen zetten. Zonder dit bleef de schil in de pil-vorm staan
+       terwijl het venster wél al strook-breed was. */
+    zetStandOpHtml(naar);
+  }
 }
 
 
@@ -244,12 +299,64 @@ export default function FloatAxe() {
     };
   }, []);
 
+  /**
+   * 'axe-notch:open' vraagt de notch open te gaan op een tab. Twee afzenders:
+   * de pet (FloatPet, bij een klik) en de globale goedkeur-toets
+   * (useGoedkeurSneltoets, ⌃⌥Y). De notch heeft het gesprek al, dus die gaat
+   * open op de gevraagde tab — hetzelfde als de overlay.cmd-codes 'chat' en
+   * 'approvals', maar dan over een echt event: het commandobestand werkt
+   * alleen op de Mac waar /Users/luka bestaat, en dit werkt overal.
+   */
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let un: (() => void) | undefined;
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<string>('axe-notch:open', (e) => {
+        const cmd = e.payload === 'approvals' ? 'approvals' : 'chat';
+        handvat = false;
+        bewaarHandvat(false);
+        window.dispatchEvent(new CustomEvent('axe-notch-handvat', { detail: false }));
+        void dockTop(true);
+        window.dispatchEvent(new CustomEvent('axe-overlay-cmd', { detail: cmd }));
+      }).then((u) => { un = u; }),
+    ).catch(() => { /* oudere host zonder events: dan doet de klik niets */ });
+    return () => un?.();
+  }, []);
+
   const [alleenHandvat, zetAlleenHandvat] = useState(handvat);
   useEffect(() => {
     const op = (e: Event) => zetAlleenHandvat(Boolean((e as CustomEvent<boolean>).detail));
     window.addEventListener('axe-notch-handvat', op);
     return () => window.removeEventListener('axe-notch-handvat', op);
   }, []);
+  /**
+   * Hover: direct uitrekken, met vertraging terugkrimpen.
+   *
+   * Zonder die vertraging flikkert hij. De notch groeit van 190 naar 900+ px,
+   * en bij die sprong kan de cursor net buiten de nieuwe rand vallen of over
+   * een kind-element gaan dat even geen hover doorgeeft — dan krimpt hij
+   * meteen weer, en dan groeit hij weer. Een halve seconde geduld bij het
+   * weggaan is genoeg; bij het aankomen moet het juist níet wachten, anders
+   * voelt de notch traag.
+   */
+  const hoverTimer = useRef<number | null>(null);
+  const zetHover = (aan: boolean) => {
+    if (hoverTimer.current !== null) {
+      window.clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+    if (aan) {
+      hover = true;
+      if (!openRef.current) void dockTop(false);
+      return;
+    }
+    hoverTimer.current = window.setTimeout(() => {
+      hoverTimer.current = null;
+      hover = false;
+      if (!openRef.current) void dockTop(false);
+    }, HOVER_UIT_MS);
+  };
+
   const kiesHandvat = (aan: boolean) => {
     handvat = aan;
     bewaarHandvat(aan);
@@ -279,6 +386,7 @@ export default function FloatAxe() {
         onOpenChange={(open) => { openRef.current = open; void dockTop(open); void zetFocusbaar(open); }}
         onGrootteChange={(g) => { groot = g === 'groot'; if (openRef.current) void dockTop(true); }}
         onPeekChange={(aan) => { peekAan = aan; if (!openRef.current) void dockTop(false); }}
+        onHoverChange={zetHover}
         onInklappen={() => kiesHandvat(true)}
       />
     </div>

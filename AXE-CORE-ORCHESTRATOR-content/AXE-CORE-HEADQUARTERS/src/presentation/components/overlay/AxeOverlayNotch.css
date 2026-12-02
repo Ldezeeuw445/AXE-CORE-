@@ -29,6 +29,10 @@ html[data-axe-notch] {
   --axe-notch-ink: #E8EAED;
   --axe-notch-scale: 1;
   --axe-notch-h: 80px;
+  /* Hetzelfde getal als PIL_VEER_MS in domain/overlay/notchStand.ts. De
+     JS-kant moet weten wanneer de schil klaar is met krimpen voordat hij het
+     venster verkleint; `notchVeerKlopt.test.ts` houdt ze gelijk. */
+  --axe-notch-veer: 260ms;
   --axe-notch-radius: calc(28px * var(--axe-notch-scale));
   position: relative;
   width: 100%;
@@ -42,7 +46,20 @@ html[data-axe-notch] {
   border: 1px solid rgba(255, 255, 255, 0.10);
   /* Alleen inset — outer box-shadow + overflow:hidden tekent donkere
      hoek-streepjes op de afronding (zelfde bug als OS-window-shadow). */
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  /* Het randlicht (2 dec): de onderrand van het eiland licht mee in de kleur
+     van de toestand — cyaan in rust, blauw als hij werkt, amber als hij op je
+     wacht, rood zonder verbinding. Dezelfde kleuren als het statuswoord. Het
+     is een schaduw langs de rand, nooit een vulling (wet 10), en bewust aan
+     de BINNENkant: het venster is precies zo groot als de schil, dus een gloed
+     naar buiten valt er onzichtbaar af. De sterkte is laag — 27 nov was
+     zelfs de zachte cyaan gloed ín de kaart al te sterk. */
+  --rand-lijn: rgba(34, 211, 238, 0.14);
+  --rand-gloed: rgba(34, 211, 238, 0.08);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    inset 0 -1px 0 var(--rand-lijn),
+    inset 0 -14px 26px -16px var(--rand-gloed);
+  transition: box-shadow 0.6s ease;
   border-top: none;
   color: var(--axe-notch-ink);
   font-family: Inter, system-ui, sans-serif;
@@ -60,6 +77,43 @@ html[data-axe-notch] {
 }
 .axe-ov--drag {
   box-shadow: 0 0 0 2px #22d3ee inset;
+}
+
+/* ── Het randlicht per toestand (2 dec) ────────────────────────────────────
+ * De schil draagt data-toestand (net als de bol), dus de rand kan meekleuren.
+ * Werkt en denkt delen hun blauw; luistert is het cyaan van de mic. */
+.axe-ov[data-toestand='rust'] { --rand-lijn: rgba(34, 211, 238, 0.14); --rand-gloed: rgba(34, 211, 238, 0.08); }
+.axe-ov[data-toestand='werkt'],
+.axe-ov[data-toestand='denkt'] { --rand-lijn: rgba(59, 130, 246, 0.30); --rand-gloed: rgba(59, 130, 246, 0.16); }
+.axe-ov[data-toestand='luistert'] { --rand-lijn: rgba(34, 211, 238, 0.34); --rand-gloed: rgba(34, 211, 238, 0.20); }
+.axe-ov[data-toestand='wacht'] {
+  --rand-lijn: rgba(251, 191, 36, 0.36);
+  --rand-gloed: rgba(251, 191, 36, 0.20);
+  /* Wachten ademt zachtjes: iets dat op jóu wacht mag je uit je ooghoeken
+     zien, ook als het woord 'wacht op jou' buiten beeld valt. */
+  animation: axe-rand-wacht 2.6s ease-in-out infinite;
+}
+.axe-ov[data-toestand='onbereikbaar'] { --rand-lijn: rgba(239, 68, 68, 0.32); --rand-gloed: rgba(239, 68, 68, 0.16); }
+
+/* De volledige shadow-lijst in de keyframes: tussen twee var()-waarden
+   animeren kan CSS niet, en een halve overgang ziet eruit als knipperen. */
+@keyframes axe-rand-wacht {
+  0%, 100% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.28), inset 0 -14px 26px -16px rgba(251, 191, 36, 0.14); }
+  50% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.5), inset 0 -14px 30px -14px rgba(251, 191, 36, 0.30); }
+}
+
+/* Een peek (een vraag, iets dat klaar is, een worp vanaf de iPhone) laat de
+   rand kort oplichten: kijk-hier, zonder geluid en zonder te openen. De
+   toestandkleur blijft eronder; alleen de lijn wordt even helder. De dubbele
+   klasse is bewust: `.axe-ov[data-toestand='rust']` is even specifiek als één
+   klasse plus attribuut, dus zonder `.axe-ov` ervoor zou de toestandregel
+   deze flits altijd winnen. Tijdens 'wacht' doet de puls hem al. */
+.axe-ov.axe-ov--blik { --rand-lijn: rgba(255, 255, 255, 0.45); }
+
+/* Wie verminderde beweging vraagt, krijgt ook geen ademende rand; de amber
+   lijn zelf blijft, want dát is informatie en geen beweging. */
+@media (prefers-reduced-motion: reduce) {
+  .axe-ov[data-toestand='wacht'] { animation: none; }
 }
 /**
  * Sterretjes op het zwarte vlak — "echt al heel subtiel detail" (Luka, 5 nov).
@@ -580,6 +634,13 @@ html[data-axe-notch] {
 .axe-ov__peek-meer { flex-shrink: 0; font-size: 11px; opacity: .55; }
 @keyframes axe-ov-peek-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 
+/* ── Vergader-pil (2 dec): dezelfde uitgezakte rij als een peek, maar hij
+   blijft staan tot de call begonnen is. De titel krijgt het accent van de
+   goedkeuringen niet — een vergadering is geen alarm, dus gewoon cyaan. */
+.axe-ov__vergader { cursor: default; gap: 6px; padding: 0 6px 0 4px; }
+.axe-ov__vergader:hover { border-color: rgba(255, 255, 255, 0.08); }
+.axe-ov__vergader .axe-ov__peek-titel { display: inline-flex; align-items: center; gap: 5px; }
+
 /* ── Home (18 nov): wat er nu speelt, in één blik. */
 .axe-ov__home { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
 .axe-ov__home-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -698,6 +759,16 @@ html[data-axe-notch] .axe-ov,
 html[data-axe-notch] .axe-ov__handvat {
   margin: 0 var(--axe-notch-schouder);
   width: calc(100% - 2 * var(--axe-notch-schouder));
+}
+/* Dezelfde breedte, maar in px zodat hij kan schuiven (1 dec).
+   `100%` is hier de vensterbreedte, en die verandert op hetzelfde moment als
+   de schil: een overgang tussen twee percentages van een container die zelf
+   meegroeit is geen overgang maar een sprong. FloatAxe zet `--axe-notch-b`
+   uit dezelfde `notchMaten` waarmee het venster wordt gezet, dus het is
+   hetzelfde getal — alleen eentje waar de browser mee kan rekenen. De
+   terugval op 100% houdt de notch heel zonder die variabele (ontwerpmodus). */
+html[data-axe-notch] .axe-ov {
+  width: calc(var(--axe-notch-b, 100%) - 2 * var(--axe-notch-schouder));
 }
 html[data-axe-notch] .axe-ov__handvat { width: calc(100vw - 2 * var(--axe-notch-schouder)); }
 html[data-axe-notch] .axe-ov { border-left-color: transparent; border-right-color: transparent; }
@@ -1351,4 +1422,92 @@ button.axe-ov__pil { cursor: pointer; }
   .axe-ov__compact .axe-ov__c-kaart::after, .axe-ov__compact .axe-ov__c-pil::after,
   .axe-ov__glinster i, .axe-ov__blob { animation: none !important; }
   .axe-ov__compact .axe-ov__vlak, .axe-ov__c-pil, .axe-ov__ico, .axe-ov__c-knop { transition: none !important; }
+}
+
+
+/* ── De pil: de notch in rust (Luka, 1 dec 2026) ─────────────────────────── */
+/**
+ * Waarom dit bestaat.
+ *
+ * De rusttoestand was de hele strook: 80px hoog, minstens 900 breed, vijf
+ * knoppen en een statuswoord, altijd hetzelfde. Dat is geen notch maar een
+ * balk — en een balk die altijd alles toont heeft geen rust, want er is geen
+ * verschil te zien tussen "er gebeurt niets" en "er gebeurt iets".
+ *
+ * In rust is hij nu de maat van een echte MacBook-notch (190x34, zie
+ * PIL_BREEDTE/PIL_HOOGTE). Luka werkt op een iMac en een Mac mini, waar geen
+ * fysieke notch zit: de pil is er zelf een.
+ *
+ * Er blijft precies twee dingen staan: het gezicht van AXE, en een getal als
+ * er iets op hem wacht. Het getal houdt zijn kleur (`--axe-ov__leven--wacht`
+ * is amber) — kleur in letters, niet in vlakken.
+ *
+ * De onderhoeken worden ronder in plaats van minder rond: 17px op 34px hoog
+ * is een halve cirkel, en dát is wat een notch van een afgesneden balk
+ * onderscheidt.
+ */
+.axe-ov {
+  transition:
+    width var(--axe-notch-veer) cubic-bezier(0.22, 1, 0.36, 1),
+    min-height var(--axe-notch-veer) cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius var(--axe-notch-veer) ease;
+}
+html[data-axe-notch][data-axe-notch-stand='pil'] {
+  --axe-notch-radius: 17px;
+}
+html[data-axe-notch-stand='pil'] .axe-ov {
+  --axe-notch-radius: 17px;
+  /* Min de schouders: die staan bínnen het venster (zie de notitie bij
+     `--axe-notch-schouder`), dus een pil die de volle 190px pakt steekt er
+     aan de rechterkant precies een schouderbreedte buiten. Gemeten op
+     1 dec: left 10, right 200 in een venster van 190. */
+  width: calc(var(--axe-notch-pil-b, 190px) - 2 * var(--axe-notch-schouder));
+  min-height: var(--axe-notch-pil-h, 34px);
+}
+html[data-axe-notch-stand='pil'] .axe-ov__top {
+  /* Flex in plaats van het raster van drie kolommen (1fr auto 1fr).
+     Een item op `display: none` doet niet mee aan de plaatsing in een grid,
+     dus met de icoongroepen weg schoof het hart naar kolom 1 en stond de bol
+     40px links van het midden (gemeten 1 dec: bolmidden 55, vensterrmidden
+     95). Het raster centreert alleen zolang er links en rechts iets staat. */
+  display: flex;
+  justify-content: center;
+  min-height: var(--axe-notch-pil-h, 34px);
+  padding: 0 calc(10px * var(--axe-notch-scale));
+  gap: calc(6px * var(--axe-notch-scale));
+}
+/* De knoppen links en rechts passen niet in 34px en hebben in rust ook geen
+   werk: je gaat er met de muis op, of je klikt, en dan is de strook er. */
+html[data-axe-notch-stand='pil'] .axe-ov__icons,
+html[data-axe-notch-stand='pil'] .axe-ov__claude,
+html[data-axe-notch-stand='pil'] .axe-ov__leven-woord {
+  display: none;
+}
+/**
+ * Het gezicht is op 34px getekend, en de pil is 34px hoog: zonder ingrijpen
+ * raakt het precies de boven- en onderrand (gemeten 1 dec: svg-onderkant op
+ * 34,1px in een pil van 34).
+ *
+ * Dit moet via de MAAT van de svg en niet via `transform: scale()` op de
+ * knop. De bol ademt (`axe-ov-adem`, en vier andere per toestand), en die
+ * keyframes zetten `transform`. Een lopende animatie wint in de cascade van
+ * een gewone declaratie, dus een statische schaal op `.axe-ov__blob` wordt
+ * elk frame overschreven en doet niets — hij leek te werken tot de meting
+ * zei dat het gezicht nog steeds 35px was. Op de svg raken we de animatie
+ * niet aan: de knop blijft ademen, het gezicht erin is alleen kleiner.
+ */
+html[data-axe-notch-stand='pil'] .axe-ov__blob svg {
+  width: calc(21px * var(--axe-notch-scale));
+  height: calc(21px * var(--axe-notch-scale));
+}
+html[data-axe-notch-stand='pil'] .axe-ov__hart {
+  gap: calc(4px * var(--axe-notch-scale));
+}
+/* Sterretjes uit: op 190x34 staan ze zo dicht op elkaar dat het ruis wordt in
+   plaats van een detail dat je pas ziet als je kijkt. */
+html[data-axe-notch-stand='pil'] .axe-ov__stars {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .axe-ov { transition: none; }
 }
