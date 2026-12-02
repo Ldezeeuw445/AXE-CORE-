@@ -53,6 +53,8 @@ import {
   emptyCycle, withStage, type CycleRecord,
 } from '@/domain/tradingIntel/cycleJournal';
 import { saveCycleRecord } from '@/application/tradingIntel/cycleJournalService';
+import { maybeRunAlgoLoop, recordCycleRoles } from '@/application/tradingIntel/algoLoopService';
+import type { RoleInputs } from '@/domain/tradingIntel/algoLoop/roles';
 import { opDekkingGesorteerd } from '@/domain/tradingIntel/scanCoverage';
 import { magZelftestDraaien, volgendeZelftestStempel } from '@/domain/tradingIntel/selfTestGate';
 import type { CycleAccountResult } from '@/domain/tradingIntel/cycleJournal';
@@ -939,6 +941,42 @@ async function runDeskLanes(symbol: string, thesis: string | null): Promise<Desk
   };
 }
 
+async function stampRoles(
+  journal: CycleRecord,
+  input: {
+    symbol: string;
+    priceSource: string | null;
+    lastBarTime: string | null;
+    receivedAt: string | null;
+    lastClose: number | null;
+    accountEnv: RoleInputs['accountEnv'];
+    signal: RoleInputs['signal'];
+    fillTime: string | null;
+    liveOrderAttempted: boolean;
+  },
+): Promise<CycleRecord> {
+  const roles = await recordCycleRoles({
+    nowMs: Date.now(),
+    symbol: input.symbol,
+    priceSource: input.priceSource,
+    lastBarTime: input.lastBarTime,
+    receivedAt: input.receivedAt,
+    lastClose: input.lastClose,
+    barsOrdered: true,
+    accountEnv: input.accountEnv,
+    signal: input.signal,
+    signalBarTime: input.lastBarTime,
+    usedClosedBarOnly: true,
+    stopDefined: true,
+    riskIncludesCosts: true,
+    dailyLossBreached: false,
+    fillTime: input.fillTime,
+    fillPrice: input.lastClose,
+    liveOrderAttempted: input.liveOrderAttempted,
+  }).catch(() => []);
+  return { ...journal, roles };
+}
+
 async function runOneSymbol(gevraagd: string, only?: MetaApiConfig): Promise<string> {
   // DJ30 is US30 in het register. Zonder deze stap draait de watchlist twee
   // cycli voor dezelfde markt, en mist OANDA's US30-prijs.
@@ -1014,9 +1052,13 @@ async function runOneSymbol(gevraagd: string, only?: MetaApiConfig): Promise<str
    *
    * Eén MetaAPI-kandelaanvraag is goedkoper dan een LLM-cascade. Lukt die
    * niet, dan stopt de ronde hier. LSE blijft voor de grafiek. */
-  {
-    const koers = await probeerBrokerPrijs(symbol, 'h1', { priority: 'trade' });
-    if (!magDureCyclus(koers)) {
+  const koers = await probeerBrokerPrijs(symbol, 'h1', { priority: 'trade' });
+  const priceSource = koers?.source ?? null;
+  const lastClose = koers?.last ?? null;
+  const receivedAt = koers?.fetchedAt ?? null;
+  const lastBar = koers?.bars?.length ? koers.bars[koers.bars.length - 1] : null;
+  const lastBarTime = lastBar ? new Date(lastBar.t).toISOString() : receivedAt;
+  if (!magDureCyclus(koers)) {
       const waarom = `no broker price for ${symbol}`;
       await note('funnel', 'empty', waarom,
         'Cycle stopped before research — no connected account could broker-price this symbol.');
@@ -1043,8 +1085,12 @@ async function runOneSymbol(gevraagd: string, only?: MetaApiConfig): Promise<str
       };
       await note('execution', 'empty', recorded.message || waarom,
         'Account not confirmed — decision recorded, no order sent.');
+      journal = await stampRoles(journal, {
+        symbol, priceSource, lastBarTime, receivedAt, lastClose,
+        accountEnv: 'unknown', signal: 'hold', fillTime: null, liveOrderAttempted: false,
+      });
+      await saveCycleRecord(journal).catch(() => undefined);
       return `${symbol}: ${recorded.message || waarom}`;
-    }
   }
 
   // Fresh intel every cycle — the agent scores off whatever the latest
@@ -1220,6 +1266,20 @@ async function runOneSymbol(gevraagd: string, only?: MetaApiConfig): Promise<str
     await note('execution', result ? 'ok' : 'empty', result || 'No account acted');
     if (result) meldActiviteit({ doelen: ['trading', '/trading-intel'], label: `AXE Algo · ${symbol}: ${result.slice(0, 56)}`, kleur: '#fbbf24' });
     journal = { ...journal, endedAt: new Date().toISOString() };
+    {
+      const env = only
+        ? await accountEnvironment(only.accountId).catch(() => ({ env: null as 'live' | 'demo' | null }))
+        : { env: null as 'live' | 'demo' | null };
+      const act = journal.accounts[0]?.action;
+      const filled = journal.accounts.find(a => a.orderId);
+      journal = await stampRoles(journal, {
+        symbol, priceSource, lastBarTime, receivedAt, lastClose,
+        accountEnv: env.env === 'live' ? 'live' : env.env === 'demo' ? 'demo' : 'unknown',
+        signal: act === 'buy' || act === 'sell' || act === 'hold' ? act : 'hold',
+        fillTime: filled ? new Date().toISOString() : null,
+        liveOrderAttempted: false,
+      });
+    }
     await saveCycleRecord(journal).catch(() => undefined);
     return `${symbol}: ${strategyLine}${deskLine ? ` · ${deskLine}` : ''} · ${result}`;
   } catch (e) {
@@ -1227,6 +1287,10 @@ async function runOneSymbol(gevraagd: string, only?: MetaApiConfig): Promise<str
     // The record survives the failure, and says where it happened.
     await note('execution', 'failed', msg).catch(() => undefined);
     journal = { ...journal, endedAt: new Date().toISOString() };
+    journal = await stampRoles(journal, {
+      symbol, priceSource, lastBarTime, receivedAt, lastClose,
+      accountEnv: 'unknown', signal: 'hold', fillTime: null, liveOrderAttempted: false,
+    }).catch(() => journal);
     await saveCycleRecord(journal).catch(() => undefined);
     console.warn(`[autopilot] agent cycle failed for ${symbol}:`, e);
     return `${symbol}: cycle error — ${msg}`;
@@ -1514,6 +1578,9 @@ async function runAutopilotCycle(): Promise<void> {
   // Self-test in the background (interval-gated) so the ledger's per-pair
   // strategy priors stay fresh without blocking this cycle's trading.
   void maybeSelfTest().catch(() => { /* non-fatal */ });
+  // Eén verbetercyclus per twaalf uur, op cached bars. Geen prijs = SKIP,
+  // geen live-orders. Zie domain/tradingIntel/algoLoop.
+  void maybeRunAlgoLoop().catch(() => { /* non-fatal */ });
   // Manage OPEN positions first — protect profit on trades that turned against
   // us before spending the cycle hunting new entries.
   try {

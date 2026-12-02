@@ -30,6 +30,7 @@
  * Pure: shapes and helpers only. Persistence lives in application/.
  */
 import type { PhaseId } from './decisionFunnel';
+import type { RoleVerdict } from './algoLoop/types';
 
 export type CycleStageId =
   | 'research'
@@ -116,13 +117,15 @@ export interface CycleRecord {
   strategy: string | null;
   timeframe: string | null;
   accounts: CycleAccountResult[];
+  /** Per-role PASS/REJECT/SKIP/UNKNOWN for this cycle — compact, for the 40 kB budget. */
+  roles?: RoleVerdict[];
 }
 
 export function emptyCycle(symbol: string, startedAt = new Date().toISOString()): CycleRecord {
   return {
     startedAt, endedAt: null, symbol,
     stages: [], verdicts: [], finalists: [],
-    strategy: null, timeframe: null, accounts: [],
+    strategy: null, timeframe: null, accounts: [], roles: [],
   };
 }
 

@@ -21,6 +21,7 @@ import {
   CYCLE_STAGE_ORDER, CYCLE_STAGE_LABELS, summarise, stoppedAt, cycleOutcome,
   type CycleRecord,
 } from '@/domain/tradingIntel/cycleJournal';
+import { ROLE_LABELS } from '@/domain/tradingIntel/algoLoop/types';
 
 // Three of these four were hand-picked hexes, and #34d399 was one of three
 // greens in the app that all meant "happened". They go through the vocabulary
@@ -106,6 +107,19 @@ function Row({ record }: { record: CycleRecord }) {
               </div>
             );
           })}
+
+          {record.roles && record.roles.length > 0 && (
+            <div className="pt-1">
+              <span className="text-[9px] uppercase tracking-wider" style={{ color: 'rgba(255,255,255,0.3)' }}>
+                Roles
+              </span>
+              {record.roles.map(r => (
+                <p key={r.id} className="text-[10px]" style={{ color: meaningVar(r.status === 'PASS' ? 'happened' : r.status === 'REJECT' ? 'broken' : r.status === 'SKIP' ? 'idle' : 'budget') }}>
+                  {ROLE_LABELS[r.id]} · {r.status} — {r.reason}
+                </p>
+              ))}
+            </div>
+          )}
 
           {record.accounts.length > 0 && (
             <div className="pt-1">
