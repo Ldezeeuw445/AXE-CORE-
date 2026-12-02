@@ -274,6 +274,31 @@ Lint in de bouwlus (`npm run lint`) faalt alleen op vondsten die niet in
 `npx eslint src`. Na een echte fix krimpt de basis met `npm run lint:baseline`;
 groeien verbergt nieuwe fouten.
 
+### De bouwlus draaide vijf weken rond (2 dec)
+
+Dit staat hier omdat het je anders opnieuw overkomt, en omdat het uitlegt
+waarom `archief_prompt` niet meer alleen "port het over" zegt.
+
+Op axe-companion stonden **dertien** archieftakken, van 28 okt tot 2 dec
+(`axe-agent-archief-20261028-1113` tot `-20261202-1410`). Elke ronde bouwde
+echt werk, botste op de merge, werd door `ververs_werkbranch` gearchiveerd en
+begon opnieuw vanaf main; de ronde daarna haalde het uit het archief, bouwde
+verder, en botste weer. De PR's gingen dicht zonder merge.
+
+Het botste altijd op hetzelfde: dáár hield `package.json` 112 testpaden op één
+regel van 4320 tekens, dus elke tak die een test toevoegde raakte diezelfde
+regel als main. Die oorzaak is in Companion weggehaald (`scripts/run-tests.mjs`
+zoekt de tests nu op), en in `bouw_publiceer.py` zegt het prompt vanaf drie
+archieven (`TREDMOLEN_DREMPEL`) iets anders: zoek eerst uit wát er botst en
+ruim die oorzaak op, en kun je dat niet, zeg dan dat de lus zich vastdraait en
+waarop. `archief_aantal()` geeft het totaal, want `archieven()` geeft met opzet
+maar de nieuwste twee.
+
+**De les is algemener dan deze lus.** Eén gedeelde regel die beide kanten altijd
+aanraken — een lijst, een gegenereerd bestand, een versienummer — maakt elke
+merge een conflict. Zie je datzelfde conflict twee keer, maak dan dát bestand
+samenvoegbaar in plaats van het conflict nog een keer op te lossen.
+
 ### De twee typechecks
 
 `npx tsc --noEmit` en `npm run typecheck` (dat draait `tsconfig.app.json` én
