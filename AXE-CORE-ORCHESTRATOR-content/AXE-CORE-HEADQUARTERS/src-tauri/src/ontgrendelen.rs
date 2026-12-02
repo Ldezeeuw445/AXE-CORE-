@@ -48,6 +48,26 @@ const DIENST: &str = "AXE CORE — macOS login";
 #[cfg(target_os = "macos")]
 const REKENING: &str = "login-wachtwoord";
 
+/// De gezichtsinschrijving: een paar embeddings van Luka's gezicht.
+///
+/// Ook in de Keychain, en met opzet niet in een instelling: instellingen
+/// synchroniseren naar Supabase, en dan staat biometrie van Luka in een
+/// database waar hij hem nooit heeft neergezet. Niet in localStorage
+/// evenmin -- dat is een bestand in het profiel dat elke app kan lezen die
+/// als hij draait.
+///
+/// Anders dan het wachtwoord MOET dit terugleesbaar zijn: vergelijken kan
+/// niet zonder. Dat is ook minder erg -- met een embedding kom je nergens
+/// binnen tenzij je ook de vergelijker bestuurt. Het blijft biometrie, dus
+/// het staat achter dezelfde deur.
+#[cfg(target_os = "macos")]
+const GEZICHT_REKENING: &str = "gezicht-inschrijving";
+
+/// Een inschrijving is vijf embeddings van 128 getallen plus wat omhulsel.
+/// Ruim boven wat dat kost, en ruim onder wat een Keychain-item hoort te zijn.
+#[cfg(target_os = "macos")]
+const GEZICHT_MAX_BYTES: usize = 128 * 1024;
+
 /// Minimale tijd tussen twee pogingen.
 #[cfg(target_os = "macos")]
 const RUST_MS: u128 = 3000;
@@ -133,6 +153,66 @@ pub fn wachtwoord_wissen() -> Result<(), String> {
             Ok(()) => Ok(()),
             // Er stond niets: dan is het doel al bereikt. Een fout teruggeven
             // zou Luka laten denken dat zijn wachtwoord er nog staat.
+            Err(e) if e.code() == -25300 => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err("Alleen op macOS".into())
+    }
+}
+
+/// De gezichtsinschrijving opslaan (JSON uit de webview).
+#[tauri::command]
+pub fn gezicht_bewaren(inschrijving: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        if inschrijving.is_empty() {
+            return Err("Lege inschrijving".into());
+        }
+        if inschrijving.len() > GEZICHT_MAX_BYTES {
+            // Niet omdat de Keychain het niet aankan, maar omdat iets van
+            // deze omvang geen inschrijving meer is en we niet willen raden
+            // wat het dan wel is.
+            return Err("Inschrijving is te groot".into());
+        }
+        security_framework::passwords::set_generic_password(
+            DIENST,
+            GEZICHT_REKENING,
+            inschrijving.as_bytes(),
+        )
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = inschrijving;
+        Err("Alleen op macOS".into())
+    }
+}
+
+/// De inschrijving teruglezen. `None` als er geen is.
+#[tauri::command]
+pub fn gezicht_lezen() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let bytes =
+            security_framework::passwords::get_generic_password(DIENST, GEZICHT_REKENING).ok()?;
+        String::from_utf8(bytes).ok()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
+}
+
+/// De inschrijving weggooien.
+#[tauri::command]
+pub fn gezicht_wissen() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        match security_framework::passwords::delete_generic_password(DIENST, GEZICHT_REKENING) {
+            Ok(()) => Ok(()),
             Err(e) if e.code() == -25300 => Ok(()),
             Err(e) => Err(e.to_string()),
         }

@@ -1058,6 +1058,9 @@ pub fn run() {
         ontgrendelen::wachtwoord_aanwezig,
         ontgrendelen::wachtwoord_wissen,
         ontgrendelen::ontgrendel_nu,
+        ontgrendelen::gezicht_bewaren,
+        ontgrendelen::gezicht_lezen,
+        ontgrendelen::gezicht_wissen,
     ]);
     #[cfg(not(desktop))]
     let builder = builder.invoke_handler(tauri::generate_handler![

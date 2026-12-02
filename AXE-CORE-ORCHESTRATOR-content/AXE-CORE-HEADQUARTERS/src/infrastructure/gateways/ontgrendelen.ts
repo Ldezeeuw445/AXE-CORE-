@@ -57,3 +57,34 @@ export async function wachtwoordWissen(): Promise<void> {
 export async function ontgrendelNu(): Promise<void> {
   await roep<void>('ontgrendel_nu');
 }
+
+/* ── De gezichtsinschrijving ──────────────────────────────────────────────── */
+
+/**
+ * Anders dan het wachtwoord is dit wél terugleesbaar: vergelijken kan niet
+ * zonder. Dat is ook minder erg -- met een embedding kom je nergens binnen
+ * tenzij je ook de vergelijker bestuurt. Het blijft biometrie, dus het staat
+ * achter dezelfde Keychain-deur en niet in een instelling (die synchroniseren
+ * naar Supabase) of in localStorage.
+ */
+export async function gezichtBewaren(inschrijving: unknown): Promise<void> {
+  await roep<void>('gezicht_bewaren', { inschrijving: JSON.stringify(inschrijving) });
+}
+
+/** De inschrijving, of null. Onleesbare inhoud telt als geen inschrijving. */
+export async function gezichtLezen<T>(): Promise<T | null> {
+  try {
+    const json = await roep<string | null>('gezicht_lezen');
+    if (!json) return null;
+    return JSON.parse(json) as T;
+  } catch {
+    // Kapotte JSON of geen Tauri: beide betekenen "er is niets bruikbaars".
+    // Een fout gooien zou de hele herkenning laten vallen op iets wat met
+    // opnieuw inschrijven op te lossen is.
+    return null;
+  }
+}
+
+export async function gezichtWissen(): Promise<void> {
+  await roep<void>('gezicht_wissen');
+}

@@ -6,6 +6,7 @@ import { AppShell } from '@/presentation/components/layout/AppShell';
 import { useKeyboardShortcuts } from '@/presentation/hooks/useKeyboardShortcuts';
 import { useClapDetector } from '@/presentation/hooks/useClapDetector';
 import { useWakeWord } from '@/presentation/hooks/useWakeWord';
+import { useGezichtUnlock } from '@/presentation/hooks/useGezichtUnlock';
 import { useIsMobile } from '@/presentation/hooks/use-mobile';
 import { ErrorBoundary } from '@/presentation/components/shared/ErrorBoundary';
 import LoginPage from '@/presentation/pages/LoginPage';
@@ -219,6 +220,7 @@ export default function App() {
 
   useKeyboardShortcuts({});
   useWakeWord();
+  useGezichtUnlock();
 
   useEffect(() => {
     if (!user) { setClapEnabled(false); return; }
