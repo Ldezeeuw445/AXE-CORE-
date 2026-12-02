@@ -358,7 +358,7 @@ export default function App() {
             <Route path="computer-use" element={<ComputerUse />} />
             <Route path="mobile" element={<MobileSystem />} />
             <Route path="device" element={<DeviceManager />} />
-            <Route path="portal" element={<PortalPage />} />
+            <Route path="portal" element={<TabRuimte><PortalPage /></TabRuimte>} />
             {/* Lock Screen — binnen de AppShell, maar als command-surface
                 (zie AppShell): alle chrome weg, de plaat blijft eronder, dus
                 exact de app-look met licht/donker. */}

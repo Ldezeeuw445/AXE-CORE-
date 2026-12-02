@@ -45,8 +45,8 @@ function useClock(): Date {
   return now;
 }
 
-const TIME_FMT = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' });
-const DATE_FMT = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+const TIME_FMT = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const DATE_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 function money(n: number | null, currency: string | null): string {
   if (n == null) return '—';
@@ -141,7 +141,7 @@ export function LockScreenContent({ compact = false, children }: { compact?: boo
           {!compact && (
             <div className="mt-2 inline-flex items-center gap-1.5 text-[12px]" style={{ color: mutedOnPlaat }}>
               <Clock size={13} />
-              {aware?.alerts?.length ? aware.alerts[0] : 'Niets dringend gepland'}
+              {aware?.alerts?.length ? aware.alerts[0] : 'Nothing urgent planned'}
             </div>
           )}
         </div>
@@ -168,17 +168,17 @@ export function LockScreenContent({ compact = false, children }: { compact?: boo
         {/* Wat wacht */}
         <Card>
           <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.1em]" style={{ color: 'var(--text-muted)' }}>
-            <ListChecks size={14} /> Wat wacht
+            <ListChecks size={14} /> Waiting
           </div>
           {allClear ? (
             <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--success)' }}>
-              <CheckCircle2 size={16} /> Alles rustig
+              <CheckCircle2 size={16} /> All quiet
             </div>
           ) : (
             <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm" style={{ color: 'var(--text-primary)' }}>
-              <span><b className="tabular-nums">{aware?.openTasks ?? '—'}</b> <span style={{ color: 'var(--text-muted)' }}>open taken</span></span>
+              <span><b className="tabular-nums">{aware?.openTasks ?? '—'}</b> <span style={{ color: 'var(--text-muted)' }}>open tasks</span></span>
               <span style={{ color: (aware?.overdueTasks ?? 0) > 0 ? 'var(--warning)' : undefined }}>
-                <b className="tabular-nums">{aware?.overdueTasks ?? 0}</b> <span style={{ color: (aware?.overdueTasks ?? 0) > 0 ? undefined : 'var(--text-muted)' }}>over tijd</span>
+                <b className="tabular-nums">{aware?.overdueTasks ?? 0}</b> <span style={{ color: (aware?.overdueTasks ?? 0) > 0 ? undefined : 'var(--text-muted)' }}>overdue</span>
               </span>
               <span><b className="tabular-nums">{aware?.followUps ?? 0}</b> <span style={{ color: 'var(--text-muted)' }}>follow-ups</span></span>
             </div>
@@ -200,7 +200,7 @@ export function LockScreenContent({ compact = false, children }: { compact?: boo
               {money(algo.equity, algo.currency)}
             </div>
             <div className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-              {algo.positions.length} {algo.positions.length === 1 ? 'positie' : 'posities'}
+              {algo.positions.length} {algo.positions.length === 1 ? 'position' : 'positions'}
             </div>
           </div>
         </Card>

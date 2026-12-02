@@ -31,15 +31,15 @@ export interface AppMeta {
 }
 
 export const APPS: readonly AppMeta[] = [
-  { id: 'axe_core',      label: 'AXE Core',      kleur: '#22D3EE', blurb: 'Prompts, CrewAI-runs en VPS-commando’s op je eigen server' },
-  { id: 'axe_companion', label: 'AXE Companion', kleur: '#A78BFA', blurb: 'De mobiele app' },
-  { id: 'trading_os',    label: 'Trading OS',    kleur: '#34D399', blurb: 'De web-app en het terminal' },
-  { id: 'axon_memory',   label: 'AXON Memory',   kleur: '#F5A524', blurb: 'Het geheugen onder alles' },
+  { id: 'axe_core',      label: 'AXE Core',      kleur: '#22D3EE', blurb: 'Prompts, CrewAI runs and VPS commands on your own server' },
+  { id: 'axe_companion', label: 'AXE Companion', kleur: '#A78BFA', blurb: 'The mobile app' },
+  { id: 'trading_os',    label: 'Trading OS',    kleur: '#34D399', blurb: 'The web app and the terminal' },
+  { id: 'axon_memory',   label: 'AXON Memory',   kleur: '#F5A524', blurb: 'The memory under everything' },
   /* Roze en niet blauw. Het stond op #38BDF8 en dat is 33 stappen van het
      cyaan van AXE Core -- de test rekende het uit en die twee kolommen waren
      naast elkaar niet uit elkaar te houden. Een kleur die je moet vergelijken
      om hem te herkennen doet zijn werk niet. */
-  { id: 'northsea',      label: 'Northsea Commodity Partners', kleur: '#F472B6', blurb: 'De handelsdesk' },
+  { id: 'northsea',      label: 'Northsea Commodity Partners', kleur: '#F472B6', blurb: 'The trading desk' },
 ] as const;
 
 /** De vier naast AXE Core, in de volgorde waarin ze op het scherm staan. */

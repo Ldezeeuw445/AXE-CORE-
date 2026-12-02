@@ -1777,7 +1777,7 @@ export default function CodeEditorPage() {
                     </div>
                     <div className="axe-code-v3-aside-blok">
                       <div className="axe-code-v3-label">Agent</div>
-                      <div className="axe-code-v3-box">Vraag AXE om deze file te refactoren of tests te schrijven.</div>
+                      <div className="axe-code-v3-box">Ask AXE to refactor this file or write tests for it.</div>
                       <button type="button" className="axe-code-v3-ask" onClick={focusComposer}>Ask AXE</button>
                     </div>
                     <div className="axe-studio-kop">

@@ -453,7 +453,7 @@ export default function MemoryLibraryPanel({ visual = 'neural' }: { visual?: Lib
               <div className="flex-1 min-h-0 space-y-2 overflow-y-auto">
                 {recentNotes.length === 0 && (
                   <p className="text-[11px] italic" style={{ color: 'var(--text-muted)' }}>
-                    Nog geen notes. Chat met AXE of run de Memory Manager — reflecties landen hier.
+                    No notes yet. Chat with AXE or run the Memory Manager — reflections land here.
                   </p>
                 )}
                 {recentNotes.map((n) => (
