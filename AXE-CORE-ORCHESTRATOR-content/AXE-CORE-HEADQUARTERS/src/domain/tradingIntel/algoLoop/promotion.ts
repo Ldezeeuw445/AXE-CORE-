@@ -15,6 +15,8 @@ import { cardsEqual, validateRuleCard } from './ruleCard';
 const AGENT_ACTORS = [
   'research', 'evaluation', 'critic', 'orchestrator', 'monitor',
   'risk_engine', 'system', 'axe-algo', 'autopilot', 'loop',
+  'builder', 'optimizer', 'verifier', 'quant', 'analyst', 'scout', 'designer',
+  'portfolio-manager', 'head-of-desk',
 ] as const;
 
 export class PromotionRefused extends Error {

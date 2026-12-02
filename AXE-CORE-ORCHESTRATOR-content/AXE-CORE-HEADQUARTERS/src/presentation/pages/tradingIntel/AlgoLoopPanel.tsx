@@ -14,8 +14,10 @@ import { EVAL_GATES, ROLE_LABELS, type EvalGate, type RoleStatus } from '@/domai
 import { currentAt, stageOf } from '@/domain/tradingIntel/algoLoop/promotion';
 import {
   loadAlgoLoop, runAlgoLoopNow, approvePaperCard, rollbackPaper, requestLivePromotion,
+  decideWeeklyChange, tickCadence,
   type AlgoLoopSnapshot,
 } from '@/application/tradingIntel/algoLoopService';
+import { PIPELINE_STAGES } from '@/domain/tradingIntel/algoLoop/ideaCard';
 
 const STATUS_MEANING: Record<RoleStatus | 'PASS' | 'REJECT' | 'KEEP' | 'NO_HYPOTHESIS' | 'SEALED_REFUSED', 'happened' | 'broken' | 'budget' | 'idle'> = {
   PASS: 'happened',
@@ -97,8 +99,10 @@ export function AlgoLoopPanel() {
       }
     >
       <p className="text-[10px] mb-2" style={{ color: 'rgba(255,255,255,0.35)' }}>
-        One bounded change, nine frozen gates, paper only. Nothing here can place a live order
-        or touch the Upcomers accounts. Promotion past paper needs your name.
+        One bounded change, nine frozen gates, paper only. Criteria are locked before a run.
+        The builder does not verify; nothing here can place a live order or touch the
+        Upcomers accounts. Promotion past paper, weekly skill changes, and anything that
+        spends money need your name.
       </p>
 
       {snap && (
@@ -156,6 +160,82 @@ export function AlgoLoopPanel() {
         </p>
       ) : null}
 
+      {snap?.pipeline.cards.length ? (
+        <div className="mt-3">
+          <p className="text-[9px] uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.3)' }}>Idea pipeline</p>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
+            {PIPELINE_STAGES.map(stage => {
+              const n = snap.pipeline.cards.filter(c => c.stage === stage).length;
+              if (!n) return null;
+              return <span key={stage}>{stage} {n}</span>;
+            })}
+          </div>
+          {snap.pipeline.cards.slice(0, 4).map(c => (
+            <p key={c.id} className="text-[10px] mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>
+              {c.id} · {c.stage} · w{c.weight}
+              {c.holdoutFailed ? ' · hold-out retired' : ''}
+              {c.warnings.length ? ` · ${c.warnings.length} warning${c.warnings.length > 1 ? 's' : ''}` : ''}
+              {c.warnings[0] ? ` — ${c.warnings[0].text}` : ''}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
+      {snap?.lastLadder && (
+        <div className="mt-2">
+          <p className="text-[9px] uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.3)' }}>V1–V6 + P</p>
+          {snap.lastLadder.rows.map(r => (
+            <div key={r.stage} className="flex gap-2 text-[10px]">
+              <span className="w-8 font-mono-data" style={{ color: 'rgba(255,255,255,0.45)' }}>{r.stage}</span>
+              <span style={{ color: tone(r.mark === 'PASS' ? 'PASS' : r.mark === 'FAIL' ? 'REJECT' : r.mark === 'WARN' ? 'UNKNOWN' : 'SKIP') }}>{r.mark}</span>
+              <span style={{ color: 'rgba(255,255,255,0.4)' }}>{r.detail}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {snap?.cadence.proposals.some(p => p.status === 'pending') && (
+        <div className="mt-2">
+          <p className="text-[9px] uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.3)' }}>Weekly proposals — approve one by one</p>
+          {snap.cadence.proposals.filter(p => p.status === 'pending').slice(0, 4).map(p => (
+            <div key={p.id} className="flex flex-wrap items-center gap-2 text-[10px] mb-1">
+              <span style={{ color: 'rgba(255,255,255,0.55)' }}>{p.text}</span>
+              <button
+                type="button"
+                disabled={busy || !approver.trim()}
+                onClick={() => void (async () => {
+                  setBusy(true);
+                  try { setSnap(await decideWeeklyChange(p.id, approver, true)); setError(null); }
+                  catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+                  finally { setBusy(false); }
+                })()}
+                className="text-[10px] px-1 rounded"
+                style={{ color: meaningVar('happened'), border: '1px solid rgba(255,255,255,0.12)' }}
+              >
+                Approve
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {snap?.cadence.reviews[0] && (
+        <p className="text-[10px] mt-2" style={{ color: 'rgba(255,255,255,0.45)' }}>
+          Monthly: double {snap.cadence.reviews[0].doubleId ?? '—'}
+          {snap.cadence.reviews[0].retireId ? ` · retire ${snap.cadence.reviews[0].retireId}` : ''}
+          {snap.cadence.reviews[0].skipped ? ` · ${snap.cadence.reviews[0].skipped}` : ''}
+        </p>
+      )}
+
+      {snap?.cadence.lastNightlyAt && (
+        <p className="text-[10px] mt-1" style={{ color: 'rgba(255,255,255,0.35)' }}>
+          Nightly file {snap.cadence.lastNightlyAt.slice(0, 16).replace('T', ' ')}
+          {snap.cadence.files[0]?.catchupDates.length
+            ? ` · caught up ${snap.cadence.files[0].catchupDates.length} missed night(s)`
+            : ''}
+        </p>
+      )}
+
       <div className="mt-2 max-h-[200px] overflow-y-auto">
         {(snap?.journal.experiments ?? []).slice(0, 12).map(e => (
           <p key={e.id} className="text-[10px] font-mono-data" style={{ color: tone(e.verdict === 'PASS' || e.verdict === 'SEALED_OK' ? 'PASS' : 'REJECT') }}>
@@ -177,25 +257,39 @@ export function AlgoLoopPanel() {
           <FlaskConical size={11} />
           {busy ? 'Running…' : 'Run one improvement cycle'}
         </button>
+        <button
+          type="button"
+          onClick={() => void (async () => {
+            setBusy(true);
+            try { setSnap(await tickCadence()); setError(null); }
+            catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+            finally { setBusy(false); }
+          })()}
+          disabled={busy}
+          className="text-[11px] px-2 py-1 rounded"
+          style={{ color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.12)' }}
+        >
+          File last night
+        </button>
+        {(paper && !promoted) || snap?.cadence.proposals.some(p => p.status === 'pending') ? (
+          <input
+            value={approver}
+            onChange={e => setApprover(e.target.value)}
+            placeholder="Your name (not an agent)"
+            className="text-[11px] bg-transparent px-2 py-1 rounded"
+            style={{ border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text-primary)' }}
+          />
+        ) : null}
         {paper && !promoted && (
-          <>
-            <input
-              value={approver}
-              onChange={e => setApprover(e.target.value)}
-              placeholder="Your name (not an agent)"
-              className="text-[11px] bg-transparent px-2 py-1 rounded"
-              style={{ border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text-primary)' }}
-            />
-            <button
-              type="button"
-              onClick={() => void approve()}
-              disabled={busy || !approver.trim()}
-              className="text-[11px] px-2 py-1 rounded"
-              style={{ color: meaningVar('happened'), border: '1px solid rgba(255,255,255,0.12)' }}
-            >
-              Approve paper card
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => void approve()}
+            disabled={busy || !approver.trim()}
+            className="text-[11px] px-2 py-1 rounded"
+            style={{ color: meaningVar('happened'), border: '1px solid rgba(255,255,255,0.12)' }}
+          >
+            Approve paper card
+          </button>
         )}
         <button
           type="button"

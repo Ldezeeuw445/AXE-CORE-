@@ -21,6 +21,15 @@ import { runRoles, type RoleInputs } from '@/domain/tradingIntel/algoLoop/roles'
 import { mapRolesToSteps, withMonitorAndLearn, type StepVerdict } from '@/domain/tradingIntel/algoLoop/operatingLoop';
 import { compareToHold, type HoldComparison, type EquityPoint } from '@/domain/tradingIntel/algoLoop/paperMonitor';
 import { scanDrift, withLiveGap, referenceStats, type DriftAlarm } from '@/domain/tradingIntel/algoLoop/drift';
+import { emptyPipeline, recordRevision, retire, retireHoldoutFail, setWeight, type PipelineState } from '@/domain/tradingIntel/algoLoop/pipeline';
+import { addWarning } from '@/domain/tradingIntel/algoLoop/ideaCard';
+import {
+  emptyCadence, due, fileNightly, proposeWeekly, decideWeekly, monthlyRank,
+  type CadenceState,
+} from '@/domain/tradingIntel/algoLoop/cadence';
+import { runLadder, type LadderReport } from '@/domain/tradingIntel/algoLoop/ladder';
+import { DESK_SETTINGS } from '@/domain/tradingIntel/algoLoop/deskSettings';
+import { recentCycles } from '@/application/tradingIntel/cycleJournalService';
 import { computeStrategySignal, type StrategyId } from '@/application/tradingIntel/strategySignals';
 import { buildSeriesFromCandles } from '@/application/tradingIntel/backtestEngine';
 import { LIVE_REWARD_RISK, LIVE_SL_ATR_MULTIPLE } from '@/domain/tradingIntel/strategyLab/tradePlan';
@@ -52,6 +61,9 @@ export interface AlgoLoopSnapshot {
     refused: string | null;
     at: string | null;
   };
+  pipeline: PipelineState;
+  cadence: CadenceState;
+  lastLadder: LadderReport | null;
   blocker: LoopBlocker;
   blockerDetail: string | null;
 }
@@ -77,6 +89,9 @@ function emptySnap(): AlgoLoopSnapshot {
     lastComparison: null,
     lastAlarms: [],
     lastCycle: { verdict: null, why: null, reasons: [], promotedToPaper: null, refused: null, at: null },
+    pipeline: emptyPipeline(),
+    cadence: emptyCadence(),
+    lastLadder: null,
     blocker: 'none',
     blockerDetail: null,
   };
@@ -85,8 +100,22 @@ function emptySnap(): AlgoLoopSnapshot {
 function slim(snap: AlgoLoopSnapshot): AlgoLoopSnapshot {
   const experiments = snap.journal.experiments.map(e => ({ ...e, record: null }));
   const journal = { ...snap.journal, experiments };
+  const pipeline: PipelineState = {
+    ...snap.pipeline,
+    cards: (snap.pipeline?.cards ?? []).map(c => ({
+      ...c,
+      log: c.log.slice(-8),
+      revisions: c.revisions.slice(0, 8),
+    })),
+  };
+  const cadence: CadenceState = {
+    ...snap.cadence,
+    files: (snap.cadence?.files ?? []).slice(0, 10),
+    proposals: (snap.cadence?.proposals ?? []).slice(0, 12),
+    reviews: (snap.cadence?.reviews ?? []).slice(0, 6),
+  };
   const { kept } = capBySize([journal], BYTE_BUDGET, 1);
-  return { ...snap, journal: kept[0] ?? journal };
+  return { ...snap, journal: kept[0] ?? journal, pipeline, cadence };
 }
 
 export async function loadAlgoLoop(): Promise<AlgoLoopSnapshot> {
@@ -106,6 +135,9 @@ export async function loadAlgoLoop(): Promise<AlgoLoopSnapshot> {
     },
     registry: row.registry ?? emptyRegistry(),
     current: row.current ?? { ...BASE_RULE_CARD },
+    pipeline: row.pipeline?.cards?.length ? row.pipeline : emptyPipeline(),
+    cadence: row.cadence ?? emptyCadence(),
+    lastLadder: row.lastLadder ?? null,
   };
 }
 
@@ -227,7 +259,7 @@ export async function runAlgoLoopNow(opts: {
   const signal = signalFromStrategy(loaded.bars, strategy);
   const state = toState(snap);
   const result = runImprovementCycle(state, loaded.bars, signal, loaded.source === 'metaapi');
-  const next = fromState(snap, state, result);
+  let next = fromState(snap, state, result);
   const eq: EquityPoint[] = loaded.bars.map((b) => ({
     time: b.time,
     equity: 100_000 * (b.close / loaded.bars[0].close),
@@ -251,16 +283,63 @@ export async function runAlgoLoopNow(opts: {
     { comparison: next.lastComparison, alarms: next.lastAlarms },
     result,
   );
+  next = applyCycleToDesk(next, result);
   await saveSetting(KEY_LAST_RUN, new Date().toISOString()).catch(() => undefined);
   return persist(next);
 }
 
+function activeIdeaId(snap: AlgoLoopSnapshot): string | null {
+  return snap.pipeline.cards.find(c => c.stage !== 'retired' && c.stage !== 'parked')?.id
+    ?? snap.pipeline.cards[0]?.id
+    ?? null;
+}
+
+function applyCycleToDesk(snap: AlgoLoopSnapshot, result: CycleResult): AlgoLoopSnapshot {
+  const id = activeIdeaId(snap);
+  if (!id) return snap;
+  const at = new Date().toISOString();
+  try {
+    if (result.verdict === 'KEEP' && result.proposed) {
+      snap.pipeline = recordRevision(snap.pipeline, id, result.proposed, result.why ?? 'keep', at);
+    }
+    if (result.refused === 'SEALED_TEST_FAILED' || result.journal.experiments[0]?.verdict === 'SEALED_FAIL') {
+      snap.pipeline = retireHoldoutFail(snap.pipeline, id, at);
+    }
+    const last = result.journal.experiments.find(e => e.record);
+    if (last?.record?.checks.walk_forward === false) {
+      snap.pipeline = {
+        ...snap.pipeline,
+        cards: snap.pipeline.cards.map(c => c.id === id
+          ? addWarning(c, { at, stage: 'V4', text: 'walk-forward below bar (warning only)' })
+          : c),
+      };
+    }
+    snap.lastLadder = runLadder({
+      eval: last?.record ?? null,
+      sealed: result.refused === 'SEALED_TEST_FAILED'
+        ? { ok: false, netReturn: 0, sharpe: 0, trades: 0, buyHoldSharpe: 0 }
+        : result.verdict === 'KEEP'
+          ? { ok: true, netReturn: last?.valNet ?? 0, sharpe: last?.valSharpe ?? 0, trades: last?.trades ?? 0, buyHoldSharpe: 0 }
+          : null,
+      profitableBlocks: null,
+      blockCount: null,
+      monteCarlo: null,
+      incubationKill: null,
+    });
+  } catch {
+    /* pipeline mutations must not block the frozen evaluator cycle */
+  }
+  return snap;
+}
+
 export async function maybeRunAlgoLoop(): Promise<void> {
   const last = await loadSetting<string | null>(KEY_LAST_RUN, null);
-  if (last && Date.now() - Date.parse(last) < INTERVAL_MS) return;
-  await runAlgoLoopNow().catch(e => {
-    console.warn('[algo-loop] cycle skipped:', e instanceof Error ? e.message : e);
-  });
+  if (!(last && Date.now() - Date.parse(last) < INTERVAL_MS)) {
+    await runAlgoLoopNow().catch(e => {
+      console.warn('[algo-loop] cycle skipped:', e instanceof Error ? e.message : e);
+    });
+  }
+  await tickCadence().catch(() => undefined);
 }
 
 export async function approvePaperCard(approver: string): Promise<AlgoLoopSnapshot> {
@@ -287,4 +366,53 @@ export async function rollbackPaper(why: string): Promise<AlgoLoopSnapshot> {
 /** Bestaat alleen om te documenteren dat live onmogelijk is. */
 export function requestLivePromotion(): never {
   return refuseLive();
+}
+
+export async function tickCadence(now = new Date().toISOString()): Promise<AlgoLoopSnapshot> {
+  const snap = await loadAlgoLoop();
+  const nowMs = Date.parse(now);
+  if (due('nightly', snap.cadence.lastNightlyAt, nowMs)) {
+    const cycles = await recentCycles(12).catch(() => []);
+    const day = now.slice(0, 10);
+    snap.cadence = fileNightly(snap.cadence, {
+      date: day,
+      decisions: cycles.slice(0, 12).map(c => ({
+        id: c.startedAt, headline: c.strategy ?? c.symbol, status: c.endedAt ? 'filed' : 'open',
+      })),
+      trades: cycles.flatMap(c => c.accounts.map(a => ({
+        id: a.orderId ?? a.accountId, symbol: c.symbol, pnl: null,
+      }))).slice(0, 20),
+    }, now);
+  }
+  if (due('weekly', snap.cadence.lastWeeklyAt, nowMs)) {
+    snap.cadence = proposeWeekly(snap.cadence, snap.journal.lessons, now);
+  }
+  if (due('monthly', snap.cadence.lastMonthlyAt, nowMs)) {
+    const ranked = snap.pipeline.cards
+      .filter(c => c.stage !== 'parked')
+      .map(c => ({
+        id: c.id,
+        score: snap.journal.experiments.find(e => e.version === c.revisions[0]?.hypothesis)?.valNet
+          ?? (c.stage === 'retired' ? -999 : c.weight),
+        weight: c.weight,
+        paper: c.stage !== 'retired' && c.stage !== 'parked',
+      }));
+    const { state, review } = monthlyRank(snap.cadence, ranked, now);
+    snap.cadence = state;
+    if (review.doubleId) {
+      const card = snap.pipeline.cards.find(c => c.id === review.doubleId);
+      if (card) snap.pipeline = setWeight(snap.pipeline, review.doubleId, Math.max(1, card.weight) * 2);
+    }
+    if (review.retireId) {
+      snap.pipeline = retire(snap.pipeline, review.retireId, 'monitor', 'monthly rank: worst paper strategy', false, now);
+    }
+  }
+  void DESK_SETTINGS.cadence.nightlyMs;
+  return persist(snap);
+}
+
+export async function decideWeeklyChange(id: string, approver: string, accept: boolean): Promise<AlgoLoopSnapshot> {
+  const snap = await loadAlgoLoop();
+  snap.cadence = decideWeekly(snap.cadence, id, approver, accept);
+  return persist(snap);
 }
