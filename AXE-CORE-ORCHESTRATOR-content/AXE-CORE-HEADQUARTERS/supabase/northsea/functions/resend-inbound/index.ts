@@ -1,4 +1,6 @@
-// resend-inbound v12 (P0.3–P0.8 + reply-thread role continuity).
+// resend-inbound v13 (2 dec: inhoudspoort krijgt fullName, anders is élke
+// auto-reply 'no named contact' — ook Chanda die ons net schreef).
+// v12 (P0.3–P0.8 + reply-thread role continuity).
 //
 // Ontvangen e-mail -> opslaan -> classificeren -> deterministisch koppelen -> beslissen.
 // - Automatisch versturen ALLEEN als deal_automation_policy dat toestaat (auto_send_qualification
@@ -18,7 +20,7 @@ import { type CompanyOpportunity, mapCommunication, normalizeMessageId, threadMe
 import { autosendBlockReason } from "../_shared/outbound_gate.ts";
 import { blocksHumanSend, decideAutoQualificationReply, needsHumanApproval } from "../_shared/policy.ts";
 
-const VERSION = "resend-inbound-v12";
+const VERSION = "resend-inbound-v13";
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
 
 async function rget(path: string, key: string) {
@@ -65,11 +67,15 @@ Deno.serve(async (req) => {
     }
 
     // Tegenpartij: bestaand contact; anders bedrijfsdomein (nooit een gratis maildomein).
+    // fromDisplay is de From-header zonder <email>; de poort heeft een persoonsnaam nodig,
+    // anders faalt isNamedContact altijd (Vercel-review op PR #362).
+    const fromDisplay = String(f.from ?? data.from ?? "").replace(/<[^>]+>/, "").trim();
     let companyId: string | null = null, contactId: string | null = null, companySynthetic = false;
     let companyRole: "buyer" | "supplier" | null = null;
+    let contactFullName: string | null = null;
     if (sender) {
-      const { data: c } = await sb.from("contacts").select("id,company_id").ilike("email", sender).limit(1).maybeSingle();
-      if (c) { contactId = c.id; companyId = c.company_id; }
+      const { data: c } = await sb.from("contacts").select("id,company_id,full_name").ilike("email", sender).limit(1).maybeSingle();
+      if (c) { contactId = c.id; companyId = c.company_id; contactFullName = c.full_name ?? null; }
       else if (sd && !FREE_MAIL_DOMAINS.has(sd)) {
         const { data: dc } = await sb.from("companies").select("id").or(`website.ilike.%${sd}%,source_url.ilike.%${sd}%`).limit(2);
         if (dc?.length === 1) companyId = dc[0].id;
@@ -79,10 +85,10 @@ Deno.serve(async (req) => {
           companyId = cc?.id ?? null;
         }
         if (companyId) {
-          const display = String(f.from ?? sender).replace(/<[^>]+>/, "").trim();
-          const { data: ct } = await sb.from("contacts").insert({ company_id: companyId, full_name: display || sender, email: sender, is_primary: false,
+          const { data: ct } = await sb.from("contacts").insert({ company_id: companyId, full_name: fromDisplay || sender, email: sender, is_primary: false,
             verification_status: "unverified", notes: "Auto-created from inbound email; identity not independently verified." }).select("id").single();
           contactId = ct?.id ?? null;
+          contactFullName = fromDisplay || null;
         }
       }
     }
@@ -131,7 +137,9 @@ Deno.serve(async (req) => {
 
     const d = draftText(i, sender, subject);
     const inhoudNee = d ? autosendBlockReason(d.body, {
-      email: d.to, subject: d.subject, hasThread: true, requirePersonalBody: false,
+      email: d.to,
+      fullName: contactFullName || fromDisplay || null,
+      subject: d.subject, hasThread: true, requirePersonalBody: false,
     }) : null;
     if (d && inhoudNee) {
       decision.reasons.push(inhoudNee);

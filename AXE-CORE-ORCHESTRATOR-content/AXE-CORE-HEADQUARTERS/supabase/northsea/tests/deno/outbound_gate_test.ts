@@ -35,3 +35,27 @@ Deno.test("human-thread follow-up with personal body is clean", () => {
     hasThread: true, requirePersonalBody: true,
   }), null);
 });
+
+// resend-inbound v12 liet fullName weg: dan is élke auto-reply 'no named contact'.
+const INBOUND_BODY = "Thank you for your message.\n\nTo progress this opportunity without disclosing the buyer at this stage, please confirm origin.\n\nNo counterparty introduction or binding commercial commitment is being made by this email.\n";
+
+Deno.test("inbound qualification reply to a named contact is allowed", () => {
+  assertEquals(autosendBlockReason(INBOUND_BODY, {
+    fullName: "Chanda Mwale", email: "chanda@mopani.com",
+    subject: "Re: Copper cathode", hasThread: true, requirePersonalBody: false,
+  }), null);
+});
+
+Deno.test("inbound qualification reply without fullName is blocked", () => {
+  assertEquals(autosendBlockReason(INBOUND_BODY, {
+    email: "chanda@mopani.com",
+    subject: "Re: Copper cathode", hasThread: true, requirePersonalBody: false,
+  }), "no named contact");
+});
+
+Deno.test("inbound qualification reply to a role mailbox stays blocked", () => {
+  assertEquals(autosendBlockReason(INBOUND_BODY, {
+    fullName: "Atlantic Copper", email: "info@atlantic-copper.es",
+    subject: "Re: Copper cathode", hasThread: true, requirePersonalBody: false,
+  }), "no named contact");
+});

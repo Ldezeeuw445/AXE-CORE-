@@ -177,6 +177,29 @@ async def test_prepare_outreach_slaat_generiek_first_touch_pending_op_niet_als_a
     assert repo.sends == []
 
 
+def test_inbound_antwoord_aan_genoemde_persoon_mag_door():
+    """resend-inbound: Thank you for your message, geen Dear Sir, named contact.
+
+    Zonder full_name blokkeert de poort — dat was de Vercel-vondst op PR #362.
+    """
+    body = (
+        "Thank you for your message.\n\n"
+        "To progress this opportunity without disclosing the buyer at this stage, please confirm origin.\n"
+    )
+    assert gate(
+        body, full_name="Chanda Mwale", email="chanda@mopani.com",
+        subject="Re: Copper cathode", has_thread=True, require_personal_body=False,
+    ) is None
+    assert gate(
+        body, full_name=None, email="chanda@mopani.com",
+        subject="Re: Copper cathode", has_thread=True, require_personal_body=False,
+    ) == "no named contact"
+    assert gate(
+        body, full_name="Atlantic Copper", email="info@atlantic-copper.es",
+        subject="Re: Copper cathode", has_thread=True, require_personal_body=False,
+    ) == "no named contact"
+
+
 async def test_persoonlijke_document_request_mag_nog_onder_de_vaste_regel():
     """De regel van 16 nov blijft voor first-touch dat géén canned supply qualification is."""
     repo = FakeRepo()

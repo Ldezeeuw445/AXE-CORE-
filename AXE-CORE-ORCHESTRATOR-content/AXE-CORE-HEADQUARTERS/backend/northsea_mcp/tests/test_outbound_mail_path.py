@@ -76,6 +76,12 @@ def test_policy_allowed_senders_share_the_content_gate():
     assert gate in send and gate in inbound and gate in intake
     assert "generic supply qualification template" in shared
     assert "Dear Sir or Madam" in shared or "sir(?:\\s+or\\s+madam)" in shared
+    # 2 dec: Vercel-review op PR #362 — inbound liet fullName weg, dus élke
+    # auto-reply (ook naar Chanda) werd 'no named contact'.
+    call = inbound[inbound.index("autosendBlockReason(d.body"):inbound.index("autosendBlockReason(d.body") + 280]
+    assert "fullName:" in call
+    assert "contactFullName" in inbound
+    assert "resend-inbound-v13" in inbound
 
 
 def test_hq_and_edge_mail_share_identity_and_splitters():
