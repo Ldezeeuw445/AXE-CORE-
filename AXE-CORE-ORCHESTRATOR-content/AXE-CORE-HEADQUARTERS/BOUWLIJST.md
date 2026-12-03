@@ -464,9 +464,10 @@ de slimme dingen en wat AXE nog mist:
 - [ ] **Nooit focus pakken**: een niet-activerend paneel (NSPanel
       nonactivating) dat pas 'key' wordt als je in het tekstveld klikt -- de
       nette versie van onze notch-focusfix van 18 nov.
-- [ ] Zacht geluid bij een vraag en bij "klaar" (uit te zetten); bij meerdere
+- [~] Zacht geluid bij een vraag en bij "klaar" (uit te zetten); bij meerdere
       sessies volgt de notch de sessie die op jou wacht, nooit springen.
   *(22 nov: het geluid is gebouwd -- twee zachte WebAudio-tonen (vraag omhoog, klaar omlaag), alleen op de Mac waar Luka zit (stil < 2 min), uit te zetten in de notch-instellingen. Open: bij meerdere Claude-sessies de wachtende volgen.)*
+  *(3 dec: de wachtende volgen is gebouwd in `claudeLive.ts` -- wachten er twee, dan blijft de notch bij de getoonde, anders wie het langst wacht; een bezige sessie die bijwerkt trekt hem niet weg. 3 nieuwe tests. [~] tot het in de echte app met twee sessies gezien is.)*
 - [x] Nooit zonder te vragen ~/.claude/settings.json aanpassen; eerst laten
       zien wat erbij komt, met een gedateerde kopie.
   *(3 dec: nagelopen -- de app leest alleen (lib.rs, claudeLive.ts); het enige

@@ -42,4 +42,33 @@ describe('Claude live in de notch (18 nov)', () => {
     expect(claudeLive(leesStand('geen json'), 1)).toBeNull();
     expect(claudeLive(leesStand(null), 1)).toBeNull();
   });
+
+  // BOUWLIJST notch (3 dec): bij meerdere sessies volgt de notch die op jou
+  // wacht, en springt nooit heen en weer.
+  it('twee wachtende sessies: blijft bij de getoonde, anders wie het langst wacht', () => {
+    const twee: ClaudeStand = { sessies: {
+      x: { id: 'x', begon: 100, bijgewerkt: 150, klaar: false, wacht: true, melding: 'X vraagt', stappen: [] },
+      y: { id: 'y', begon: 100, bijgewerkt: 120, klaar: false, wacht: true, melding: 'Y vraagt', stappen: [] },
+    } };
+    expect(claudeLive(twee, 160)?.sessieId).toBe('y');          // y wacht het langst
+    expect(claudeLive(twee, 160, 'x')?.sessieId).toBe('x');     // x stond al: blijf
+    expect(claudeLive(twee, 160, 'y')?.sessieId).toBe('y');
+  });
+
+  it('een bezige sessie die bijwerkt trekt de notch niet weg van de gevolgde', () => {
+    const s: ClaudeStand = { sessies: {
+      p: { id: 'p', begon: 100, bijgewerkt: 130, klaar: false, stappen: [] },
+      q: { id: 'q', begon: 100, bijgewerkt: 159, klaar: false, stappen: [] },
+    } };
+    expect(claudeLive(s, 160, 'p')?.sessieId).toBe('p');
+    expect(claudeLive(s, 160)?.sessieId).toBe('q');
+  });
+
+  it('een sessie die gaat wachten wint van de gevolgde bezige', () => {
+    const s: ClaudeStand = { sessies: {
+      p: { id: 'p', begon: 100, bijgewerkt: 159, klaar: false, stappen: [] },
+      q: { id: 'q', begon: 100, bijgewerkt: 140, klaar: false, wacht: true, stappen: [] },
+    } };
+    expect(claudeLive(s, 160, 'p')).toMatchObject({ sessieId: 'q', toestand: 'wacht' });
+  });
 });

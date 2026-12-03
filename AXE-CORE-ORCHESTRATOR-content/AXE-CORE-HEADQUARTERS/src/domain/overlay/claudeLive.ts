@@ -51,11 +51,21 @@ export function leesStand(ruw: string | null | undefined): ClaudeStand {
   } catch { return {}; }
 }
 
+/** Sinds wanneer een sessie op Luka wacht: de toestemmingsvraag, anders de laatste update. */
+function wachtSinds(s: ClaudeSessie): number {
+  return s.vraag_toestemming?.t ?? s.bijgewerkt ?? s.begon;
+}
+
 function kiesSessie(stand: ClaudeStand, nuS: number, vorige?: string | null): ClaudeSessie | null {
   const levend = Object.values(stand.sessies ?? {}).filter((s) => nuS - (s.bijgewerkt ?? s.begon) < OUD_NA_S);
   if (!levend.length) return null;
-  const wacht = levend.find((s) => s.wacht);
-  if (wacht) return wacht;
+  // Wachten er meer (3 dec): blijf bij de getoonde, anders wie het langst
+  // wacht -- nooit heen en weer omdat een tweede sessie later ook iets vraagt.
+  const wachtend = levend.filter((s) => s.wacht);
+  if (wachtend.length) {
+    return wachtend.find((s) => s.id === vorige)
+      ?? [...wachtend].sort((a, b) => wachtSinds(a) - wachtSinds(b))[0];
+  }
   const blijf = vorige ? levend.find((s) => s.id === vorige && !s.klaar) : undefined;
   if (blijf) return blijf;
   return [...levend].sort((a, b) => (b.bijgewerkt ?? b.begon) - (a.bijgewerkt ?? a.begon))[0];
