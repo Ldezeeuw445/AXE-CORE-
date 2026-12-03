@@ -372,9 +372,11 @@ en me uit zichzelf helpt met alles en dingen echt makkelijker maakt."
       perfect en duidelijk". Elke tab langs: overlap, wat-is-dit, waar klik ik.
       Begint met inloggen in het browserpaneel (preview poort 5199).
 - [ ] **UI nog open (na ronde 1-3, 18 nov; 20 nov: telefoon nagelopen op 375 px -- Managers-tab viel rechts weg, gerepareerd `c1a5f64a`; Home en NorthSea in orde;  `_backup_`/`_rollback_` verborgen in de boom via `codeStudio/boomFilter.ts`, en de app-tests weer groen -- dodeCode, nav/portal, architectuur):** bestandsboom in Code begint met
-      tien `_backup_`/`_rollback_`-mappen; deal-link opent alleen deals uit de
-      actieve lijst; telefoonweergave per tab nog niet nagelopen; 4 oude
-      frontendtests rood (dodeCode, eeuwigGesprek).
+      tien `_backup_`/`_rollback_`-mappen; ~~deal-link opent alleen deals uit de
+      actieve lijst~~ (3 dec `988b7446`: losse deal via `GET /northsea/deal/{id}`,
+      nooit meer stil de eerste deal; live op de Mac mini na autosync, nog niet
+      in de app gezien); telefoonweergave per tab nog niet nagelopen; 4 oude
+      frontendtests rood (dodeCode, eeuwigGesprek) -- 3 dec: alle 4227 groen.
 - [x] **"Keur alles goed" in het gesprek** (18 nov): tegen AXE Core of de
       NorthSea Manager "ok alles" / "keur alles goed" -> veilige NorthSea-mails
       verstuurd met Luka's eigen inlog, AXE-vragen ja; AXE zegt wat er gebeurde.

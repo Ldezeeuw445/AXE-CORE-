@@ -190,14 +190,16 @@ export function DealsTab({ startId, openComms }: { startId?: string | null; open
   /* Gelinkte deal die niet in de actieve lijst staat (bv. 'lost'): los ophalen,
      nooit stil de eerste deal tonen. undefined = nog niet opgehaald. */
   const [extern, setExtern] = useState<DealDetail | null | undefined>(undefined);
+  const [externFout, setExternFout] = useState(false);
   const losOphalen = moetLosOphalen(gekozen, !!data, alle);
   useEffect(() => {
     if (!losOphalen || !gekozen) return;
     let weg = false;
     setExtern(undefined);
+    setExternFout(false);
     northseaDeal(gekozen)
       .then(r => { if (!weg) setExtern(r.deal ?? null); })
-      .catch(() => { if (!weg) setExtern(null); });
+      .catch(() => { if (!weg) { setExtern(null); setExternFout(true); } });
     return () => { weg = true; };
   }, [losOphalen, gekozen]);
   const { deal, status: dealStatus } = kiesDeal(gekozen, alle, rijen, losOphalen ? extern : undefined);
@@ -285,7 +287,7 @@ export function DealsTab({ startId, openComms }: { startId?: string | null; open
 
         <Vlak vul>
           {!deal && data && dealStatus === 'laden' && <LegeStaat titel="Loading linked deal…" />}
-          {!deal && data && dealStatus === 'niet-gevonden' && <LegeStaat titel="This deal no longer exists" />}
+          {!deal && data && dealStatus === 'niet-gevonden' && <LegeStaat titel={externFout ? 'Could not load this deal' : 'This deal no longer exists'} />}
           {!deal && data && (dealStatus === 'eerste' || dealStatus === 'lijst') && <LegeStaat titel="Select a deal" />}
           {deal && (
             <div className="flex flex-col gap-3 px-4 py-3">
