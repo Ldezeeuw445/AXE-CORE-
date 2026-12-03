@@ -54,7 +54,7 @@ describe('sleutelTelling', () => {
 });
 
 describe('26 nov: accounts per app', () => {
-  it('drie blokken, demo-testrijen als één regel, Trading OS eerlijk', async () => {
+  it('drie blokken, demo-testrijen zonder regel, Trading OS eerlijk', async () => {
     const { accountGroepen } = await import('./homeStatusCards');
     const nu = Date.parse('2026-11-26T18:00:00Z');
     const g = accountGroepen({
@@ -67,9 +67,24 @@ describe('26 nov: accounts per app', () => {
     expect(g[0].leeg).toContain('No accounts linked to AXE Algo');
     expect(g[1].regels[0]).toMatchObject({ naam: '100K 1STEP UPCOMERS', toon: 'ok' });
     expect(g[1].regels[0].regel).toContain('synced 10 min ago');
-    expect(g[1].regels[1]).toMatchObject({ naam: '28 demo test rows', toon: 'stil' });
+    expect(g[1].regels).toHaveLength(1);
     expect(g[1].titel).toContain('Trading OS (shared broker hub)');
     expect(g[2].regels[0]).toMatchObject({ naam: 'Luka · MT5 snapshot', toon: 'let-op' });
     expect(g[2].regels[0].regel).toContain('Fundedelite-Server');
+  });
+});
+
+describe('3 dec: Home toont alleen eigen broker-accounts', () => {
+  it('Luka\'s gefilterde Companion-antwoord geeft precies de twee Upcomers-accounts', async () => {
+    const { accountGroepen } = await import('./homeStatusCards');
+    const rij = (id: string, label: string) => ({ id, label, provider: 'mt5', verbonden: true, provider_status: 'connected', modus: 'live', laatste_sync: '2026-12-03T10:00:00Z', aantal: 1 });
+    // Vorm zoals /home/trading-accounts hem nu teruggeeft voor user acff7a12 (live data 3 dec).
+    const g = accountGroepen({
+      axeCore: [],
+      companion: { accounts: [rij('a', '50K INSTANT UPCOMERS'), rij('b', '5K INSTANT UPCOMERS')], demo_testrijen: 1 },
+      tradingOs: null,
+      nu: Date.parse('2026-12-03T10:05:00Z'),
+    });
+    expect(g[1].regels.map((r) => r.naam)).toEqual(['50K INSTANT UPCOMERS', '5K INSTANT UPCOMERS']);
   });
 });
