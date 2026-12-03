@@ -1,14 +1,27 @@
 """Register van voorgestelde managers naast de zes canonieke.
 
-Luka, 3 dec 2026: elk terrein krijgt een volwaardige manager, niet een capability.
-Dit bestand is bewust LOS van manager_identiteit.py. CANONIEKE_MANAGERS blijft
-de enige lijst die dax_wacht, de UI en de managerlus gebruiken; een manager
-wordt pas canoniek als hij een computer, een vaste routine in dax_wacht.ROUTINES,
-een agent_workspace en een test heeft (zie SKELET). Tot dan staat hij hier als
-'spec' en verandert er niets aan wat live draait.
+Luka, 3 dec 2026: elk terrein krijgt een volwaardige always-on manager.
 
-Wat hier NIET staat: geen toestemming voor geld of buitenwereld. Niveau L3
-(mandaat) bestaat nog niet; zie ADR-2026-12-03-manager-register.md.
+## Product-agent of manager
+
+Een PRODUCT-AGENT is wat een gebruiker in een app krijgt: AXE Companion, AXE INTEL
+en AXE ALGO. Een MANAGER is de always-on DAX-bot in AXE CORE die zo'n app en zijn
+product-agent gezond houdt, verbetert en nieuwe dingen laat leren. Dat zijn twee
+verschillende dingen en ze krijgen verschillende id's (companion en companionmgr,
+intel en intelmgr, algo en algomgr). PRODUCT_AGENTS legt de koppeling vast.
+
+## Bestaande id's hergebruiken
+
+Eén ding, één plek, één naam. Waar agent_workspace al een agent heeft (cron, task,
+memory, finance, apps) gebruikt dit register dat id; er komt geen cronmgr naast.
+`werkplek=True` betekent: die werkplek bestaat al, er ontbreken alleen computer,
+routine en test. De test controleert dit tegen AGENT_WORKSPACES.
+
+## Los van CANONIEKE_MANAGERS
+
+Dit bestand verandert niets aan wat live draait. Een manager wordt pas canoniek
+als hij het volledige skelet heeft (zie ADR-2026-12-03-manager-register.md).
+Geld en buitenwereld blijven per actie een ok vragen; mandaten (L3) bestaan nog niet.
 """
 from __future__ import annotations
 
@@ -26,6 +39,13 @@ SKELET: Final[tuple[str, ...]] = (
 )
 RAAKT: Final[tuple[str, ...]] = ("intern", "buitenwereld", "geld")
 
+# De drie agents die een gebruiker bij de app krijgt, en de manager in AXE CORE die ze beheert.
+PRODUCT_AGENTS: Final[dict[str, str]] = {
+    "AXE Companion": "companionmgr",
+    "AXE INTEL": "intelmgr",
+    "AXE ALGO": "algomgr",
+}
+
 
 @dataclass(frozen=True)
 class Voorgesteld:
@@ -35,19 +55,22 @@ class Voorgesteld:
     raakt: str = "intern"
     computer: str | None = None
     stage: str = "spec"
+    werkplek: bool = False  # staat de agent al in agent_workspace.AGENT_WORKSPACES?
 
 
 VOORGESTELD: Final[tuple[Voorgesteld, ...]] = (
-    Voorgesteld("cronmgr", "Cron Manager", "Alle schema's en vaste rondes"),
-    Voorgesteld("taskmgr", "Task Manager", "Taken in gewone taal routeren naar de juiste manager en buildlist"),
-    Voorgesteld("memorymgr", "Memory Manager", "Geheugen binnen AXE CORE, los van AXON Memory"),
-    Voorgesteld("financemgr", "Finance Manager", "Kosten, abonnementen en credits", raakt="geld"),
+    # Bestaande agents: werkplek en brief zijn er al, computer/routine/test niet.
+    Voorgesteld("cron", "Cron Manager", "Alle schema's en vaste rondes", werkplek=True),
+    Voorgesteld("task", "Task Manager", "Taken in gewone taal routeren naar de juiste manager en buildlist", werkplek=True),
+    Voorgesteld("memory", "Memory Manager", "Geheugen binnen AXE CORE, los van AXON Memory", werkplek=True),
+    Voorgesteld("finance", "Finance Manager", "Kosten, abonnementen en credits", raakt="geld", werkplek=True),
+    Voorgesteld("apps", "App Manager", "Alle apps: status, uitrol, gezondheid", werkplek=True),
+    # Nieuwe id's. intelmgr en algomgr beheren de product-agents AXE INTEL en AXE ALGO.
+    Voorgesteld("intelmgr", "AXE INTEL Manager", "AXE INTEL per gebruiker en de intel-pijplijn"),
+    Voorgesteld("algomgr", "AXE ALGO Manager", "AXE ALGO: strategieen, backtests, paper trading", raakt="geld"),
     Voorgesteld("browsermgr", "Browser Manager", "Internettoegang binnen autorisaties; beheert de gedeelde computer",
                 raakt="buitenwereld", computer=GEDEELDE_COMPUTERS["browser"]),
-    Voorgesteld("appmgr", "App Manager", "Alle apps: status, uitrol, gezondheid"),
     Voorgesteld("marketingmgr", "Marketing/Social Media Manager", "Promotie en social media", raakt="buitenwereld"),
-    Voorgesteld("algomgr", "AXE ALGO Manager", "Algo-strategieen, backtests, paper trading", raakt="geld"),
-    Voorgesteld("intelmgr", "AXE INTEL Manager", "Signalen en intel per gebruiker"),
     Voorgesteld("developermgr", "AXE Developer Manager", "Code-editor, later eigen app", raakt="buitenwereld"),
     Voorgesteld("thinktankmgr", "ThinkTank Manager", "Continu ideeen ontwikkelen"),
     Voorgesteld("supportmgr", "Support Manager", "Gebruikersondersteuning (voorstel)", raakt="buitenwereld"),
@@ -73,6 +96,10 @@ def fouten() -> list[str]:
             uit.append(f"{v.id}: onbekende waarde raakt={v.raakt}")
         if v.stage != "spec" and not v.computer:
             uit.append(f"{v.id}: stage {v.stage} zonder computer")
+    bekend = set(ids) | set(CANONIEKE_MANAGERS)
+    for product, mgr in PRODUCT_AGENTS.items():
+        if mgr not in bekend:
+            uit.append(f"{product}: manager {mgr} staat nergens in de lijsten")
     return uit
 
 
