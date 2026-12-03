@@ -1559,6 +1559,21 @@ html[data-axe-notch-stand='pil'] .axe-ov__hart {
 html[data-axe-notch-stand='pil'] .axe-ov__stars {
   display: none;
 }
+/* Pauzeren als dicht (BOUWLIJST notch, 3 dec): in rust ademde de bol en
+   stroomde de randlijn de hele dag door, ook als er niets gebeurde -- een
+   venster dat 24/7 opnieuw tekent voor niets. Dicht en in rust staat het nu
+   stil (de lijn houdt een stilstaand midden, net als bij verminderde
+   beweging). Werkt, denkt, luistert of wacht AXE, of licht er een peek op,
+   dan beweegt het wél: dat is informatie, geen versiering. */
+html[data-axe-notch-stand='pil'] .axe-ov[data-toestand='rust']:not(.axe-ov--blik)::before,
+html[data-axe-notch-stand='handvat'] .axe-ov[data-toestand='rust']:not(.axe-ov--blik)::before {
+  animation: none;
+  background-position: 50% 0;
+}
+html[data-axe-notch-stand='pil'] .axe-ov__bol[data-toestand='rust'] .axe-ov__blob,
+html[data-axe-notch-stand='handvat'] .axe-ov__bol[data-toestand='rust'] .axe-ov__blob {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .axe-ov { transition: none; }
 }

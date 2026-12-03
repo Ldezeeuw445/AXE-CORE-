@@ -500,10 +500,21 @@ nuttiger maakt op de Macs, in volgorde van waarde:
       klaar met X" -- zonder over de menubalk te gaan. *(20 nov: "manager klaar"
       bestaat al (taak-klaar-peek). Batterij/oplader overgeslagen: iMac en Mac
       mini hebben geen batterij. DND is op macOS niet betrouwbaar uit te lezen.)*
-- [ ] Vergadering: vanaf 5 min ervoor camera + minuten in de pil, open met
+- [~] Vergadering: vanaf 5 min ervoor camera + minuten in de pil, open met
       "Deelnemen" (Zoom/Meet/Teams-link uit de agenda).
-- [ ] Nooit focus pakken: niet-activerend paneel; doorzichtige delen laten
+      *(3 dec nagelopen: gebouwd op 2 dec (`e8a1108a`, `vergaderPil` in
+      notchWidgets.ts) -- onder de DICHTE notch van 5 min ervoor tot 10 min
+      erna, camera-icoon, titel, minuten en Join; 4 tests groen. Komt met de
+      app-build; [x] als hij bij een echte afspraak verschenen is.)*
+- [~] Nooit focus pakken: niet-activerend paneel; doorzichtige delen laten
       klikken door naar de menubalk; lichte animaties (pauzeren als dicht).
+      *(3 dec: focus is al bewezen (20 nov, punt "Tweede scherm Mac mini"):
+      dicht = niet-focusable, alleen een open notch mag het toetsenbord.
+      Nieuw: pauzeren als dicht -- in pil/handvat en rust staan de ademende
+      bol en de stromende randlijn stil; werkt/denkt/luistert/wacht en een
+      peek bewegen wél. In de preview GEMETEN met de echte CSS (pil+rust:
+      animation none; werkt: axe-rand-stroom + axe-ov-adem; open: beweegt).
+      `notchPauze.test.ts`, 3 tests. Open: klikken door doorzichtige delen.)*
 
 **2. Paneel aan de rechterrand** (Agent)
 - [ ] Kolom ronde icoontjes (Werk, Bestanden, Goedkeuren met stip, Sessies)
