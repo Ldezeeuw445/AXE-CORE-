@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 import { motion } from 'framer-motion';
 import { TabRail } from '@/presentation/components/layout/useTabRail';
 import { TopbalkSlot } from '@/presentation/components/layout/TopbalkSlot';
-import { LIST_GRID } from '@/presentation/components/surface/Page';
+import { KaartRaster } from '@/presentation/components/layout/tabMaatstaf';
 import { Check, Image as ImageIcon, Library, Link2, Loader2, Plug, RefreshCw, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import {
   TARGET_APPS,
@@ -561,7 +561,7 @@ export default function ThinkThanksPage() {
                     {libraryByCat.map(([cat, list]) => (
                       <div key={cat}>
                         <div className="text-[10px] font-medium mb-1.5" style={{ color: '#F5F0E6' }}>{cat}</div>
-                        <div className={LIST_GRID}>
+                        <KaartRaster>
                           {list.map(it => (
                             <div key={it.id} className="rounded-xl p-3 flex gap-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
                               <div className="w-14 h-14 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.04)' }}>
@@ -588,7 +588,7 @@ export default function ThinkThanksPage() {
                               </div>
                             </div>
                           ))}
-                        </div>
+                        </KaartRaster>
                       </div>
                     ))}
                   </div>

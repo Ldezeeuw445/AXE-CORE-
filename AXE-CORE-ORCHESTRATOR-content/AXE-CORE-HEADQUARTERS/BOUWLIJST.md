@@ -627,6 +627,11 @@ belangrijkste tab), dan MCP (het tegenvoorbeeld), dan de rest.
       `<StatusBadge>` als gevulde pil op de kaart [regel 5]. Nu `KaartRaster`
       + `SectieBlok`, status als platte gekleurde tekst. Geverifieerd:
       tsc schoon, vitest 2723/2725 groen, de 2 falende los van deze wijziging).
+      3 dec: `LIST_GRID` uit alle tabs -- kaartenlijsten in Memory,
+      Organization en ThinkThanks naar `KaartRaster`, formuliervelden in
+      Agents en Settings naar een vast 2-koloms raster; MCP-status als platte
+      gekleurde tekst i.p.v. `StatusBadge`-pil. Bewaker:
+      `pages/geenOudRaster.test.ts`. Nog niet in de app gezien (login).
       Nog open:
       Apps, Knowledge, Terminal, Obsidian, Maps, EVE,
       Table editor, Command, Developer, Infrastructure, Memory,

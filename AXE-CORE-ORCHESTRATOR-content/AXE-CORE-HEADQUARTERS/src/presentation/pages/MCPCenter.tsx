@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TabRail } from '@/presentation/components/layout/useTabRail';
 import { motion } from 'framer-motion';
-import { StatusBadge } from '@/presentation/components/widgets/StatusBadge';
 import { ExternalLink, Check, X, RefreshCw, Play, Wrench, Plus, Trash2 } from 'lucide-react';
 import {
   mcpHubLijst, mcpHubRoep, mcpHubSleutel, mcpHubTest, mcpHubVerwijder, mcpHubVoegToe,
@@ -11,6 +10,12 @@ import {
   TabRuimte, Kaart, KaartRaster, SectieBlok, SchuifBalk, StatRij,
 } from '@/presentation/components/layout/tabMaatstaf';
 import { gemiddelde, toonGetal } from '@/domain/gemiddelde';
+
+const MCP_STATUS: Record<'online' | 'standby' | 'offline', { label: string; kleur: string }> = {
+  online: { label: 'Online', kleur: 'var(--success)' },
+  standby: { label: 'Standby', kleur: 'var(--text-muted)' },
+  offline: { label: 'Offline', kleur: 'var(--error)' },
+};
 
 /**
  * MCP Center: echte MCP-verbindingen, via de hub op de agent-host.
@@ -243,7 +248,9 @@ export default function MCPCenter() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <StatusBadge variant={statusVan(server.id)} size="sm" />
+                        {/* Platte gekleurde tekst, geen gevulde pil (UI-MAATSTAF regel 5, 3 dec). */}
+                        <span className="text-[10px] font-medium" data-axe-status={statusVan(server.id)}
+                          style={{ color: MCP_STATUS[statusVan(server.id)].kleur }}>{MCP_STATUS[statusVan(server.id)].label}</span>
                         {server.sleutelnaam && (
                           <button onClick={() => { setConfiguring(server.id); setEnvInput(''); }} className="text-[10px] px-2 py-0.5 rounded" style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-active)', color: 'var(--accent-cyan)' }}>
                             {server.klaar ? 'Key' : 'Connect'}

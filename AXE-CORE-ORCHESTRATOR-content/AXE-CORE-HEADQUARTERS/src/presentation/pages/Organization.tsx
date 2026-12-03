@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TopbalkSlot } from '@/presentation/components/layout/TopbalkSlot';
 import { motion } from 'framer-motion';
-import { LIST_GRID } from '@/presentation/components/surface/Page';
+import { KaartRaster } from '@/presentation/components/layout/tabMaatstaf';
 import { TabRuimte } from '@/presentation/components/layout/tabMaatstaf';
 import {
   Brain,
@@ -116,7 +116,7 @@ function DetailPanel({ node }: { node: OrganizationNode }) {
       </div>
 
       <div className="p-4 space-y-4 overflow-y-auto h-[calc(100%-73px)]">
-        <div className={LIST_GRID}>
+        <div className="grid grid-cols-2 gap-3">
           <MetaValue label="detail" value={node.detail} />
           <MetaValue label="children" value={node.children.length} />
           <MetaValue label="memory" value={node.meta?.memory} />
@@ -146,7 +146,7 @@ function DetailPanel({ node }: { node: OrganizationNode }) {
         {node.children.length > 0 && (
           <div>
             <div className="text-[10px] uppercase tracking-widest mb-2" style={{ color: 'var(--text-muted)' }}>Children</div>
-            <div className={LIST_GRID}>
+            <KaartRaster>
               {node.children.map(child => {
                 const childStyle = KIND_STYLE[child.kind];
                 return (
@@ -159,7 +159,7 @@ function DetailPanel({ node }: { node: OrganizationNode }) {
                   </div>
                 );
               })}
-            </div>
+            </KaartRaster>
           </div>
         )}
       </div>

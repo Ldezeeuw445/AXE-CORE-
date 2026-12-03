@@ -2,8 +2,7 @@ import { Antenna, Bot, Bug, Circle, Coins, Cpu, Diamond, Feather, FileText, Flow
 import { LearningLoopPanel } from '@/presentation/components/axe-core/LearningLoopPanel';
 import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react';
 import { useVoiceStore } from '@/presentation/store/voiceStore';
-import { LIST_GRID } from '@/presentation/components/surface/Page';
-import { cn } from '@/shared/utils';
+import { KaartRaster } from '@/presentation/components/layout/tabMaatstaf';
 import { useSearchParams } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -1463,7 +1462,7 @@ export default function Memory() {
               </div>
             </div>
 
-            <div className={cn(LIST_GRID, 'mb-6')}>
+            <KaartRaster className="mb-6">
               <div className="p-4 rounded-xl" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
                 <div className="flex items-center gap-2 mb-2">
                   <Hash size={12} color="var(--text-muted)" />
@@ -1491,7 +1490,7 @@ export default function Memory() {
                   {selectedNode.details.lastUpdated.split(' ')[0]}
                 </span>
               </div>
-            </div>
+            </KaartRaster>
 
             <div className="rounded-xl overflow-hidden mb-6" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
               <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
