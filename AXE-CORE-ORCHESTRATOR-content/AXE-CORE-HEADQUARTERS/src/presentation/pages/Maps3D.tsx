@@ -9,7 +9,6 @@ import { OSINTPanel } from "@/presentation/components/maps3d/OSINTPanel";
 import { OsintGlobeMap } from "@/presentation/components/maps3d/OsintGlobeMap";
 import { TacticalMatrixPanel } from "@/presentation/components/maps3d/TacticalMatrixPanel";
 import { Shield, Activity, Radio, Wifi, Terminal, Clock, Globe, Crosshair } from "lucide-react";
-import { HUD_BASE_BG } from "@/presentation/styles/hudBackground";
 
 const INITIAL_CHOICE_POINTS: ChoicePoint[] = [
   {
@@ -167,17 +166,17 @@ function Maps3DContent() {
 
   return (
     <div
-      className="flex-1 min-h-0 text-slate-100 flex flex-col font-sans select-none selection:bg-cyan-500 selection:text-black relative overflow-hidden"
-      style={{ background: HUD_BASE_BG }}
+      className="flex-1 min-h-0 flex flex-col font-sans select-none relative overflow-hidden"
+      style={{ color: 'var(--text-primary)' }}
     >
 
-      <header className="bg-[#030406]/95 border-b border-cyan-950/80 px-3 sm:px-6 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4 shrink-0 relative z-10 backdrop-blur-md">
+      <header style={{ borderColor: 'var(--border-subtle)' }} className="border-b px-3 sm:px-6 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4 shrink-0 relative z-10">
         <div className="flex items-center gap-3">
-          <div className="p-1.5 bg-cyan-950/30 border border-cyan-500/40 text-cyan-400 rounded-lg flex items-center justify-center">
+          <div className="p-1.5 text-cyan-400 flex items-center justify-center">
             <Radio className="w-4 h-4 animate-pulse text-cyan-400" />
           </div>
           <div className="flex items-center gap-2">
-            <h1 className="text-sm font-black tracking-widest text-white uppercase font-mono flex items-center gap-2">
+            <h1 className="text-sm font-black tracking-widest uppercase font-mono flex items-center gap-2">
               AXE GLOBAL SURVEILLANCE FEED
             </h1>
             <span className="flex h-1.5 w-1.5 relative">
@@ -188,24 +187,24 @@ function Maps3DContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-4 text-[10px] font-mono">
-          <div className="flex items-center gap-1.5 bg-black/60 border border-cyan-950/80 px-2.5 py-1 rounded text-slate-300">
+          <div className="flex items-center gap-1.5 text-slate-300">
             <Clock className="w-3.5 h-3.5 text-cyan-400" />
             <span>UTC: {utcTime}</span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1.5 bg-black/60 border border-cyan-950/80 px-2.5 py-1 rounded text-slate-400">
+          <div className="hidden sm:flex items-center gap-1.5 text-slate-400">
             <Wifi className="w-3.5 h-3.5 text-cyan-400" />
             <span className="text-cyan-400 font-bold uppercase tracking-wider">SECURE LINK</span>
           </div>
 
-          <div className="hidden md:flex items-center gap-1.5 bg-black/60 border border-cyan-950/80 px-2.5 py-1 rounded text-slate-400">
+          <div className="hidden md:flex items-center gap-1.5 text-slate-400">
             <Terminal className="w-3.5 h-3.5 text-cyan-400" />
             <span>AXE CORE</span>
           </div>
         </div>
       </header>
 
-      <div className="bg-[#030406]/90 border-b border-cyan-950/80 px-3 sm:px-6 py-2 overflow-x-auto whitespace-nowrap flex items-center gap-3 shrink-0 scrollbar-none relative z-10">
+      <div style={{ borderColor: 'var(--border-subtle)' }} className="border-b px-3 sm:px-6 py-2 overflow-x-auto whitespace-nowrap flex items-center gap-3 shrink-0 scrollbar-none relative z-10">
         <span className="text-[9px] font-mono uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1 shrink-0">
           <Globe className="w-3.5 h-3.5 text-cyan-500 animate-spin" style={{ animationDuration: "20s" }} /> Target Presets:
         </span>
@@ -216,15 +215,15 @@ function Maps3DContent() {
               <button
                 key={city.name}
                 onClick={() => handleSelectCity(city)}
-                className={`px-3 py-1 rounded border font-mono text-[9px] uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
+                className={`px-2 py-1 font-mono text-[9px] uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
                   isSelected
-                    ? "bg-cyan-500 text-black border-cyan-400 font-extrabold shadow-lg shadow-cyan-500/15"
-                    : "bg-black/50 border-cyan-950/60 hover:border-cyan-800 text-slate-300"
+                    ? "text-cyan-400 font-extrabold"
+                    : "text-slate-400 hover:text-cyan-300"
                 }`}
               >
-                <span className={`w-1 h-1 rounded-full ${isSelected ? "bg-black" : "bg-cyan-400 animate-pulse"}`} />
+                <span className={`w-1 h-1 rounded-full bg-cyan-400 ${isSelected ? "" : "animate-pulse"}`} />
                 {city.name}
-                <span className={`text-[8px] opacity-60 font-mono ${isSelected ? "text-black" : "text-slate-500"}`}>
+                <span className="text-[8px] font-mono text-slate-500">
                   [{city.lat.toFixed(2)}, {city.lng.toFixed(2)}]
                 </span>
               </button>
@@ -233,17 +232,17 @@ function Maps3DContent() {
         </div>
       </div>
 
-      <main className="flex-grow p-4 md:p-5 grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(120px,1fr))] overflow-y-auto lg:overflow-hidden min-h-0">
+      <main className="flex-grow p-4 md:p-5 grid gap-4 grid-cols-1 lg:grid-cols-12 overflow-y-auto lg:overflow-hidden min-h-0">
         <section className="col-span-1 lg:col-span-9 h-[500px] lg:h-full flex flex-col min-h-0">
           <OsintGlobeMap city={selectedCity} choicePoints={choicePoints} onMapClick={handleMapClick} />
         </section>
 
         <section className="col-span-1 lg:col-span-3 flex flex-col h-[600px] lg:h-full min-h-0 space-y-3">
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(230px,1fr))] bg-[#030406]/95 border border-cyan-950 p-1 rounded-lg shrink-0">
+          <div className="grid grid-cols-4 gap-1 shrink-0">
             <button
               onClick={() => setRightPanelTab("intel")}
               className={`py-2 text-[9px] font-mono font-bold uppercase tracking-wider rounded-md transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                rightPanelTab === "intel" ? "bg-cyan-500 text-black shadow-md font-extrabold" : "text-slate-400 hover:text-white"
+                rightPanelTab === "intel" ? "text-cyan-400 font-extrabold" : "text-slate-400 hover:text-white"
               }`}
               title="OSINT Intelligence Feeds"
             >
@@ -253,7 +252,7 @@ function Maps3DContent() {
             <button
               onClick={() => setRightPanelTab("tactical")}
               className={`py-2 text-[9px] font-mono font-bold uppercase tracking-wider rounded-md transition-all flex flex-col items-center justify-center gap-1 cursor-pointer relative ${
-                rightPanelTab === "tactical" ? "bg-cyan-500 text-black shadow-md font-extrabold" : "text-slate-400 hover:text-white"
+                rightPanelTab === "tactical" ? "text-cyan-400 font-extrabold" : "text-slate-400 hover:text-white"
               }`}
               title="Tactical Waypoints Matrix"
             >
@@ -269,7 +268,7 @@ function Maps3DContent() {
             <button
               onClick={() => setRightPanelTab("weather")}
               className={`py-2 text-[9px] font-mono font-bold uppercase tracking-wider rounded-md transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                rightPanelTab === "weather" ? "bg-cyan-500 text-black shadow-md font-extrabold" : "text-slate-400 hover:text-white"
+                rightPanelTab === "weather" ? "text-cyan-400 font-extrabold" : "text-slate-400 hover:text-white"
               }`}
               title="Local Atmospheric & Weather Sensors"
             >
@@ -279,7 +278,7 @@ function Maps3DContent() {
             <button
               onClick={() => setRightPanelTab("coord")}
               className={`py-2 text-[9px] font-mono font-bold uppercase tracking-wider rounded-md transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                rightPanelTab === "coord" ? "bg-cyan-500 text-black shadow-md font-extrabold" : "text-slate-400 hover:text-white"
+                rightPanelTab === "coord" ? "text-cyan-400 font-extrabold" : "text-slate-400 hover:text-white"
               }`}
               title="Target Coordinator & Coordinates"
             >
@@ -309,7 +308,7 @@ function Maps3DContent() {
         </section>
       </main>
 
-      <footer className="bg-[#030406] border-t border-cyan-950/80 px-6 py-2.5 flex flex-col sm:flex-row items-center justify-between text-[11px] font-mono text-slate-500 shrink-0 select-none">
+      <footer style={{ borderColor: 'var(--border-subtle)' }} className="border-t px-6 py-2.5 flex flex-col sm:flex-row items-center justify-between text-[11px] font-mono text-slate-500 shrink-0 select-none">
         <div className="flex items-center gap-3.5 flex-wrap">
           <span className="flex items-center gap-1.5 text-cyan-400">
             <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
@@ -337,11 +336,12 @@ function Maps3DContent() {
               initial={{ opacity: 0, x: -30, y: 10 }}
               animate={{ opacity: 1, x: 0, y: 0 }}
               exit={{ opacity: 0, x: -10, transition: { duration: 0.15 } }}
-              className="pointer-events-auto flex items-center gap-3 bg-[#030406]/95 border border-cyan-500/40 shadow-[0_0_25px_rgba(6,182,212,0.15)] px-4 py-3 rounded-lg text-xs font-mono text-cyan-300 backdrop-blur-md"
+              className="pointer-events-auto flex items-center gap-3 border px-4 py-3 rounded-lg text-xs font-mono text-cyan-300"
+              style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-subtle)', boxShadow: 'var(--axe-lift)' }}
             >
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0 shadow-[0_0_8px_#34d399]" />
               <div className="flex-1">
-                <span className="font-bold text-white uppercase block text-[8px] tracking-widest text-cyan-500/80 mb-0.5">LOCAL LOG SYSTEM SYNC</span>
+                <span className="font-bold uppercase block text-[8px] tracking-widest text-cyan-500/80 mb-0.5">LOCAL LOG SYSTEM SYNC</span>
                 {toast.message}
               </div>
             </motion.div>

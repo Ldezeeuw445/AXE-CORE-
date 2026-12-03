@@ -375,8 +375,9 @@ en me uit zichzelf helpt met alles en dingen echt makkelijker maakt."
 - [ ] **UI nog open (na ronde 1-3, 18 nov; 20 nov: telefoon nagelopen op 375 px -- Managers-tab viel rechts weg, gerepareerd `c1a5f64a`; Home en NorthSea in orde;  `_backup_`/`_rollback_` verborgen in de boom via `codeStudio/boomFilter.ts`, en de app-tests weer groen -- dodeCode, nav/portal, architectuur):** bestandsboom in Code begint met
       tien `_backup_`/`_rollback_`-mappen; ~~deal-link opent alleen deals uit de
       actieve lijst~~ (3 dec `988b7446`: losse deal via `GET /northsea/deal/{id}`,
-      nooit meer stil de eerste deal; live op de Mac mini na autosync, nog niet
-      in de app gezien); telefoonweergave per tab nog niet nagelopen; 4 oude
+      nooit meer stil de eerste deal; 3 dec 09:45 LIVE via VPS->Mac mini:
+      echte deal-id geeft de deal, onbekende geeft `{"deal":null}`, `abc` 400;
+      de tab zelf nog niet in de app gezien); telefoonweergave per tab nog niet nagelopen; 4 oude
       frontendtests rood (dodeCode, eeuwigGesprek) -- 3 dec: alle 4227 groen.
 - [x] **"Keur alles goed" in het gesprek** (18 nov): tegen AXE Core of de
       NorthSea Manager "ok alles" / "keur alles goed" -> veilige NorthSea-mails
@@ -618,7 +619,7 @@ belangrijkste tab), dan MCP (het tegenvoorbeeld), dan de rest.
 - [x] **1.0c** Calendar, Cron, Tasks: `TabRuimte` (Calendar/Cron/Tasks
       vullen), Tasks-schuifbalk Status, Cron-formulier als `Kaart`,
       TASKS/CRON JOBS als `SectieBlok`. Geen `LIST_GRID` meer op Cron.
-- [ ] **1.0d** Resterende tabs dezelfde primitieven. Gedaan: Finance
+- [~] **1.0d** Resterende tabs dezelfde primitieven. Gedaan: Finance
       (`StatRij` + Source-schuifbalk), Control Plane + CrewAI (`StatRij`,
       geen `STAT_ROW`), Organization (`TabRuimte vullen`), Agents
       (16 okt 2026: had al `.axe-tabruimte`/`TabRail`/`.axe-kaart` --
@@ -632,10 +633,18 @@ belangrijkste tab), dan MCP (het tegenvoorbeeld), dan de rest.
       Agents en Settings naar een vast 2-koloms raster; MCP-status als platte
       gekleurde tekst i.p.v. `StatusBadge`-pil. Bewaker:
       `pages/geenOudRaster.test.ts`. Nog niet in de app gezien (login).
-      Nog open:
-      Apps, Knowledge, Terminal, Obsidian, Maps, EVE,
-      Table editor, Command, Developer, Infrastructure, Memory,
-      Home (alleen wat geen composer/AICore is).
+      3 dec (2): Maps om -- eigen zwarte HUD-plaat weg (regel 1), cyaan
+      gevulde pillen op presets en paneelknoppen nu gekleurde tekst
+      (regel 5), en twee echte layoutfouten: het hoofdraster was
+      `auto-fill minmax(120px)` met `col-span-9/3` (verdeling klopte niet)
+      en de vier paneelknoppen stonden in `minmax(230px)` dus onder elkaar
+      in de smalle kolom; nu `lg:grid-cols-12` en `grid-cols-4`. Scan van
+      de overige tabs (Apps, Knowledge, Terminal, Obsidian, EVE, Table
+      editor, Command, Infrastructure, Memory, Home): geen `bg-[#`, geen
+      gevulde pillen; `opacity` alleen op disabled/hover (mag). Bewaker
+      uitgebreid: geen tabpagina met `bg-[#...]`. Wat daar nog openstaat
+      is van 1.1 (per tab langs de maatstaf, met eigen ogen) en vraagt de
+      preview met login.
 - [ ] **1.1** Per tab langs `UI-MAATSTAF.md` — volgt uit 1.0c/1.0d.
 - [ ] **1.2** Vier tabs gebruiken minder dan de helft van de hoogte:
       eve 32%, tasks 46%, cron-manager 47%, mcp 50%. MCP hoort na 1.0b

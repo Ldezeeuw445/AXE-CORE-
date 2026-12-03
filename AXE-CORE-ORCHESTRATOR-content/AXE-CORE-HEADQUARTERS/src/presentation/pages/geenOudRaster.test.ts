@@ -15,4 +15,20 @@ describe('geen oud raster in tabs', () => {
     const fout = bestanden('src/presentation/pages').filter(f => /\b(LIST_GRID|STAT_ROW)\b/.test(readFileSync(f, 'utf8')));
     expect(fout).toEqual([]);
   });
+
+  // Regel 1 (3 dec, Maps): een pagina schildert geen eigen vlak. Maps had een
+  // zwarte HUD-plaat met bg-[#030406] op kop, strook en voet.
+  it('geen tabpagina schildert een eigen kleurvlak (bg-[#...])', () => {
+    const fout = readdirSync('src/presentation/pages')
+      .filter(n => /\.tsx$/.test(n))
+      .filter(n => /bg-\[#/.test(readFileSync(join('src/presentation/pages', n), 'utf8')));
+    expect(fout).toEqual([]);
+  });
+
+  it('Maps houdt vaste kolommen: kaart 9/12, paneel 3/12, vier paneelknoppen naast elkaar', () => {
+    const s = readFileSync('src/presentation/pages/Maps3D.tsx', 'utf8');
+    expect(s).not.toMatch(/auto-fill|HUD_BASE_BG/);
+    expect(s).toMatch(/lg:grid-cols-12/);
+    expect(s).toMatch(/grid grid-cols-4/);
+  });
 });
