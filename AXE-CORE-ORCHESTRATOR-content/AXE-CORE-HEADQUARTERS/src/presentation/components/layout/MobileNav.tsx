@@ -22,9 +22,11 @@ import {
   type MenuItem,
 } from '@/domain/mobileMenu';
 import { AppearanceSheet, PhoneSheet } from './MobileMenuSheets';
-import { phoneSettingsAvailable } from '@/infrastructure/gateways/androidPhoneBridge';
+import {
+  nativeTabsAvailable, selectNativeTab, phoneSettingsAvailable,
+} from '@/infrastructure/gateways/androidPhoneBridge';
 import { usePhoneApp } from '@/presentation/pages/phone/usePhoneApp';
-import { PHONE_MENU, phoneHeeftAppBar, phoneMenuActief } from '@/domain/phone/phoneMenu';
+import { PHONE_MENU, phoneHeeftAppBar, phoneMenuActief, nativeTabVoorMenuPad } from '@/domain/phone/phoneMenu';
 
 const ROUTE_ICON: Record<string, LucideIcon> = {
   '/': Home, '/mobile': Home, '/managers': Bot, '/northsea': Globe, '/bouwen': FileCode, '/systeem': Settings, '/thinkthanks': Sparkles, '/ai-core': Brain, '/memory': Database,
@@ -142,7 +144,16 @@ export function MobileNav() {
     return () => window.removeEventListener('axe-open-menu', openIt);
   }, [setOpen]);
 
-  const go = (path: string) => { navigate(menuTarget(path)); setOpen(false); setQuery(''); };
+  // Sommige menupaden zijn in de Android-schil een native tab (Devices):
+  // de bridge wisselt de WebView om, een navigate zou de verkeerde pagina
+  // tonen (de web-/device is een adb-remote, bedoeld vanaf een Mac).
+  const go = (path: string) => {
+    const nativeTab = nativeTabVoorMenuPad(path);
+    if (nativeTab && nativeTabsAvailable()) selectNativeTab(nativeTab);
+    else navigate(menuTarget(path));
+    setOpen(false);
+    setQuery('');
+  };
   const isActive = (path: string) => phoneMenuActief(location.pathname, path === '/' ? '/mobile' : path);
 
   const searching = query.trim().length > 0;

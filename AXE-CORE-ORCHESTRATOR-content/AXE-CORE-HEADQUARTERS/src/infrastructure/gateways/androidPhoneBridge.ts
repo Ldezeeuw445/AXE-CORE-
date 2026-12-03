@@ -78,6 +78,7 @@ export const NATIVE_TABS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'WEB', label: 'Web' },
   { id: 'CODE', label: 'Code' },
   { id: 'APPS', label: 'Apps' },
+  { id: 'DEVICES', label: 'Devices' },
 ];
 
 /** True inside the Android shell, which has no bottom bar: its tabs are switched from the menu. */

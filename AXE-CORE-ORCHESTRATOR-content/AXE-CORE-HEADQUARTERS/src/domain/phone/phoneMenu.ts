@@ -1,6 +1,10 @@
 /**
- * Het telefoonmenu: dezelfde zes primaire deuren als desktop (fase 1).
- * Diepere apps zitten onder Bouwen / Systeem.
+ * Het telefoonmenu: dezelfde zes primaire deuren als desktop (fase 1),
+ * plus Devices — die opent in de Android-schil de native device manager
+ * (Kotlin), niet de webroute: /device is een adb-remote bedoeld om de
+ * telefoon vanaf een Mac te besturen, op de telefoon zelf is die pagina
+ * de verkeerde kant op. nativeTabVoorMenuPad is de pure beslissing, de
+ * menu-component voert hem uit via de __AXE_ANDROID__-bridge.
  */
 export interface PhoneMenuItem {
   path: string;
@@ -14,19 +18,35 @@ export const PHONE_MENU: readonly PhoneMenuItem[] = [
   { path: '/trading', label: 'Trading' },
   { path: '/bouwen', label: 'Build' },
   { path: '/systeem', label: 'System' },
+  { path: '/devices', label: 'Devices' },
 ];
+
+/**
+ * Menupaden die in de Android-schil een native tab openen in plaats van een
+ * webroute. Sleutel is het menupad, waarde de TabBus-naam in de schil.
+ */
+const PHONE_NATIVE_TAB: Readonly<Record<string, string>> = {
+  '/devices': 'DEVICES',
+  '/device': 'DEVICES',
+};
+
+/** De native tab voor dit menupad, of null als het een gewone webroute is. */
+export function nativeTabVoorMenuPad(path: string): string | null {
+  return PHONE_NATIVE_TAB[path] ?? null;
+}
 
 export function phoneMenuActief(pathname: string, path: string): boolean {
   if (path === '/mobile') return pathname === '/mobile' || pathname === '/';
   if (path === '/northsea') return pathname === '/northsea' || pathname === '/maps-3d';
   if (path === '/managers') return pathname === '/managers' || pathname === '/agents' || pathname === '/ai-core';
+  if (path === '/devices') return pathname === '/devices' || pathname === '/device';
   if (path === '/bouwen') {
     return ['/bouwen', '/browser', '/code-editor', '/terminals', '/computer-use', '/apps', '/control-plane', '/developer'].some(
       (p) => pathname === p || pathname.startsWith(`${p}/`),
     );
   }
   if (path === '/systeem') {
-    return ['/systeem', '/settings', '/device', '/memory', '/tasks', '/infrastructure', '/cron-manager'].some(
+    return ['/systeem', '/settings', '/memory', '/tasks', '/infrastructure', '/cron-manager'].some(
       (p) => pathname === p || pathname.startsWith(`${p}/`),
     );
   }

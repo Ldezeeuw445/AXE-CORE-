@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PHONE_MENU, phoneMenuActief, phoneHeeftAppBar, phoneAppBarTitel,
+  PHONE_MENU, phoneMenuActief, phoneHeeftAppBar, phoneAppBarTitel, nativeTabVoorMenuPad,
 } from './phoneMenu';
 
 describe('phoneMenu', () => {
-  it('heeft precies de zes primaire deuren (fase 1)', () => {
+  it('heeft de zes primaire deuren plus Devices (fase 1 + device manager)', () => {
     expect(PHONE_MENU.map((i) => i.label)).toEqual([
-      'Home', 'Managers', 'NorthSea', 'Trading', 'Build', 'System',
+      'Home', 'Managers', 'NorthSea', 'Trading', 'Build', 'System', 'Devices',
     ]);
     expect(PHONE_MENU.map((i) => i.path)).not.toContain('/apps');
     expect(PHONE_MENU.map((i) => i.path)).not.toContain('/settings');
@@ -35,5 +35,20 @@ describe('phoneMenu', () => {
     expect(phoneAppBarTitel('/trading')).toEqual({ title: 'Trading', extra: 'Demo only' });
     expect(phoneAppBarTitel('/northsea')).toEqual({ title: 'NorthSea', extra: 'Never send' });
     expect(phoneAppBarTitel('/bouwen').title).toBe('Build');
+  });
+
+  it('stuurt Devices naar de native DEVICES-tab, de rest naar een webroute', () => {
+    expect(nativeTabVoorMenuPad('/devices')).toBe('DEVICES');
+    expect(nativeTabVoorMenuPad('/device')).toBe('DEVICES');
+    expect(nativeTabVoorMenuPad('/mobile')).toBeNull();
+    expect(nativeTabVoorMenuPad('/systeem')).toBeNull();
+    expect(nativeTabVoorMenuPad('/trading')).toBeNull();
+  });
+
+  it('laat Devices de eigenaar van /device zijn, niet System', () => {
+    expect(phoneMenuActief('/device', '/devices')).toBe(true);
+    expect(phoneMenuActief('/devices', '/devices')).toBe(true);
+    expect(phoneMenuActief('/device', '/systeem')).toBe(false);
+    expect(phoneAppBarTitel('/device').title).toBe('Devices');
   });
 });
