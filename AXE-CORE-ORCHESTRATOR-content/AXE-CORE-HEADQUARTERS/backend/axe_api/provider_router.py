@@ -193,11 +193,15 @@ def _resterend(rij: dict[str, Any]) -> float:
             return 100.0 - float(raw)
         except (TypeError, ValueError):
             continue
+    # Zelfde schaal als hierboven (0-100). Tot 3 dec stond hier 1000 - runs: een stoel
+    # zonder procenten (alle Claude/Codex/Cursor) scoorde ~1000, een stoel die echte
+    # procenten meldt (Kimi, 0% gebruikt = 100) verloor dus altijd en kreeg nooit werk.
+    # 50 runs in een week telt als vol.
     runs = rij.get("runs_7d")
     try:
-        return 1000.0 - float(runs or 0)
+        return max(0.0, 100.0 - 2.0 * float(runs or 0))
     except (TypeError, ValueError):
-        return 500.0
+        return 50.0
 
 
 def _stoel_identiteit(rij: dict[str, Any]) -> tuple[str, str]:

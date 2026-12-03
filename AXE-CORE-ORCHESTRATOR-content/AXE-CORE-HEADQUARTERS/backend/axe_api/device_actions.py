@@ -467,7 +467,7 @@ def _vrije_stoelen(db, nu: float) -> dict[str, list[str]]:
     """Per machine de ingelogde coding-stoelen zonder actieve limiet. Leeg bij twijfel."""
     try:
         rijen = db.table("core_coding_seats").select(
-            "seat_id,machine,logged_in,rate_limited,rate_limit_until,last_seen_at").execute().data or []
+            "seat_id,machine,logged_in,rate_limited,rate_limit_until,last_seen_at,provider,email,runs_7d").execute().data or []
     except Exception:  # noqa: BLE001
         return {}
     # Leven = worker-hartslag (15 s); de stoelmeting zelf kan minuten duren.
@@ -497,7 +497,41 @@ def _vrije_stoelen(db, nu: float) -> dict[str, list[str]]:
         nog_vol = nog_vol or stoel_vol_tot(m, str(r.get("seat_id"))) > nu
         if r.get("logged_in") and not nog_vol:
             lijst.append(str(r.get("seat_id")))
+    # Minst gebruikte ACCOUNT eerst. kies_stoel neemt de eerste passende stoel, en die
+    # lijst stond in tabelvolgorde: 3 dec gemeten kreeg Claude 2 alles (18 sessies in
+    # een week, toen op zijn limiet) terwijl Claude 3, Claude 4, Cursor en Kimi op 0
+    # stonden. Twee mappen op één account delen één limiet, dus tellen samen.
+    per_stoel = _stoel_runs(rijen)
+    for m, lijst in uit.items():
+        lijst.sort(key=lambda sid, m=m: _stoel_volgorde(per_stoel, m, sid))
     return uit
+
+
+def _account(r: dict[str, Any]) -> str:
+    sid = str(r.get("seat_id") or "")
+    fam = str(r.get("provider") or re.sub(r"\d+$", "", sid))
+    mail = str(r.get("email") or "").strip().lower()
+    return f"{fam}:{mail}" if mail else f"{fam}:{r.get('machine')}:{sid}"
+
+
+def _stoel_runs(rijen: list[dict[str, Any]]) -> dict[str, Any]:
+    """{(machine, stoel): (account, runs_7d)} plus {account: runs over alle machines}."""
+    stoelen: dict[tuple[str, str], tuple[str, int]] = {}
+    accounts: dict[str, int] = {}
+    for r in rijen:
+        try:
+            runs = int(r.get("runs_7d") or 0)
+        except (TypeError, ValueError):
+            runs = 0
+        acc = _account(r)
+        stoelen[(str(r.get("machine")), str(r.get("seat_id")))] = (acc, runs)
+        accounts[acc] = accounts.get(acc, 0) + runs
+    return {"stoelen": stoelen, "accounts": accounts}
+
+
+def _stoel_volgorde(per: dict[str, Any], machine: str, sid: str) -> tuple[int, int]:
+    acc, runs = per["stoelen"].get((machine, sid), ("", 0))
+    return (per["accounts"].get(acc, runs), runs)
 
 
 def is_cancelled(db, task_id: str) -> bool:
