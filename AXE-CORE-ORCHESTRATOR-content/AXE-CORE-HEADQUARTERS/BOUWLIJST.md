@@ -467,8 +467,14 @@ de slimme dingen en wat AXE nog mist:
 - [ ] Zacht geluid bij een vraag en bij "klaar" (uit te zetten); bij meerdere
       sessies volgt de notch de sessie die op jou wacht, nooit springen.
   *(22 nov: het geluid is gebouwd -- twee zachte WebAudio-tonen (vraag omhoog, klaar omlaag), alleen op de Mac waar Luka zit (stil < 2 min), uit te zetten in de notch-instellingen. Open: bij meerdere Claude-sessies de wachtende volgen.)*
-- [ ] Nooit zonder te vragen ~/.claude/settings.json aanpassen; eerst laten
+- [x] Nooit zonder te vragen ~/.claude/settings.json aanpassen; eerst laten
       zien wat erbij komt, met een gedateerde kopie.
+  *(3 dec: nagelopen -- de app leest alleen (lib.rs, claudeLive.ts); het enige
+  dat schrijft is `scripts/claude_notch_koppelen.py`: zonder `--ja` toont het
+  de nieuwe hooks en schrijft niets, met `--ja` eerst de hook neerzetten, dan
+  `settings.json.voor-axe-notch-<datum>` ernaast, dan schrijven; onverwachte
+  vorm of mislukte hook = niets aangeraakt. Bewezen met 4 nieuwe tests in
+  `scripts/test_claude_notch_hook.py` (10/10 groen).)*
 
 ### AXE heerst over de Mac: slimme dingen uit heel Pulsar (Luka, 18 nov)
 

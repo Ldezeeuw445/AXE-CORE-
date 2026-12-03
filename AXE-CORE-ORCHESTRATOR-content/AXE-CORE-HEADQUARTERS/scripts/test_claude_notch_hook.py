@@ -77,3 +77,57 @@ def test_zonder_antwoord_vraagt_claude_zelf(tmp_path):
                        capture_output=True, text=True, env={"AXE_CLAUDE_LIVE": str(tmp_path / "live.json"), "HOME": str(tmp_path), "AXE_NOTCH_ALTIJD": "1"})
     assert r.returncode == 0 and r.stdout == ""
     assert "vraag_toestemming" not in json.loads((tmp_path / "live.json").read_text())["sessies"]["q"]
+
+
+# BOUWLIJST notch: "nooit zonder te vragen ~/.claude/settings.json aanpassen;
+# eerst laten zien wat erbij komt, met een gedateerde kopie" (3 dec).
+def _koppelaar(tmp_path):
+    spec3 = importlib.util.spec_from_file_location("koppel3", HIER / "claude_notch_koppelen.py")
+    k = importlib.util.module_from_spec(spec3)
+    spec3.loader.exec_module(k)
+    k.SETTINGS = tmp_path / ".claude" / "settings.json"
+    k.DOEL = tmp_path / ".axe" / "hooks" / "claude-notch-hook.py"
+    return k
+
+
+def test_zonder_ja_wordt_niets_geschreven(tmp_path, capsys):
+    k = _koppelaar(tmp_path)
+    k.SETTINGS.parent.mkdir(parents=True)
+    k.SETTINGS.write_text('{"model": "opus"}\n')
+    assert k.main([]) == 0
+    assert k.SETTINGS.read_text() == '{"model": "opus"}\n'   # onaangeroerd
+    assert not k.DOEL.exists()                                 # ook geen hook neergezet
+    uit = capsys.readouterr().out
+    assert "claude-notch-hook.py" in uit and "Niets geschreven" in uit   # wel laten zien wat erbij komt
+    assert list(k.SETTINGS.parent.iterdir()) == [k.SETTINGS]  # geen kopie, geen tmp
+
+
+def test_met_ja_eerst_gedateerde_kopie_dan_schrijven(tmp_path):
+    k = _koppelaar(tmp_path)
+    k.SETTINGS.parent.mkdir(parents=True)
+    k.SETTINGS.write_text('{"model": "opus"}\n')
+    assert k.main(["--ja"]) == 0
+    kopieen = [p for p in k.SETTINGS.parent.iterdir() if p.name.startswith("settings.json.voor-axe-notch-")]
+    assert len(kopieen) == 1 and kopieen[0].read_text() == '{"model": "opus"}\n'
+    nieuw = json.loads(k.SETTINGS.read_text())
+    assert nieuw["model"] == "opus" and "PreToolUse" in nieuw["hooks"]
+    assert k.DOEL.exists()                                     # hook staat er vóór de verwijzing
+
+
+def test_onverwachte_vorm_wordt_niet_aangeraakt(tmp_path):
+    k = _koppelaar(tmp_path)
+    k.SETTINGS.parent.mkdir(parents=True)
+    k.SETTINGS.write_text('{"hooks": []}\n')
+    assert k.main(["--ja"]) == 1
+    assert k.SETTINGS.read_text() == '{"hooks": []}\n'
+    assert list(k.SETTINGS.parent.iterdir()) == [k.SETTINGS]
+
+
+def test_hook_niet_neer_te_zetten_dan_settings_onaangeroerd(tmp_path):
+    k = _koppelaar(tmp_path)
+    k.SETTINGS.parent.mkdir(parents=True)
+    k.SETTINGS.write_text('{}\n')
+    k.BRON = tmp_path / "bestaat-niet.py"
+    assert k.main(["--ja"]) == 1
+    assert k.SETTINGS.read_text() == '{}\n'
+    assert list(k.SETTINGS.parent.iterdir()) == [k.SETTINGS]
