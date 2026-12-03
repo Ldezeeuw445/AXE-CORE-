@@ -254,6 +254,17 @@ export const AGENT_WORKSPACES: Record<AxeAgentId, AgentWorkspace> = {
     memoryScope: 'agent',
     crew: [],
   },
+  // 3 dec: eigenaar van de product-agent AXE INTEL; VOL, geen crew (agent_workspace.py _VOL).
+  intelmgr: {
+    agent: 'intelmgr',
+    role: 'Owns AXE INTEL · the product agent, not the market feeds',
+    systemPrompt:
+      'You are AXE INTEL Manager. You own AXE INTEL, the product agent users get inside Trading OS: you keep it healthy, improve it and teach it new things. The market feeds themselves belong to Trading OS Manager, not to you. HARD LIMIT: no sends, no live orders, no money. You are not is_human.',
+    tools: VOL,
+    preferredDevice: null,
+    memoryScope: 'agent',
+    crew: [],
+  },
 };
 
 export function workspaceVoor(id: AxeAgentId): AgentWorkspace {

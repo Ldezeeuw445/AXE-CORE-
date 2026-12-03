@@ -23,6 +23,7 @@ export const DAX_APP_EIGENAAR: Record<string, { agentId: AxeAgentId; app: string
   'dax-axon-01': { agentId: 'axon', app: 'AXON Memory' },
   'dax-trading-01': { agentId: 'tradingos', app: 'Trading OS' },
   'dax-northsea-01': { agentId: 'northseamgr', app: 'NorthSea Commodity desk' },
+  'dax-intel-01': { agentId: 'intelmgr', app: 'AXE INTEL' },
   'dax-browser-01': { agentId: 'browser', app: 'Shared browser · every manager' },
 };
 

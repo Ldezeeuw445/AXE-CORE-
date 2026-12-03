@@ -32,7 +32,8 @@ MAX_LENGTE = 4000
 # Hoe elke manager zichzelf noemt in de eerste zin (alleen voor de toon).
 NAAM = {
     "axemanager": "AXE Manager", "projectsmgr": "Projects Manager", "companionmgr": "Companion Manager",
-    "axon": "AXON", "tradingos": "Trading OS Manager", "northseamgr": "NorthSea Manager", "axe": "AXE",
+    "axon": "AXON", "tradingos": "Trading OS Manager", "northseamgr": "NorthSea Manager",
+    "intelmgr": "AXE INTEL Manager", "axe": "AXE",
 }
 
 

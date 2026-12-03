@@ -79,6 +79,7 @@ export const LOOP_AGENTS = [
   'axon',
   'tradingos',
   'northseamgr',
+  'intelmgr',
 ] as const;
 
 export type LoopAgent = (typeof LOOP_AGENTS)[number];

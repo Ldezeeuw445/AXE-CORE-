@@ -131,6 +131,15 @@ ROUTINES: dict[str, Routine] = {
         "fetch daily closes for Brent, WTI, Henry Hub gas and heating oil and compute changes and averages",
         "last close and 1d/5d change per contract, read-only context for the desk", 6 * 3600,
         verslag=False),
+    # 3 dec (Luka): de zevende manager. Meet de app van de product-agent AXE INTEL;
+    # de marktfeed-bewaking blijft bij tradingos.
+    "intelmgr": Routine(
+        "intel-watch", "App watch",
+        "open tradingosapp.com (where the AXE INTEL product agent lives) and its /health.json in the DAX browser, "
+        "record HTTP status, page title and a screenshot",
+        "whether the app and its health endpoint are up, their status codes, titles and response times "
+        "(not the market feeds: those belong to Trading OS Manager)", 6 * 3600,
+        eisen=("net", "python3", "chromium", "dax_browser")),
 }
 
 # Vaste werk van een gedeelde computer dat nu bij de managers hoort. Een missie die

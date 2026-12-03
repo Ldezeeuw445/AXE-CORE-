@@ -68,6 +68,7 @@ const SUBTITELS: Partial<Record<AxeAgentId, string>> = {
   projectsmgr: 'Orchestrator · all managers',
   companionmgr: 'Product twin · UX voice',
   axon: 'Memory twin · long-term',
+  intelmgr: 'AXE INTEL · the product agent',
 };
 
 const LAST_READ_KEY = 'axe_managers_last_read_v1';

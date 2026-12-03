@@ -82,7 +82,7 @@ describe('één rij per computer, onder de manager (28 nov)', () => {
 
   it('elke manager heeft een computer; browser is gedeeld, geen bot', () => {
     const eigenaren = Object.values(DAX_APP_EIGENAAR).map((m) => m.agentId);
-    expect(eigenaren).toEqual(['axemanager', 'projectsmgr', 'companionmgr', 'axon', 'tradingos', 'northseamgr', 'browser']);
+    expect(eigenaren).toEqual(['axemanager', 'projectsmgr', 'companionmgr', 'axon', 'tradingos', 'northseamgr', 'intelmgr', 'browser']);
     expect(DAX_APP_EIGENAAR['dax-browser-01'].app).toMatch(/Shared/);
   });
 });

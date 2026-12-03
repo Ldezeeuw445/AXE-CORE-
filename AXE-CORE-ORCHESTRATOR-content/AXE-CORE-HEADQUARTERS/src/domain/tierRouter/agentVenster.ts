@@ -140,6 +140,7 @@ const MANAGER_VAN: Record<AxeAgentId, AxeAgentId> = {
   axon: 'axon',
   tradingos: 'tradingos',
   northseamgr: 'northseamgr',
+  intelmgr: 'intelmgr',
 };
 
 /** Welke manager deze agent bezit. Onbekende id (oude job uit de store) → wingman. */

@@ -86,7 +86,7 @@ LOOP_AGENTS = frozenset({
     "chat", "trading", "code-editor", "browser", "research", "intel", "companion", "wingman",
     "task", "cron", "memory", "thinktank", "finance", "apps", "trading-desk-intel",
     "trading-desk-companion", "axemanager", "projectsmgr", "companionmgr", "axon", "tradingos",
-    "northseamgr",
+    "northseamgr", "intelmgr",
 })
 _LUS_NAAM = {"developer": "code-editor", "northsea": "northseamgr", "axe": "task"}
 

@@ -186,9 +186,11 @@ def test_elke_manager_heeft_eigen_sleutels_en_nooit_de_chat_groq():
         assert namen[0] == mw.MANAGER_SLEUTELS[agent][0][0]  # eigen OpenRouter eerst
         assert "GROQ_API_KEY" not in namen                    # de chat-sleutel nooit
         assert v[-1][0] == "ollama"                            # modelbox als laatste
-    # de drie OpenRouter-accounts zijn eerlijk verdeeld: elk de eerste keus van twee managers
+    # de drie OpenRouter-accounts zijn eerlijk verdeeld als eerste keus. Met zeven managers
+    # (3 dec, intelmgr) kan dat niet meer 2-2-2; het verschil blijft hooguit één.
     eerste = [mw.MANAGER_SLEUTELS[a][0][0] for a in mw.MANAGERS]
-    assert sorted(eerste.count(k) for k in set(eerste)) == [2, 2, 2]
+    tellingen = sorted(eerste.count(k) for k in set(eerste))
+    assert len(tellingen) == 3 and tellingen[-1] - tellingen[0] <= 1, tellingen
 
 
 def test_keten_slaat_ontbrekende_sleutels_over_en_rust_per_sleutel(monkeypatch):

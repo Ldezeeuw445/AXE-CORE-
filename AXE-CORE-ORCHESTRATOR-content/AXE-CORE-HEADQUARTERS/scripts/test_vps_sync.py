@@ -48,6 +48,7 @@ def test_manifest_heeft_de_servermodules_die_199_miste():
         "backend/axe_api/prompts/axon.md",
         "backend/axe_api/prompts/tradingos.md",
         "backend/axe_api/prompts/northseamgr.md",
+        "backend/axe_api/prompts/intelmgr.md",
         "backend/axe_api/lockscreen.py",
         "backend/axe_api/twelvedata_budget.py",
         "backend/axe_api/provider_router.py",

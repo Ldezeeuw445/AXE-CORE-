@@ -64,6 +64,7 @@ MANAGER_SLEUTELS: dict[str, tuple[tuple[str, str], tuple[str, str]]] = {
     "projectsmgr": (("OPENROUTER4_API_KEY", "OPENROUTER3_API_KEY"), ("GROQ_RESERVE_API_KEY", "GROQ_LIGHT_API_KEY")),
     "tradingos": (("OPENROUTER5_API_KEY", "OPENROUTER3_API_KEY"), ("GROQ_LIGHT_API_KEY", "GROQ_RESERVE_API_KEY")),
     "companionmgr": (("OPENROUTER5_API_KEY", "OPENROUTER4_API_KEY"), ("GROQ_RESERVE_API_KEY", "GROQ_LIGHT_API_KEY")),
+    "intelmgr": (("OPENROUTER3_API_KEY", "OPENROUTER5_API_KEY"), ("GROQ_LIGHT_API_KEY", "GROQ_RESERVE_API_KEY")),
     # De DAX-bots (22 nov) hadden hier eigen rijen. Sinds de fusie (27 nov) gebruikt een
     # oude botnaam de sleutels van zijn manager: sleutel_volgorde normaliseert eerst.
 }
@@ -206,7 +207,8 @@ Antwoord ALLEEN met JSON, zonder uitleg eromheen:
 Je collega's (id -- terrein): axemanager -- AXE CORE zelf, de app en de VPS (de baas);
 projectsmgr -- projecten en de DAX-bots; companionmgr -- AXE Companion en axecompanion.com;
 axon -- AXON Memory, het geheugen; tradingos -- Trading OS en de marktfeeds;
-northseamgr -- NorthSea Desk, deals en mail.
+northseamgr -- NorthSea Desk, deals en mail;
+intelmgr -- AXE INTEL, de product-agent in Trading OS (niet de marktfeeds).
 
 - "taken" leeg als er niets te doen is (een vraag, een bedankje).
 - Elke taak is één zelfstandige opdracht met genoeg context om zonder het gesprek uit
@@ -340,7 +342,7 @@ def _context(db: Any, agent: str) -> str:
 
 
 APP_VAN = {"companionmgr": "AXE Companion", "tradingos": "Trading OS", "northseamgr": "NorthSea",
-           "projectsmgr": "AXE Core", "axemanager": "AXE Core", "axon": "AXON Memory",
+           "projectsmgr": "AXE Core", "axemanager": "AXE Core", "axon": "AXON Memory", "intelmgr": "Trading OS",
            "northsea": "NorthSea", "trading": "Trading OS", "developer": "AXE Core", "thinktank": "AXE Core", "browser": "AXE Core"}
 
 

@@ -41,7 +41,9 @@ export type AxeAgentId =
   | 'intel' | 'companion'
   // Grok Bot managers (27 okt 2026) — naast de roster, niet in plaats van.
   // Eigen blok op de Agents-tab. De drie War Room-kolommen blijven tier 1-3.
-  | 'axemanager' | 'projectsmgr' | 'companionmgr' | 'axon' | 'tradingos' | 'northseamgr';
+  | 'axemanager' | 'projectsmgr' | 'companionmgr' | 'axon' | 'tradingos' | 'northseamgr'
+  // 3 dec 2026: de zevende manager, eigenaar van de product-agent AXE INTEL (niet `intel` zelf).
+  | 'intelmgr';
 
 export type AgentTier = 'axe' | 'tier1' | 'tier2' | 'tier3' | 'managers';
 
@@ -358,6 +360,19 @@ export const AXE_AGENTS: readonly AxeAgent[] = [
     runtime: 'subscription CLI · standing pulse',
     route: 'northsea',
     accent: '#F472B6',
+  },
+  {
+    id: 'intelmgr',
+    name: 'AXE INTEL Manager',
+    kort: 'INTEL Manager',
+    role: 'Owns AXE INTEL · the product agent, not the market feeds',
+    handles: 'Owns AXE INTEL, the product agent in Trading OS: keeps it healthy, improves it, teaches it new things. The market feeds stay with Trading OS Manager. No sends, no orders, no money.',
+    tier: 'managers',
+    canDecide: true,
+    dropdownScope: 'subscription',
+    runtime: 'subscription CLI · standing pulse',
+    route: 'trading',
+    accent: '#22D3EE',
   },
 ] as const;
 

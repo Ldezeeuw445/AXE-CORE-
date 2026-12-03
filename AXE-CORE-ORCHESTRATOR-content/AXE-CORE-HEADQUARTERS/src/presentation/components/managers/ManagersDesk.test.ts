@@ -11,15 +11,15 @@ import {
 } from '@/domain/agents/bossRoute';
 
 describe('ManagersDesk Grok Bot layout', () => {
-  it('keeps Boss separate and six app managers below', () => {
+  it('keeps Boss separate and seven app managers below', () => {
     const ids = grokManagers().map((a) => a.id);
-    expect(ids).toHaveLength(6);
+    expect(ids).toHaveLength(7);
     expect(new Set(ids)).toEqual(new Set(GROK_MANAGER_IDS));
     expect(managersZonderBoss().map((a) => a.id)).toEqual([...GROK_MANAGER_IDS]);
     expect(BOSS_ID).toBe('axe');
     expect(PROJECTS_ORCH_ID).toBe('projectsmgr');
     expect(managersOnderProjects().map((a) => a.id)).not.toContain('projectsmgr');
-    expect(managersOnderProjects()).toHaveLength(5);
+    expect(managersOnderProjects()).toHaveLength(6);
   });
 
   it('groups managers per app like the AXE mock', () => {
@@ -30,6 +30,7 @@ describe('ManagersDesk Grok Bot layout', () => {
       'tradingos',
       'axon',
       'northseamgr',
+      'intelmgr',
     ]);
     expect(flat).not.toContain('projectsmgr');
     expect(flat).not.toContain('axe');

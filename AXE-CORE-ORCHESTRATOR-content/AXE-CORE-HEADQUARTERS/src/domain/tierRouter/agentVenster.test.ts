@@ -248,14 +248,14 @@ describe('links en rechts tonen niet twee keer hetzelfde', () => {
 });
 
 describe('26 nov: de managers zijn de DAX-bots', () => {
-  it('zes managers, en werk op een oude botnaam telt voor zijn manager', async () => {
+  it('zeven managers, en werk op een oude botnaam telt voor zijn manager', async () => {
     const { appManagerRijen, managerVoor } = await import('./agentVenster');
     expect(managerVoor('northsea')).toBe('northseamgr');
     expect(managerVoor('axemanager')).toBe('axemanager');
     const nu = Date.now();
     const job = { id: 'j', agent: 'northsea', state: 'running', title: 'Zoek kopers', sourceText: 'x', startedAt: nu - 1000 } as never;
     const rijen = appManagerRijen([job], nu);
-    expect(rijen.map((r) => r.agent.id)).toEqual(['axemanager', 'projectsmgr', 'companionmgr', 'axon', 'tradingos', 'northseamgr']);
+    expect(rijen.map((r) => r.agent.id)).toEqual(['axemanager', 'projectsmgr', 'companionmgr', 'axon', 'tradingos', 'northseamgr', 'intelmgr']);
     expect(rijen.find((r) => r.agent.id === 'northseamgr')?.job).not.toBeNull();
   });
 });

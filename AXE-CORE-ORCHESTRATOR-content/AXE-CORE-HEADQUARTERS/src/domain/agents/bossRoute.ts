@@ -30,6 +30,8 @@ const CODING_RE =
 const SIGNALEN: { id: GrokManagerId; re: RegExp }[] = [
   { id: 'companionmgr', re: /\b(companion|axe[- ]?companion|companion[- ]?os)\b/i },
   { id: 'axon', re: /\b(axon|memory manager|geheugen|long[- ]?term memory|obsidian|rag)\b/i },
+  // 3 dec: de product-agent AXE INTEL heeft een eigen manager (vóór tradingos: specifieker).
+  { id: 'intelmgr', re: /\b(axe[- ]?intel|intel manager)\b/i },
   { id: 'tradingos', re: /\b(trading[- ]?os|trading app|axe[- ]?trading|mt5|demo trade|chart)\b/i },
   { id: 'northseamgr', re: /\b(northsea|north[- ]?sea|desk|deal|commodity|rfq|cargo|buyer|supplier)\b/i },
   { id: 'projectsmgr', re: /\b(projects? manager|projecten|notion|takenlijst|task board|bouwlijst)\b/i },
@@ -46,6 +48,7 @@ export const MANAGER_APP_GROEPEN: readonly {
   { label: 'Trading OS', ids: ['tradingos'] },
   { label: 'AXON Memory App', ids: ['axon'] },
   { label: 'NorthSea Commodity Partners', ids: ['northseamgr'] },
+  { label: 'AXE INTEL', ids: ['intelmgr'] },
 ] as const;
 
 // 28 nov: de aparte DAX_BOT_IDS-lijst is weg. De managers ZIJN de always-on DAX-bots;
@@ -72,7 +75,7 @@ export function projectsOrchAgent(): AxeAgent {
   return agentById(PROJECTS_ORCH_ID);
 }
 
-/** The six app managers — Boss is never in this list. */
+/** The app managers (seven since 3 dec) — Boss is never in this list. */
 export function managersZonderBoss(): AxeAgent[] {
   return GROK_MANAGER_IDS.map((id) => agentById(id));
 }

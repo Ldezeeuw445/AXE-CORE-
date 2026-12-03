@@ -535,7 +535,7 @@ const VPS: Snelactie[] = [
 // companion en axon kwamen op 26 nov (managers_zijn_dax.sql) en draaien sinds
 // dien op Strato, maar stonden hier niet: zonder knop konden ze nooit inloggen
 // (1 dec). Volgt DAX_APP_EIGENAAR in agents/daxOverzicht.ts; de test houdt ze gelijk.
-export const DAX_BOTS = ['developer', 'trading', 'northsea', 'thinktank', 'companion', 'axon', 'browser'] as const;
+export const DAX_BOTS = ['developer', 'trading', 'northsea', 'thinktank', 'companion', 'axon', 'intel', 'browser'] as const;
 
 const STRATO: Snelactie[] = [
   {

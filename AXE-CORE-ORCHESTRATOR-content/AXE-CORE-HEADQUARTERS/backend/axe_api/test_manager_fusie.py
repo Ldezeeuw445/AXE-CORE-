@@ -2,7 +2,7 @@
 
 Luka, 26-27 nov 2026: managers en DAX-bots zijn één identiteit. Er gaat niets
 verloren, maar er blijft per terrein één manager over. Richting (zijn keuze, en
-zo al live sinds de ADR van 26 nov): de zes managers zijn canoniek, de oude
+zo al live sinds de ADR van 26 nov): de managers zijn canoniek (zeven sinds 3 dec), de oude
 DAX-botnamen zijn aliassen; Browser is een gedeelde computer, geen agent.
 """
 from datetime import datetime, timedelta, timezone
@@ -54,10 +54,11 @@ def test_browser_is_geen_manager_maar_een_gedeelde_computer():
     assert aw.GEDEELDE_BROWSER_DAX == "dax-browser-01"
 
 
-def test_zes_unieke_managers_en_geen_alias_in_de_lijst():
+def test_zeven_unieke_managers_en_geen_alias_in_de_lijst():
     managers = alle_managers()
     assert managers == CANONIEKE_MANAGERS
-    assert len(managers) == 6 == len(set(managers))
+    assert len(managers) == 7 == len(set(managers))
+    assert "intelmgr" in managers and "intel" not in managers
     assert "northseamgr" in managers and "northsea" not in managers
 
 
@@ -97,7 +98,7 @@ def test_een_bron_agent_workspace_gebruikt_dezelfde_aliassen():
 
 # ── de managerlus: één manager, één gesprek, één takenstroom ───────────────
 
-def test_lus_kent_alleen_de_zes_managers():
+def test_lus_kent_alleen_de_canonieke_managers():
     assert mw.IN_GESPREK == mw.MANAGERS == alle_managers()
     assert not hasattr(mw, "DAX_BOTS")
 

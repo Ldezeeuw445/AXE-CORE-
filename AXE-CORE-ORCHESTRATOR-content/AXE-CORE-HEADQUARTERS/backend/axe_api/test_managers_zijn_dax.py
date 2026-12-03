@@ -1,7 +1,7 @@
 """26 nov (ADR managers-zijn-dax): één agent per app -- de manager ÍS de DAX-bot."""
 import agent_workspace as aw
 
-MANAGERS = ("axemanager", "projectsmgr", "companionmgr", "axon", "tradingos", "northseamgr")
+MANAGERS = ("axemanager", "projectsmgr", "companionmgr", "axon", "tradingos", "northseamgr", "intelmgr")
 
 
 def test_elke_manager_heeft_een_eigen_dax_computer_en_geen_twee_delen_er_een():
@@ -10,6 +10,16 @@ def test_elke_manager_heeft_een_eigen_dax_computer_en_geen_twee_delen_er_een():
     assert len(set(dax.values())) == len(MANAGERS)
     assert dax["northseamgr"] == "dax-northsea-01" and dax["tradingos"] == "dax-trading-01"
     assert dax["axemanager"] == "dax-thinktank-01" and dax["projectsmgr"] == "dax-developer-01"
+    assert dax["intelmgr"] == "dax-intel-01"
+
+
+def test_intelmgr_is_niet_de_product_agent_intel():
+    # 3 dec: intel blijft de product-agent zonder eigen DAX; intelmgr is zijn manager.
+    assert aw.dax_voor(aw.laad_workspace("intel")) is None
+    assert aw.manager_voor("intel") == "intel"
+    ws = aw.laad_workspace("intelmgr")
+    assert ws["tools"] == aw._VOL and "run_crew" not in ws["tools"]
+    assert ws["crew"] == []
 
 
 def test_crew_en_grenzen_gaan_mee():

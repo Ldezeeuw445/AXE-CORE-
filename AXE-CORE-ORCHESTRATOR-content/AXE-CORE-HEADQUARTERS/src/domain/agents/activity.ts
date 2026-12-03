@@ -166,6 +166,7 @@ const EPISODE_AGENT: Partial<Record<LoopAgent, AxeAgentId>> = {
   axon: 'axon',
   tradingos: 'tradingos',
   northseamgr: 'northseamgr',
+  intelmgr: 'intelmgr',
 };
 
 export function agentForEpisode(agent: unknown): AxeAgentId | null {
