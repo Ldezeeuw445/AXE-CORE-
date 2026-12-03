@@ -14,6 +14,9 @@ body {
   height: 100vh;
   display: flex;
   justify-content: flex-end;
+  /* In het Tauri-venster is het venster precies zo hoog als het paneel;
+     in de browser (ontwerpmodus) houdt dit het op dezelfde maat. */
+  align-items: center;
   font: 400 12px/1.45 Inter, system-ui, sans-serif;
   color: rgba(255, 255, 255, 0.92);
   user-select: none;
@@ -23,11 +26,12 @@ body {
 .axe-rp__strip {
   width: 46px;
   height: 100%;
+  max-height: 640px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 6px;
   /* Het matzwart komt uit het token, niet uit een eigen rgba — de kleurtest
      (kaartKleur.test.ts) bewaakt dat en het token is bedacht zodat alle
      vlakken in de app hetzelfde zwart delen. */
@@ -40,7 +44,11 @@ body {
    hier alleen de huid en de inhoud. */
 .axe-rp__paneel {
   width: 100%;
+  /* Het venster is in Tauri al zo breed; in de browser niet, en dan moet
+     het paneel op zijn echte maat aan de rechterrand staan. */
+  max-width: var(--rp-b, 384px);
   height: 100%;
+  max-height: 640px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -49,7 +57,7 @@ body {
   background: var(--axe-card-bg);
   border-left: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px 0 0 12px;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .axe-rp__kop {
@@ -207,4 +215,271 @@ body {
   margin: 0;
   color: rgba(255, 255, 255, 0.5);
   font-size: 11px;
+}
+
+
+/* ── Zijbalk (3 dec): strook-knoppen, zoeken, secties, acties ────────── */
+
+.axe-rp button { font: inherit; color: inherit; }
+
+.axe-rp__strip button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+}
+.axe-rp__strip button:hover { color: rgba(255, 255, 255, 0.95); background: rgba(255, 255, 255, 0.06); }
+
+.axe-rp__kopknoppen { margin-left: auto; display: flex; gap: 4px; }
+.axe-rp__kopknoppen button,
+.axe-rp__inricht button,
+.axe-rp__subkop button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+}
+.axe-rp__kopknoppen button:hover,
+.axe-rp__inricht button:hover:not(:disabled),
+.axe-rp__subkop button:hover { color: rgba(255, 255, 255, 0.95); border-color: rgba(255, 255, 255, 0.18); }
+.axe-rp__kopknoppen button[aria-pressed='true'] { color: #4ade80; }
+.axe-rp__inricht button:disabled { opacity: 0.25; cursor: default; }
+
+.axe-rp__zoek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.axe-rp__zoek:focus-within { border-color: rgba(255, 255, 255, 0.4); color: rgba(255, 255, 255, 0.85); }
+.axe-rp__zoek input,
+.axe-rp__regel input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font: 400 12.5px Inter, system-ui, sans-serif;
+  outline: none;
+}
+
+/* De romp scrolt; kop, zoekveld en het stuurveld blijven staan. */
+.axe-rp__romp {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+
+.axe-rp__sectie {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 6px;
+}
+.axe-rp__sectie:first-child { border-top: 0; padding-top: 0; }
+.axe-rp__sectie header { display: flex; align-items: center; gap: 4px; }
+.axe-rp__sectiekop {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+}
+.axe-rp__sectiekop:hover { color: rgba(255, 255, 255, 0.9); }
+.axe-rp__sectiekop .axe-rp__klok { font-style: normal; letter-spacing: 0; }
+.axe-rp__chevron { margin-left: auto; transition: transform 0.15s; }
+.axe-rp__sectiekop .axe-rp__klok + .axe-rp__chevron { margin-left: 6px; }
+.axe-rp__sectie[data-dicht] .axe-rp__chevron { transform: rotate(-90deg); }
+.axe-rp__inricht { display: flex; gap: 2px; }
+.axe-rp__sectieromp { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+
+/* Tegels: icoon boven, woord onder. Aan = de letter kleurt, niet het vlak. */
+.axe-rp__raster { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.axe-rp__tegel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 4px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10.5px !important;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.axe-rp__tegel:hover { border-color: rgba(255, 255, 255, 0.35); color: #fff; }
+.axe-rp__tegel[data-aan] { color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }
+
+.axe-rp__volume {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(255, 255, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+.axe-rp__volume input { flex: 1; accent-color: #e5e7eb; }
+.axe-rp__volume span { width: 34px; text-align: right; color: rgba(255, 255, 255, 0.55); }
+
+.axe-rp__chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.axe-rp__chips button {
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px !important;
+  cursor: pointer;
+}
+.axe-rp__chips button:hover { border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+
+.axe-rp__regel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.axe-rp__regel:focus-within { border-color: rgba(255, 255, 255, 0.4); }
+.axe-rp__regel input { padding: 7px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+
+.axe-rp__uitvoer {
+  margin: 0;
+  max-height: 140px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font: 400 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.axe-rp__lijst { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.axe-rp__lijst button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 8px minmax(0, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.axe-rp__lijst button:hover,
+.axe-rp__lijst button[data-gekozen] { border-color: rgba(255, 255, 255, 0.16); }
+.axe-rp__lijst b { font-weight: 600; white-space: nowrap; }
+.axe-rp__lijst span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255, 255, 255, 0.55); }
+.axe-rp__lijst i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); transform: translateY(-1px); }
+.axe-rp__lijst i[data-staat='bezig'] { background: #fbbf24; }
+.axe-rp__lijst i[data-staat='klaar'] { background: #4ade80; }
+.axe-rp__lijst i[data-staat='fout'] { background: #ef4444; }
+.axe-rp__lijst--plat button { grid-template-columns: 12px minmax(0, 1fr); color: rgba(255, 255, 255, 0.5); }
+.axe-rp__lijst--plat span { color: rgba(255, 255, 255, 0.82); }
+.axe-rp__lijst--plat em { font-style: normal; color: rgba(255, 255, 255, 0.4); }
+.axe-rp__meer { display: block !important; color: rgba(255, 255, 255, 0.55) !important; }
+
+.axe-rp__subkop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10.5px;
+}
+
+/* Zoekresultaten */
+.axe-rp__treffers { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.axe-rp__treffers button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.axe-rp__treffers li[aria-selected='true'] > button { border-color: rgba(255, 255, 255, 0.28); }
+.axe-rp__treffers b { grid-column: 2; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axe-rp__treffers em { grid-column: 2; font-style: normal; font-size: 11px; color: rgba(255, 255, 255, 0.45); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axe-rp__soort {
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.axe-rp__extra button { grid-template-columns: minmax(0, 1fr); }
+.axe-rp__extra b, .axe-rp__extra em { grid-column: 1; }
+.axe-rp__extra:first-of-type, .axe-rp__treffers li:not(.axe-rp__extra) + .axe-rp__extra { margin-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 4px; }
+.axe-rp__gevonden { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
+.axe-rp__gevonden button {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 3px 8px;
+  color: rgba(255, 255, 255, 0.75);
+  font: 400 11px ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.axe-rp__gevonden button:hover { color: #fff; }
+
+/* Bevestigingskaart: de trede staat erop, in de letter gekleurd. */
+.axe-rp__bevestig b span { margin-left: 6px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
+.axe-rp__bevestig span[data-tier='safe_execute'] { color: #60a5fa; }
+.axe-rp__bevestig span[data-tier='write'] { color: #fbbf24; }
+.axe-rp__bevestig span[data-tier='consequential'] { color: #f87171; }
+
+.axe-rp__verborgen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: rgba(255, 255, 255, 0.45); padding-top: 6px; }
+.axe-rp__verborgen button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
 }

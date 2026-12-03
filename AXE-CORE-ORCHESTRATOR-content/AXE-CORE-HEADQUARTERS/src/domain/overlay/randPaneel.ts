@@ -8,8 +8,8 @@
 
 /** Ingeklapt is het paneel een strook icoontjes van 46 px aan de rechterrand. */
 export const PANEEL_STRIP_B = 46;
-/** Uitgeklapt is het een paneel van 340 px. */
-export const PANEEL_B = 340;
+/** Uitgeklapt is het een paneel van 384 px (3 dec: 340 → 384, de zijbalk draagt nu vijf secties en een zoekveld). */
+export const PANEEL_B = 384;
 /** Het paneel neemt nooit meer dan dit deel van de schermhoogte. */
 export const PANEEL_H_DEEL = 0.6;
 /** Maar ook nooit hoger dan dit — anders wordt het een tweede hoofdvenster. */

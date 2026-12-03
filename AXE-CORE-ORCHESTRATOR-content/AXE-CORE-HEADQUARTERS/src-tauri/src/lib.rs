@@ -822,6 +822,79 @@ fn toon_in_finder(pad: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Zijbalk: wat er nu op het klembord staat (alleen tekst). De webview
+/// beslist wat er in de geschiedenis mag (domain/overlay/zijbalk.ts weigert
+/// alles dat op een sleutel lijkt); hier alleen lezen, met een plafond.
+#[cfg(desktop)]
+#[tauri::command]
+async fn klembord_lees() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let o = std::process::Command::new("/usr/bin/pbpaste").output().map_err(|e| e.to_string())?;
+        let mut tekst = String::from_utf8_lossy(&o.stdout).into_owned();
+        if tekst.len() > 20_000 {
+            tekst.truncate(0);
+        }
+        Ok(tekst)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Zijbalk: recent gebruikte bestanden in je thuismap (Spotlight, laatste
+/// 3 dagen). Alleen lezen; openen gaat via toon_in_finder.
+#[cfg(desktop)]
+#[tauri::command]
+async fn recente_bestanden() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let home = std::env::var("HOME").map_err(|_| "HOME niet gezet".to_string())?;
+        let o = std::process::Command::new("/usr/bin/mdfind")
+            .args([
+                "-onlyin",
+                &home,
+                "kMDItemLastUsedDate >= $time.today(-3) && kMDItemContentTypeTree != public.folder && kMDItemContentTypeTree != com.apple.application",
+            ])
+            .output()
+            .map_err(|e| e.to_string())?;
+        let mut paden: Vec<(std::time::SystemTime, String)> = String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .take(400)
+            .filter_map(|p| {
+                let t = std::fs::metadata(p).and_then(|m| m.accessed().or_else(|_| m.modified())).ok()?;
+                Some((t, p.to_string()))
+            })
+            .collect();
+        paden.sort_by(|a, b| b.0.cmp(&a.0));
+        Ok(paden.into_iter().take(60).map(|(_, p)| p).collect::<Vec<_>>().join("\n"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Zijbalk: schermafbeelding van een gebied dat je zelf kiest (zoals
+/// Cmd-Shift-4). Landt op het bureaublad; geeft het pad terug.
+#[cfg(desktop)]
+#[tauri::command]
+async fn schermafbeelding() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let home = std::env::var("HOME").map_err(|_| "HOME niet gezet".to_string())?;
+        let nu = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let pad = format!("{home}/Desktop/AXE-schermafbeelding-{nu}.png");
+        let s = std::process::Command::new("/usr/sbin/screencapture")
+            .args(["-i", "-x", &pad])
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !s.success() || !std::path::Path::new(&pad).exists() {
+            return Err("geannuleerd".into());
+        }
+        Ok(pad)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Join-knop in de notch: een https-link openen in je gewone browser.
 #[cfg(desktop)]
 #[tauri::command]
@@ -1139,6 +1212,9 @@ pub fn run() {
         bestand_omzetten,
         omzet_doelen,
         toon_in_finder,
+        klembord_lees,
+        recente_bestanden,
+        schermafbeelding,
         open_link,
         muziek_stand,
         muziek_knop,
