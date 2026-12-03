@@ -9,7 +9,18 @@ Alleen lezen. Geen orders, geen wijzigingen aan accounts.
 """
 from __future__ import annotations
 
+import os
 from typing import Any
+
+try:  # dezelfde eigenaar als het trading-bureau (env TRADING_DESK_USER_ID)
+    from trading_cockpit import DESK_USER_ID as _DESK_USER_ID
+except Exception:  # noqa: BLE001 -- oude VPS-kopie zonder trading_cockpit.py
+    _DESK_USER_ID = os.environ.get("TRADING_DESK_USER_ID", "")
+
+# 3 dec: user_broker_accounts is de broker-hub van ALLE Companion-klanten in de
+# gedeelde Supabase. Zonder filter zag Luka op Home de prop- en paper-accounts
+# van andere klanten. Home toont alleen de eigen rijen (kale uuid).
+EIGENAAR = _DESK_USER_ID
 
 VELDEN = "id,label,provider,status,provider_status,connection_method,trading_mode,masked_login,last_sync_at,created_at"
 
@@ -45,10 +56,15 @@ def companion_accounts(rijen: list[dict[str, Any]]) -> dict[str, Any]:
     return {"accounts": accounts, "demo_testrijen": len(demo)}
 
 
-def overzicht(db: Any) -> dict[str, Any]:
+def overzicht(db: Any, eigenaar: str | None = None) -> dict[str, Any]:
     uit: dict[str, Any] = {}
+    eigenaar = eigenaar if eigenaar is not None else EIGENAAR
     try:
-        rijen = db.table("user_broker_accounts").select(VELDEN).limit(500).execute().data or []
+        if not eigenaar:
+            # Dicht bij twijfel: zonder eigenaar liever niets dan alle klanten.
+            raise RuntimeError("geen eigenaar ingesteld (TRADING_DESK_USER_ID)")
+        rijen = (db.table("user_broker_accounts").select(VELDEN).eq("user_id", eigenaar)
+                 .limit(500).execute().data) or []
         uit["companion"] = companion_accounts(rijen)
     except Exception as e:  # noqa: BLE001
         uit["companion"] = {"fout": str(e)[:160]}

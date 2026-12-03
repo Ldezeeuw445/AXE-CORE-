@@ -97,9 +97,8 @@ export function accountGroepen(in_: {
     toon: a.verbonden ? 'ok' : 'fout',
     regel: [a.verbonden ? 'connected' : (a.provider_status || 'not connected'), a.modus, a.provider, geleden(a.laatste_sync, in_.nu)].filter(Boolean).join(' · '),
   }));
-  if (in_.companion?.demo_testrijen) {
-    comp.push({ id: 'c:demo', naam: `${in_.companion.demo_testrijen} demo test rows`, toon: 'stil', regel: 'paper accounts from 11 Sep, not shown' });
-  }
+  /* 3 dec: de backend geeft alleen nog Luka's eigen broker-rijen. De demo-papierrijen
+     (demo_testrijen) zijn testdata en krijgen op Home geen eigen regel meer. */
   /* 26 nov: Trading OS deelt de database en de broker-hub met Companion. Zijn eigen
      MT5-snapshot staat erbij, met hoe oud hij is (een snapshot van april is geen live account). */
   const tos: StatusRegel[] = (in_.tradingOs?.mt5 ?? []).map((m, i) => {
