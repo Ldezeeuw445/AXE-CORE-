@@ -138,6 +138,26 @@ pub fn mac(actie: &str) -> Result<(), String> {
     match actie {
         "mute" => osa("set volume output muted (not (output muted of (get volume settings)))").map(|_| ()),
         "scherm-uit" => Command::new("/usr/bin/pmset").arg("displaysleepnow").status().map(|_| ()).map_err(|e| e.to_string()),
+        // Zijbalk (3 dec): helderheid. macOS regelt alleen ingebouwde en
+        // Apple-schermen; de Mac mini hangt aan een LG en een Philips, en die
+        // negeren de helderheidstoetsen. Is m1ddc er (brew install m1ddc), dan
+        // gaat het via DDC naar het losse scherm; anders de toetsen (F1/F2).
+        "helder-op" | "helder-neer" => {
+            let op = actie == "helder-op";
+            if let Some(ddc) = ["/opt/homebrew/bin/m1ddc", "/usr/local/bin/m1ddc"]
+                .iter()
+                .find(|p| std::path::Path::new(p).exists())
+            {
+                let s = Command::new(ddc)
+                    .args(["chg", "luminance", if op { "10" } else { "-10" }])
+                    .status()
+                    .map_err(|e| e.to_string())?;
+                if s.success() {
+                    return Ok(());
+                }
+            }
+            osa(&format!("tell application \"System Events\" to key code {}", if op { 144 } else { 145 })).map(|_| ())
+        }
         _ => Err("onbekende knop".into()),
     }
 }
