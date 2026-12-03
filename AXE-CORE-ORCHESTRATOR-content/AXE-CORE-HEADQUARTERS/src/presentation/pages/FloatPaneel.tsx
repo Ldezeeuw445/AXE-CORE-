@@ -1,36 +1,110 @@
 /**
- * Het rand-paneel (2 dec, Luka — Pulsar's diff-paneel in AXE-vorm).
+ * De zijbalk (rand-paneel). Begon op 2 dec als Pulsar's diff-paneel in
+ * AXE-vorm: een strook van 46 px aan de rechterrand die bij hover uitklapt
+ * tot Claude live + git-stand + een veld om AXE bij te sturen.
  *
- * Een strook van 46 px aan de rechterrand van het scherm met drie icoontjes;
- * hover klapte hem uit tot een paneel: wat Claude nu doet (met de stappen en
- * zijn toestemmingsvragen), de git-stand van de projectmap waarin hij werkt
- * (+N −M en ongetrackte bestanden), en een veld om AXE bij te sturen terwijl
- * het werk loopt.
+ * 3 dec (Luka: "dat ik uiteindelijk alles op de computer eigenlijk met AXE
+ * Core zou kunnen doen") is het een zijbalk geworden:
+ *  - een zoekveld dat over alles zoekt: Mac-acties, apps, tabs, managers,
+ *    klembord, recente bestanden — en bestanden op de Mac via de worker;
+ *  - secties die je zelf inricht: volgorde, verbergen, inklappen, vastzetten;
+ *  - snelle acties op de Mac, allemaal langs de risicoladder.
  *
- * De strip leest elke seconde dezelfde live-stand als de notch
- * (lees_claude_live) — geen eigen waarheid. Het bijstuur-veld praat met het
- * echte managergesprek van AXE (dezelfde weg als de notch-chat), dus het
- * antwoord landt in dat gesprek en hoeft hier niet nagemaakt te worden.
+ * Wat NIET veranderde: de Claude-stand komt uit dezelfde bron als de notch
+ * (lees_claude_live), de git-stand uit git_wijzigingen, toestemming via
+ * claude_antwoord, en bijsturen praat met het echte AXE-gesprek. Geen tweede
+ * waarheid.
+ *
+ * De regel voor alles wat iets verandert: een sectie vraagt (Verzoek), deze
+ * pagina zoekt de tool-id erbij, en `moetBevestigen` (de ladder) beslist of
+ * er eerst een kaart komt. Een vrije terminal-opdracht vraagt dus altijd.
  */
-import { useEffect, useRef, useState } from 'react';
-import { Bot, GitBranch, MessageSquare, Send } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowDown, ArrowUp, Bot, ChevronDown, Clipboard, Eye, EyeOff, LayoutGrid, Laptop, Pin,
+  Search, Send, SlidersHorizontal, Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { claudeLive, klok, leesStand, type ClaudeLive } from '@/domain/overlay/claudeLive';
-import { PANEEL_B, PANEEL_STRIP_B, gitStandTekst, leesGitStand, paneelHoogte, type GitStand } from '@/domain/overlay/randPaneel';
+import { PANEEL_B, PANEEL_STRIP_B, leesGitStand, paneelHoogte, type GitStand } from '@/domain/overlay/randPaneel';
+import {
+  MAC_ACTIES, OPEN_ITEMS, SECTIE_NAAM, macActie, SNELLE_APPS, STANDAARD_INDELING, klembordRegel, leesRecenteBestanden,
+  moetBevestigen, normaliseerIndeling, trede, verplaats, voegToeAanKlembord, wisselIngeklapt, wisselVerborgen,
+  zichtbareSecties, zoek, type Aanleiding, type Indeling, type RecentBestand, type SectieId, type ZoekItem,
+} from '@/domain/overlay/zijbalk';
+import { NAV_ITEMS } from '@/domain/navRegistry';
+import { grokManagers } from '@/domain/agents/grokManagers';
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
+import { ontwerpModus } from '@/infrastructure/supabase/ontwerpModus';
 import { bewaarManagerChat, laadManagerChat, nieuwMsg } from '@/domain/agents/managerChatOpslag';
 import { startManagerJob } from '@/presentation/store/managerJob';
 import { syncManagerDraad } from '@/infrastructure/persistence/managerDraadSync';
 import { AxeGezicht, CLAUDE_KORAAL } from '@/presentation/components/axe-core/AxeGezicht';
+import {
+  doeLokaal, doeViaWorker, kopieer, leesGeluid, leesKlembord, leesRecent, leesSchakelaars, openLink, openRoute,
+  openVenster, toonInFinder, zetVolume, type Geluid, type LokaleActie, type Schakelaars,
+} from '@/infrastructure/gateways/zijbalkMac';
+import { ClaudeSectie, KlembordSectie, MacSectie, ManagersSectie, OpenSectie, type Verzoek } from './zijbalk/ZijbalkSecties';
 import './FloatPaneel.css';
 
+const INDELING_KEY = 'axe_zijbalk_indeling';
+const KLEMBORD_KEY = 'axe_zijbalk_klembord';
+
+const SECTIE_ICOON: Record<SectieId, LucideIcon> = {
+  claude: Bot, mac: Laptop, open: LayoutGrid, agents: Users, klembord: Clipboard,
+};
+
+function laadJson<T>(key: string, terug: T): T {
+  try { const r = localStorage.getItem(key); return r ? (JSON.parse(r) as T) : terug; } catch { return terug; }
+}
+function bewaarJson(key: string, v: unknown): void {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* alleen niet onthouden */ }
+}
+
+/** Voorbeeld voor ontwerpmodus — alleen `npm run dev` + ?ontwerp=1. */
+function ontwerpLive(): ClaudeLive | null {
+  if (!ontwerpModus()) return null;
+  return {
+    sessieId: 'ontwerp', project: 'AXE-CORE-', cwd: '/Users/luka/AXE-CORE-', vraag: 'Make the sidebar do everything on the Mac',
+    nu: 'Writing the sidebar sections', vorige: 'Read FloatPaneel.tsx', soort: 'bewerken', toestand: 'bezig', seconden: 312,
+    stappen: [
+      { t: 3, wat: 'Writing ZijbalkSecties.tsx', staat: 'bezig' },
+      { t: 2, wat: 'Checked riskTiers.ts', staat: 'klaar' },
+      { t: 1, wat: 'Found the panel component', staat: 'klaar' },
+    ],
+    aantalSessies: 1, toestemming: null,
+  } as unknown as ClaudeLive;
+}
+
+/** Een bevestigingskaart: wat er gebeurt, op welke trede, en hoe het uitgevoerd wordt. */
+interface Bevestig { titel: string; regel: string; trede: string; tier: string; doe: () => Promise<string> }
+
 export default function FloatPaneel() {
-  const [open, setOpen] = useState(false);
-  const [live, setLive] = useState<ClaudeLive | null>(null);
+  const [open, setOpen] = useState(() => ontwerpModus() && new URLSearchParams(window.location.search).get('open') === '1');
+  const [indeling, setIndelingRuw] = useState<Indeling>(() => normaliseerIndeling(laadJson(INDELING_KEY, STANDAARD_INDELING)));
+  const [inrichten, setInrichten] = useState(false);
+  const [live, setLive] = useState<ClaudeLive | null>(ontwerpLive);
   const [gitRuw, setGit] = useState<GitStand | null>(null);
   const [tekst, setTekst] = useState('');
   const [note, setNote] = useState('');
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const [schakelaars, setSchakelaars] = useState<Schakelaars | null>(null);
+  const [geluid, setGeluid] = useState<Geluid | null>(null);
+  const [klembord, setKlembord] = useState<string[]>(() => laadJson<string[]>(KLEMBORD_KEY, []));
+  const [recent, setRecent] = useState<RecentBestand[]>([]);
+  const [gevonden, setGevonden] = useState<string[] | null>(null);
+  const [uitvoer, setUitvoer] = useState<string | null>(null);
+  const [bevestig, setBevestig] = useState<Bevestig | null>(null);
+  const [managerVersie, setManagerVersie] = useState(0);
   const vorigeSessie = useRef<string | null>(null);
   const bezig = useRef(false);
+  const zoekRef = useRef<HTMLInputElement>(null);
+  const rompRef = useRef<HTMLDivElement>(null);
+  const sectieRefs = useRef<Partial<Record<SectieId, HTMLElement | null>>>({});
+
+  const setIndeling = (f: (i: Indeling) => Indeling) => setIndelingRuw((i) => { const n = f(i); bewaarJson(INDELING_KEY, n); return n; });
+  const secties = zichtbareSecties(indeling);
 
   /* Het venster zelf uit- en inklappen: hover groeit de strook naar een
    * paneel, met de rechterrand als anker (die blijft dus stilstaan). */
@@ -55,6 +129,7 @@ export default function FloatPaneel() {
             y,
           ),
         );
+        if (open) await win.setFocus().catch(() => undefined);
       } catch { /* preview zonder Tauri: de CSS-fallback in de pagina volstaat */ }
     })();
   }, [open]);
@@ -104,6 +179,38 @@ export default function FloatPaneel() {
     return () => { weg = true; window.clearInterval(id); };
   }, [live?.cwd]);
 
+  /* Klembord: elke 2 s kijken, ook ingeklapt — anders mis je wat je kopieerde
+   * terwijl het paneel dicht was. Sleutels komen er nooit in (magInGeschiedenis). */
+  useEffect(() => {
+    let weg = false;
+    const tik = async () => {
+      const t = await leesKlembord();
+      if (weg || t == null) return;
+      setKlembord((l) => {
+        const n = voegToeAanKlembord(l, t);
+        if (n !== l) bewaarJson(KLEMBORD_KEY, n);
+        return n;
+      });
+    };
+    void tik();
+    const id = window.setInterval(() => { void tik(); }, 2000);
+    return () => { weg = true; window.clearInterval(id); };
+  }, []);
+
+  /* Stand van de Mac en recente bestanden: alleen als het paneel open is. */
+  useEffect(() => {
+    if (!open) return;
+    let weg = false;
+    const tik = async () => {
+      const [s, g, r] = await Promise.all([leesSchakelaars(), leesGeluid(), leesRecent()]);
+      if (weg) return;
+      setSchakelaars(s); setGeluid(g); setRecent(leesRecenteBestanden(r));
+    };
+    void tik();
+    const id = window.setInterval(() => { void tik(); }, 8000);
+    return () => { weg = true; window.clearInterval(id); };
+  }, [open]);
+
   const beantwoord = async (besluit: 'toestaan' | 'altijd' | 'weigeren') => {
     const id = live?.toestemming?.id;
     if (!id) return;
@@ -116,81 +223,342 @@ export default function FloatPaneel() {
   };
 
   /* Bijsturen = een bericht aan het echte AXE-gesprek; het antwoord lees je
-   * in de notch of op de Managers-tab. Geen tweede chat hier — dat zou een
-   * tweede waarheid worden (dezelfde les als bij de pet). */
-  const stuur = async () => {
-    const t = tekst.trim();
-    if (!t) return;
-    setTekst('');
+   * in de notch of op de Managers-tab. Geen tweede chat hier. */
+  const naarAxe = (t: string) => {
     bewaarManagerChat('axe', [...laadManagerChat('axe'), nieuwMsg('user', t)]);
     startManagerJob('axe', t);
     void syncManagerDraad(['axe']);
+  };
+  const stuur = () => {
+    const t = tekst.trim();
+    if (!t) return;
+    setTekst('');
+    naarAxe(t);
     setNote('Sent to AXE — the reply lands in the notch chat');
+  };
+
+  /** Voert uit en zegt eerlijk wat er gebeurde. */
+  const voer = async (doe: () => Promise<string>) => {
+    setNote('Working…');
+    try { setNote(await doe()); } catch (e) { setNote(`That did not work: ${(e as Error).message}`); }
+  };
+
+  const verfris = async () => {
+    const [s, g] = await Promise.all([leesSchakelaars(), leesGeluid()]);
+    setSchakelaars(s); setGeluid(g);
+  };
+
+  const worker = async (tool: string, args: Record<string, unknown>, device: boolean, klaar: string) => {
+    const r = await doeViaWorker(tool, args, device);
+    if (!r.ok) throw new Error(r.text);
+    return klaar;
+  };
+
+  /**
+   * Het ene punt waar een verzoek een uitvoering wordt. Hier staat welke
+   * tool-id erbij hoort; `moetBevestigen` (de ladder) beslist over de kaart.
+   */
+  const vraag = (v: Verzoek, aanleiding: Aanleiding = 'knop') => {
+    let tool: string | null = null;
+    let titel = '';
+    let regel = '';
+    let doe: () => Promise<string>;
+    switch (v.soort) {
+      case 'actie': {
+        const a = v.actie;
+        tool = a.tool; titel = a.label; regel = a.uitleg;
+        if (a.uitvoering === 'lokaal') {
+          doe = async () => { const r = await doeLokaal(a.id as LokaleActie, schakelaars); void verfris(); return r; };
+        } else if (a.uitvoering === 'axe') {
+          doe = async () => { naarAxe('Look at my screen right now and tell me briefly what you see.'); return 'Asked AXE — the answer lands in the notch chat'; };
+        } else {
+          doe = () => worker('app.open', { app: 'System Settings' }, true, 'System Settings opened');
+        }
+        break;
+      }
+      case 'app':
+        tool = 'app.open'; titel = `Open ${v.app}`; regel = `Opens or switches to ${v.app} on this Mac`;
+        aanleiding = v.aanleiding;
+        doe = () => worker('app.open', { app: v.app }, true, `${v.app} opened`);
+        break;
+      case 'terminal':
+        tool = 'terminal.free'; titel = 'Run in Terminal'; regel = v.opdracht;
+        doe = async () => {
+          setUitvoer('…');
+          const r = await doeViaWorker('terminal.free', { command: v.opdracht }, false);
+          setUitvoer(r.text.slice(0, 4000) || '(no output)');
+          if (!r.ok) throw new Error('the command failed — see the output');
+          return 'Command ran';
+        };
+        break;
+      case 'open': {
+        const d = v.item.doel;
+        doe = async () => {
+          if (d.soort === 'route') await openRoute(d.route);
+          else if (d.soort === 'venster') await openVenster(d.venster);
+          else await openLink(d.url);
+          return `${v.item.label} opened`;
+        };
+        break;
+      }
+      case 'manager': {
+        const naam = grokManagers().find((m) => m.id === v.id)?.name ?? v.id;
+        doe = async () => {
+          bewaarManagerChat(v.id, [...laadManagerChat(v.id), nieuwMsg('user', v.tekst)]);
+          startManagerJob(v.id, v.tekst);
+          void syncManagerDraad([v.id]);
+          setManagerVersie((x) => x + 1);
+          return `Sent to ${naam}`;
+        };
+        break;
+      }
+    }
+    if (tool && moetBevestigen(tool, aanleiding)) {
+      const t = trede(tool);
+      setBevestig({ titel, regel, trede: t.label, tier: t.tier, doe: doe! });
+      return;
+    }
+    void voer(doe!);
+  };
+
+  /* ── zoeken ── */
+  const items = useMemo<ZoekItem[]>(() => [
+    ...MAC_ACTIES.map((a) => ({ soort: 'actie' as const, id: a.id, titel: a.label, sub: a.uitleg, woorden: a.woorden })),
+    ...SNELLE_APPS.map((a) => ({ soort: 'app' as const, id: a, titel: `Open ${a}`, sub: 'App on this Mac', woorden: [a] })),
+    ...OPEN_ITEMS.map((o) => ({ soort: 'open' as const, id: o.id, titel: o.label, sub: 'Open', woorden: o.woorden })),
+    ...NAV_ITEMS.map((n) => ({ soort: 'tab' as const, id: n.path, titel: n.label, sub: `AXE tab ${n.path}`, woorden: n.keywords })),
+    ...grokManagers().map((m) => ({ soort: 'manager' as const, id: m.id, titel: m.name, sub: m.handles, woorden: [m.kort ?? '', m.role] })),
+    ...klembord.map((t) => ({ soort: 'klembord' as const, id: t, titel: klembordRegel(t, 60), sub: 'Clipboard — click to copy' })),
+    ...recent.map((b) => ({ soort: 'bestand' as const, id: b.pad, titel: b.naam, sub: b.map })),
+  ], [klembord, recent]);
+
+  const terminalModus = q.trimStart().startsWith('>');
+  const treffers = useMemo(() => (q.trim() && !terminalModus ? zoek(items, q, 9) : []), [items, q, terminalModus]);
+  /** Vaste regels onder de treffers: dit kan altijd, wat je ook typt. */
+  const extra = useMemo(() => {
+    const t = q.trim();
+    if (!t) return [] as { id: string; titel: string; sub: string }[];
+    if (terminalModus) {
+      const c = t.replace(/^>\s*/, '');
+      return c ? [{ id: 'terminal', titel: `Run “${c}”`, sub: 'Terminal · always asks first' }] : [];
+    }
+    return [
+      { id: 'vind', titel: `Find files named “${t}”`, sub: 'Spotlight on this Mac' },
+      { id: 'app', titel: `Open app “${t}”`, sub: 'Asks first — typed, not clicked' },
+      { id: 'axe', titel: `Ask AXE “${t}”`, sub: 'Lands in the AXE chat' },
+    ];
+  }, [q, terminalModus]);
+  const totaal = treffers.length + extra.length;
+
+  /* Nieuwe zoektekst = bovenaan beginnen; anders staat de beste treffer
+     buiten beeld omdat de romp nog naar beneden gescrold stond. */
+  useEffect(() => { if (rompRef.current) rompRef.current.scrollTop = 0; }, [q]);
+  useEffect(() => {
+    rompRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [sel]);
+
+  const kiesTreffer = (it: ZoekItem, aanleiding: Aanleiding) => {
+    switch (it.soort) {
+      case 'actie': { const a = macActie(it.id); if (a) vraag({ soort: 'actie', actie: a }, aanleiding); break; }
+      case 'app': vraag({ soort: 'app', app: it.id, aanleiding }); break;
+      case 'open': { const o = OPEN_ITEMS.find((x) => x.id === it.id); if (o) vraag({ soort: 'open', item: o }); break; }
+      case 'tab': void voer(async () => { await openRoute(it.id); return `${it.titel} opened in AXE`; }); break;
+      case 'manager': void voer(async () => { await openRoute('/managers'); return `${it.titel} — opened Managers`; }); break;
+      case 'klembord': void voer(async () => { await kopieer(it.id); return 'Copied'; }); break;
+      case 'bestand': void voer(async () => { await toonInFinder(it.id); return 'Shown in Finder'; }); break;
+    }
+    if (it.soort !== 'actie' && it.soort !== 'app') setQ('');
+  };
+
+  const kiesExtra = (id: string) => {
+    const t = q.trim();
+    if (id === 'terminal') { vraag({ soort: 'terminal', opdracht: t.replace(/^>\s*/, '') }); setQ(''); return; }
+    if (id === 'app') { vraag({ soort: 'app', app: t, aanleiding: 'getypt' }); return; }
+    if (id === 'axe') { naarAxe(t); setQ(''); setNote('Asked AXE — the answer lands in the notch chat'); return; }
+    if (id === 'vind') {
+      setGevonden(null);
+      void voer(async () => {
+        if (ontwerpModus()) { setGevonden(['/Users/luka/Documents/' + t + '.pdf']); return 'Design mode: sample result'; }
+        const r = await doeViaWorker('files.search', { query: t, path: '~' }, false);
+        if (!r.ok) throw new Error(r.text);
+        const paden = r.text.split('\n').filter((p) => p.startsWith('/')).slice(0, 20);
+        setGevonden(paden);
+        return paden.length ? `${paden.length} found` : 'Nothing found';
+      });
+    }
+  };
+
+  const kies = (i: number, aanleiding: Aanleiding) => {
+    if (i < treffers.length) kiesTreffer(treffers[i], aanleiding);
+    else if (extra[i - treffers.length]) kiesExtra(extra[i - treffers.length].id);
+  };
+
+  const opZoekToets = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(totaal - 1, s + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (totaal) kies(sel, 'getypt'); }
+    else if (e.key === 'Escape') { setQ(''); setGevonden(null); }
+  };
+
+  /* Een icoon in de strook: open het paneel en spring naar die sectie. */
+  const naarSectie = (s: SectieId | 'zoek') => {
+    setOpen(true);
+    window.setTimeout(() => {
+      if (s === 'zoek') { zoekRef.current?.focus(); return; }
+      if (indeling.ingeklapt.includes(s)) setIndeling((i) => wisselIngeklapt(i, s));
+      sectieRefs.current[s]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 60);
+  };
+
+  /* Niet inklappen als je bezig bent: vastgezet, een kaart open, of een veld met tekst. */
+  const magDicht = () => {
+    if (indeling.vast || bevestig || q) return false;
+    const a = document.activeElement;
+    return !(a instanceof HTMLInputElement && a.type !== 'range' && a.value);
   };
 
   const kleur = live ? (live.toestand === 'wacht' ? '#fbbf24' : live.toestand === 'klaar' ? '#4ade80' : CLAUDE_KORAAL) : 'rgba(255,255,255,0.35)';
 
+  const inhoud = (s: SectieId): ReactNode => {
+    switch (s) {
+      case 'claude': return <ClaudeSectie live={live} git={git} beantwoord={(b) => void beantwoord(b)} />;
+      case 'mac': return <MacSectie schakelaars={schakelaars} geluid={geluid} zetVolume={(v) => void voer(async () => { await zetVolume(v); void verfris(); return `Volume ${v}%`; })} vraag={vraag} uitvoer={uitvoer} />;
+      case 'open': return <OpenSectie vraag={vraag} />;
+      case 'agents': return <ManagersSectie vraag={vraag} versie={managerVersie} />;
+      case 'klembord': return (
+        <KlembordSectie
+          klembord={klembord} recent={recent}
+          kopieer={(t) => void voer(async () => { await kopieer(t); return 'Copied'; })}
+          wis={() => { setKlembord([]); bewaarJson(KLEMBORD_KEY, []); }}
+          toon={(p) => void voer(async () => { await toonInFinder(p); return 'Shown in Finder'; })}
+        />
+      );
+    }
+  };
+
   return (
     <div
       className={`axe-rp ${open ? 'axe-rp--open' : ''}`}
+      style={{ ['--rp-b' as string]: `${PANEEL_B}px` }}
       onPointerEnter={() => setOpen(true)}
-      onPointerLeave={() => setOpen(false)}
+      onPointerLeave={() => { if (magDicht()) setOpen(false); }}
     >
       {!open ? (
-        <div className="axe-rp__strip" aria-hidden>
-          <Bot size={17} style={{ color: kleur }} />
-          <GitBranch size={16} style={{ color: git && !git.leeg ? '#4ade80' : 'rgba(255,255,255,0.35)' }} />
-          <MessageSquare size={16} style={{ color: 'rgba(255,255,255,0.35)' }} />
+        <div className="axe-rp__strip">
+          <button type="button" aria-label="Search" onClick={() => naarSectie('zoek')}><Search size={16} /></button>
+          {secties.map((s) => {
+            const Icoon = SECTIE_ICOON[s];
+            return (
+              <button key={s} type="button" aria-label={SECTIE_NAAM[s]} onClick={() => naarSectie(s)}>
+                <Icoon size={16} style={s === 'claude' ? { color: kleur } : undefined} />
+              </button>
+            );
+          })}
         </div>
       ) : (
         <div className="axe-rp__paneel">
           <div className="axe-rp__kop">
-            <AxeGezicht kleur={CLAUDE_KORAAL} stemming={live ? (live.toestand === 'wacht' ? 'wacht' : live.toestand === 'klaar' ? 'klaar' : 'werkt') : 'rust'} size={22} label="Claude" levend={Boolean(live)} />
-            <b>Claude{live?.project ? ` · ${live.project}` : ''}</b>
-            {live && <span className="axe-rp__klok">{klok(live.seconden)}</span>}
+            <AxeGezicht kleur={CLAUDE_KORAAL} stemming={live ? (live.toestand === 'wacht' ? 'wacht' : live.toestand === 'klaar' ? 'klaar' : 'werkt') : 'rust'} size={22} label="AXE" levend={Boolean(live)} />
+            <b>AXE</b>
+            <span className="axe-rp__kopknoppen">
+              <button type="button" aria-pressed={inrichten} title="Arrange sections" onClick={() => setInrichten(!inrichten)}><SlidersHorizontal size={14} /></button>
+              <button type="button" aria-pressed={indeling.vast} title={indeling.vast ? 'Unpin (closes when the mouse leaves)' : 'Pin open'} onClick={() => setIndeling((i) => ({ ...i, vast: !i.vast }))}>
+                <Pin size={14} />
+              </button>
+            </span>
           </div>
 
-          {!live ? (
-            <p className="axe-rp__leeg">Claude is not working right now. Start a session and it shows up here live.</p>
-          ) : (
-            <>
-              {live.vraag && <p className="axe-rp__vraag"><b>You asked</b> {live.vraag}</p>}
-              <p className="axe-rp__nu">{live.nu}</p>
+          <label className="axe-rp__zoek">
+            <Search size={14} aria-hidden />
+            <input
+              ref={zoekRef}
+              value={q}
+              onChange={(e) => { setQ(e.target.value); setSel(0); setGevonden(null); }}
+              onKeyDown={opZoekToets}
+              placeholder="Search or do anything…  (> for Terminal)"
+              aria-label="Search everything"
+            />
+          </label>
 
-              {live.toestemming && (
-                <div className="axe-rp__toestemming">
-                  <b>Claude asks permission · {live.toestemming.tool}</b>
-                  <pre>{live.toestemming.opdracht}</pre>
-                  <div className="axe-rp__knoppen">
-                    <button type="button" onClick={() => void beantwoord('weigeren')}>Deny</button>
-                    {live.toestemming.altijdKan && <button type="button" onClick={() => void beantwoord('altijd')}>Always</button>}
-                    <button type="button" className="axe-rp__ja" onClick={() => void beantwoord('toestaan')}>Allow</button>
-                  </div>
-                </div>
-              )}
-
-              <ul className="axe-rp__stappen" aria-label="Steps">
-                {live.stappen.slice(0, 8).map((st, i) => (
-                  <li key={`${st.t}-${i}`} data-staat={st.staat}>
-                    <i aria-hidden />
-                    <span>{st.wat}</span>
+          <div className="axe-rp__romp" ref={rompRef}>
+            {q.trim() ? (
+              <ul className="axe-rp__treffers" role="listbox" aria-label="Results">
+                {treffers.map((it, i) => (
+                  <li key={`${it.soort}-${it.id}`} role="option" aria-selected={sel === i}>
+                    <button type="button" onMouseEnter={() => setSel(i)} onClick={() => kies(i, 'knop')}>
+                      <span className="axe-rp__soort">{it.soort}</span>
+                      <b>{it.titel}</b>
+                      {it.sub && <em>{it.sub}</em>}
+                    </button>
                   </li>
                 ))}
+                {extra.map((x, j) => {
+                  const i = treffers.length + j;
+                  return (
+                    <li key={x.id} role="option" aria-selected={sel === i} className="axe-rp__extra">
+                      <button type="button" onMouseEnter={() => setSel(i)} onClick={() => kies(i, 'knop')}>
+                        <b>{x.titel}</b>
+                        <em>{x.sub}</em>
+                      </button>
+                    </li>
+                  );
+                })}
+                {gevonden && (
+                  <li className="axe-rp__gevonden">
+                    {gevonden.map((p) => (
+                      <button key={p} type="button" title={p} onClick={() => void voer(async () => { await toonInFinder(p); return 'Shown in Finder'; })}>{p.replace(/^\/Users\/[^/]+/, '~')}</button>
+                    ))}
+                  </li>
+                )}
               </ul>
+            ) : (
+              secties.map((s, idx) => {
+                const dicht = indeling.ingeklapt.includes(s);
+                const Icoon = SECTIE_ICOON[s];
+                return (
+                  <section key={s} className="axe-rp__sectie" ref={(el) => { sectieRefs.current[s] = el; }} data-dicht={dicht || undefined}>
+                    <header>
+                      <button type="button" className="axe-rp__sectiekop" aria-expanded={!dicht} onClick={() => setIndeling((i) => wisselIngeklapt(i, s))}>
+                        <Icoon size={13} aria-hidden style={s === 'claude' ? { color: kleur } : undefined} />
+                        <span>{SECTIE_NAAM[s]}{s === 'claude' && live ? ` · ${live.project}` : ''}</span>
+                        {s === 'claude' && live && <em className="axe-rp__klok">{klok(live.seconden)}</em>}
+                        <ChevronDown size={13} aria-hidden className="axe-rp__chevron" />
+                      </button>
+                      {inrichten && (
+                        <span className="axe-rp__inricht">
+                          <button type="button" aria-label={`Move ${SECTIE_NAAM[s]} up`} disabled={idx === 0} onClick={() => setIndeling((i) => verplaats(i, s, -1))}><ArrowUp size={12} /></button>
+                          <button type="button" aria-label={`Move ${SECTIE_NAAM[s]} down`} disabled={idx === secties.length - 1} onClick={() => setIndeling((i) => verplaats(i, s, 1))}><ArrowDown size={12} /></button>
+                          <button type="button" aria-label={`Hide ${SECTIE_NAAM[s]}`} onClick={() => setIndeling((i) => wisselVerborgen(i, s))}><EyeOff size={12} /></button>
+                        </span>
+                      )}
+                    </header>
+                    {!dicht && <div className="axe-rp__sectieromp">{inhoud(s)}</div>}
+                  </section>
+                );
+              })
+            )}
+            {inrichten && !q.trim() && indeling.verborgen.length > 0 && (
+              <div className="axe-rp__verborgen">
+                <span>Hidden:</span>
+                {indeling.verborgen.map((s) => (
+                  <button key={s} type="button" onClick={() => setIndeling((i) => wisselVerborgen(i, s))}><Eye size={12} /> {SECTIE_NAAM[s]}</button>
+                ))}
+              </div>
+            )}
+          </div>
 
-              {git && (
-                <div className="axe-rp__git">
-                  <GitBranch size={13} aria-hidden />
-                  <span>{gitStandTekst(git)}</span>
-                </div>
-              )}
-            </>
+          {bevestig && (
+            <div className="axe-rp__toestemming axe-rp__bevestig" role="alertdialog" aria-label="Confirm">
+              <b>{bevestig.titel} <span data-tier={bevestig.tier}>{bevestig.trede}</span></b>
+              <pre>{bevestig.regel}</pre>
+              <div className="axe-rp__knoppen">
+                <button type="button" onClick={() => setBevestig(null)}>Cancel</button>
+                <button type="button" className="axe-rp__ja" onClick={() => { const d = bevestig.doe; setBevestig(null); void voer(d); }}>Run</button>
+              </div>
+            </div>
           )}
 
-          <form
-            className="axe-rp__stuur"
-            onSubmit={(e) => { e.preventDefault(); void stuur(); }}
-          >
+          <form className="axe-rp__stuur" onSubmit={(e) => { e.preventDefault(); stuur(); }}>
             <input
               value={tekst}
               onChange={(e) => setTekst(e.target.value)}

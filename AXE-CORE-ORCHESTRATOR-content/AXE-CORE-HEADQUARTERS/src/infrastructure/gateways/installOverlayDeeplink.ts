@@ -4,10 +4,14 @@
  * leest + wist het bestand via Rust en zet de HashRouter-hash.
  */
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
+import { NAV_ITEMS } from '@/domain/navRegistry';
 
 const POLL_MS = 700;
 
-const NOTCH_ROUTES = new Set(['/managers', '/northsea', '/trading']);
+/* De notch opende alleen /managers, /northsea en /trading. De zijbalk (rand-
+   paneel, 3 dec) opent elke tab uit het navregister — nog steeds een
+   allowlist: alleen paden die het register kent, nooit een vrije string. */
+const NOTCH_ROUTES = new Set(['/managers', '/northsea', '/trading', ...NAV_ITEMS.map((n) => n.path)]);
 
 export function installOverlayDeeplink(): void {
   if (!isTauriRuntime()) return;
