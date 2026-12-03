@@ -491,6 +491,30 @@ async def _vraag(sql: str) -> dict:
     return data
 
 
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_DEALS_FILTER = "where o.stage <> 'lost'\n  limit 300"
+
+
+def deal_sql(deal_id: str) -> str:
+    """Dezelfde velden als het Active Deals-tabblad, maar voor één deal, ook een
+    verloren of een die buiten de 300 valt. Alleen een echte UUID komt in de query."""
+    if not _UUID.match(deal_id or ""):
+        raise OnbekendTabblad("geen geldig deal-id")
+    basis = TAB_SQL["deals"]
+    if _DEALS_FILTER not in basis:
+        raise NorthseaFout("deals-query is veranderd; deal_sql kan hem niet hergebruiken")
+    return basis.replace(_DEALS_FILTER, f"where o.id = '{deal_id.lower()}'\n  limit 1")
+
+
+async def deal(deal_id: str) -> dict:
+    """1 dec: een link uit Wacht op jou opende alleen deals uit de actieve lijst;
+    stond de deal daar niet in, dan toonde de tab stil de eerste deal. Nu haalt de
+    app die ene deal zelf op."""
+    data = await _vraag(deal_sql(deal_id))
+    deals = data.get("deals") or []
+    return {"deal": deals[0] if deals else None}
+
+
 async def overzicht(vers: bool = False) -> dict:
     nu = time.monotonic()
     if not vers and _cache["data"] is not None and nu - _cache["t"] < CACHE_S:

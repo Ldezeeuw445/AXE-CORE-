@@ -44,3 +44,14 @@ def test_een_ontbrekende_hub_verbinding_is_een_leesbare_fout_en_geen_kale_keyerr
         asyncio.run(n._vraag("select 1"))
     assert n.VERBINDING in str(e.value)
     assert "Mac mini" in str(e.value)
+
+
+def test_deal_sql_een_deal_ook_buiten_de_actieve_lijst_en_alleen_met_uuid():
+    import pytest
+    import northsea as n
+    s = n.deal_sql("75FCAB46-0000-4000-8000-000000000001")
+    assert "o.id = '75fcab46-0000-4000-8000-000000000001'" in s
+    assert "o.stage <> 'lost'\n  limit 300" not in s
+    for slecht in ["x' or 1=1 --", "", "75fcab46", "75fcab46-0000-4000-8000-00000000000g"]:
+        with pytest.raises(n.OnbekendTabblad):
+            n.deal_sql(slecht)

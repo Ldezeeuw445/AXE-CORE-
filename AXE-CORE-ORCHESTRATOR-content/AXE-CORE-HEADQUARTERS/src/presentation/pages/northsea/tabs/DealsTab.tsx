@@ -16,7 +16,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Target } from 'lucide-react';
 import { TabRail } from '@/presentation/components/layout/useTabRail';
-import { northseaActie, type NorthseaActie } from '@/infrastructure/gateways/axeCoreApiService';
+import { northseaActie, northseaDeal, type NorthseaActie } from '@/infrastructure/gateways/axeCoreApiService';
+import { kiesDeal, moetLosOphalen } from '@/domain/northsea/tabs/gekozenDeal';
 import { isDealCode, tijdGeleden } from '@/domain/northsea/chase';
 import { geld, getal } from '@/domain/northsea/desk';
 import { alsLijst, geblokkeerdIn, past, pipelineKolom, PIPELINE_KOLOMMEN, type KolomId } from '@/domain/northsea/tabs/lijsten';
@@ -186,7 +187,20 @@ export function DealsTab({ startId, openComms }: { startId?: string | null; open
       && past(zoek, d.code, product(d), d.koper?.naam, d.leverancier?.naam, d.koper?.land, d.leverancier?.land, d.volgende)),
     [alle, filter, zoek],
   );
-  const deal = (gekozen ? alle.find(d => d.id === gekozen) : null) ?? rijen[0] ?? null;
+  /* Gelinkte deal die niet in de actieve lijst staat (bv. 'lost'): los ophalen,
+     nooit stil de eerste deal tonen. undefined = nog niet opgehaald. */
+  const [extern, setExtern] = useState<DealDetail | null | undefined>(undefined);
+  const losOphalen = moetLosOphalen(gekozen, !!data, alle);
+  useEffect(() => {
+    if (!losOphalen || !gekozen) return;
+    let weg = false;
+    setExtern(undefined);
+    northseaDeal(gekozen)
+      .then(r => { if (!weg) setExtern(r.deal ?? null); })
+      .catch(() => { if (!weg) setExtern(null); });
+    return () => { weg = true; };
+  }, [losOphalen, gekozen]);
+  const { deal, status: dealStatus } = kiesDeal(gekozen, alle, rijen, losOphalen ? extern : undefined);
   const geblokkeerd = alle.filter(d => (d.blokkade ?? '').trim()).length;
   const akkoord = alle.filter(d => d.akkoord_nodig).length;
   const openTaken = alle.reduce((s, d) => s + (d.aantallen?.taken ?? 0), 0);
@@ -270,9 +284,16 @@ export function DealsTab({ startId, openComms }: { startId?: string | null; open
         </Vlak>
 
         <Vlak vul>
-          {!deal && data && <LegeStaat titel="Select a deal" />}
+          {!deal && data && dealStatus === 'laden' && <LegeStaat titel="Loading linked deal…" />}
+          {!deal && data && dealStatus === 'niet-gevonden' && <LegeStaat titel="This deal no longer exists" />}
+          {!deal && data && (dealStatus === 'eerste' || dealStatus === 'lijst') && <LegeStaat titel="Select a deal" />}
           {deal && (
             <div className="flex flex-col gap-3 px-4 py-3">
+              {dealStatus === 'extern' && (
+                <div className="text-[12px]" style={{ color: 'var(--text-muted)' }} data-axe-doel="deal-buiten-lijst">
+                  Not in Active Deals (stage: {deal.stage ?? 'unknown'}).
+                </div>
+              )}
               <div className="flex flex-wrap items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-[20px] font-semibold" style={{ color: 'var(--text-primary)' }}>{code(deal)}</h2>

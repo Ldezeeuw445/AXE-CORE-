@@ -5773,6 +5773,17 @@ async def northsea_verstuur_concept(draft_id: str, req: NorthseaVerstuurRequest)
     return body
 
 
+@app.get("/northsea/deal/{deal_id}", dependencies=[AUTH])
+async def northsea_deal(deal_id: str):
+    """Eén deal op id, ook als hij niet in de actieve lijst staat (1 dec)."""
+    try:
+        return await _northsea.deal(deal_id)
+    except _northsea.OnbekendTabblad as e:
+        raise HTTPException(400, str(e))
+    except _northsea.NorthseaFout as e:
+        raise HTTPException(502, str(e))
+
+
 @app.get("/northsea/tab/{naam}", dependencies=[AUTH])
 async def northsea_tab(naam: str, vers: bool = False):
     """De data van één tabblad naast Live Map. De naam kiest een vaste query; zie northsea.TAB_SQL."""

@@ -1419,6 +1419,11 @@ export function northseaTab<T extends TabNaam>(naam: T, vers = false): Promise<T
   return call('GET', `/northsea/tab/${naam}${vers ? '?vers=true' : ''}`);
 }
 
+/** Eén deal op id, ook als hij niet in de actieve lijst staat (bv. 'lost'). */
+export function northseaDeal(id: string): Promise<{ deal: TabData['deals']['deals'][number] | null }> {
+  return call('GET', `/northsea/deal/${encodeURIComponent(id)}`);
+}
+
 /**
  * Eén governed NorthSea-actie (backend/axe_api/northsea_gateway.py): AXE CORE
  * als MCP-client van de NorthSea MCP, dezelfde grens als ChatGPT/Claude al
