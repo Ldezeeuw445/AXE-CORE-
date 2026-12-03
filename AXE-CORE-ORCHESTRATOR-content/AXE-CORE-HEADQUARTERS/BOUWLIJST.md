@@ -991,7 +991,14 @@ teller-van-vóór lezen omdat er nog niets in de historie staat.
       die twee). Er staat een werker ingecheckt op de iMac, dus het werkt echt.
       In de composer zit nu een knop met de stand erbij: groen of rood, en bij
       rood wat je eraan doet (`VermogensKnop.tsx`, `vermogenStand.test.ts`).
-- [ ] **4.2** Browser buiten de app — het losse venster bestaat, ongetest.
+- [~] **4.2** Browser buiten de app — het losse venster bestaat, ongetest.
+      *(3 dec: nagelopen. Knop "Open browser in separate window" in de
+      browserbalk -> `openStandaloneBrowser` -> venster `axe-browser` op de
+      gewone `/browser`-route; rechten kloppen (`axe-*` mag vensters maken).
+      Eén fout gerepareerd: het opende altijd op het meest linkse scherm, nu
+      op het scherm waar je zit. `standaloneBrowser.test.ts` (4 tests, Tauri
+      nagebootst): label, route, scherm, tweede klik = naar voren i.p.v. een
+      tweede venster. [x] pas als het in de echte app geopend is.)*
 ### 4.3 — Code-editor op het niveau van Cursor
 
 Opgesplitst op 1 dec 2026, na de code te hebben gelezen in plaats van te

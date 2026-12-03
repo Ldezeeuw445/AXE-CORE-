@@ -228,10 +228,12 @@ export async function openStandaloneNorthsea(monitorIndex = 0): Promise<void> {
   await openPageOnMonitor('maps-3d', monitorIndex);
 }
 
-export async function openStandaloneBrowser(monitorIndex = 0): Promise<void> {
+export async function openStandaloneBrowser(monitorIndex?: number): Promise<void> {
   // Standalone means a separate Tauri window, not a separate visual system.
   // Opening the normal /browser route gives it the same AXE shell, glass
   // material, dark/light mode, composer and radial navigation as everywhere else.
-  await openPageOnMonitor('browser', monitorIndex);
+  // 4.2 (3 dec): zonder index op het scherm waar je zit, niet altijd het
+  // meest linkse -- de fout die huidigeMonitorIndex() hierboven beschrijft.
+  await openPageOnMonitor('browser', monitorIndex ?? await huidigeMonitorIndex());
 }
 
