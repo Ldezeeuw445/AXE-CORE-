@@ -71,17 +71,25 @@ function demoVlag(): string | null {
  *
  * `agenten` / `goedkeuringen`: dezelfde telling als de Home-tegels, zodat het
  * podium niet een tweede "N agents" verzint.
+ *
+ * `echteBol` (3 dec): in het Home-vak blijft de echte AXE CORE-sphere staan in
+ * rust, in plaats van de glazen Three-rustscène die hem sinds 27 nov verving.
+ * Luka: "de oude, echte AXE CORE-sphere".
  */
+const GEEN_TEGELS: ReturnType<typeof usePodiumAandacht.getState>['tegels'] = [];
+
 export function SphereStage({
   status,
   bol,
   agenten = 0,
   goedkeuringen = 0,
+  echteBol = false,
 }: {
   status: CoreStatus;
   bol?: ReactNode;
   agenten?: number;
   goedkeuringen?: number;
+  echteBol?: boolean;
 }) {
   const phase = useSphereProjectionStore(s => s.phase);
   const payload = useSphereProjectionStore(s => s.payload);
@@ -150,9 +158,14 @@ export function SphereStage({
   /* Rust (26 nov): de aandachtstegels uit het dashboard. Ze wijken voor een
      antwoord of projectie en komen daarna terug. Zijn er tegels, dan is de
      losse agent-pil overbodig: de agents-tegel zegt hetzelfde. */
-  const aandacht = usePodiumAandacht(s => s.tegels);
-  const strook = usePodiumAandacht(s => s.strook);
-  const brief = usePodiumAandacht(s => s.brief);
+  /* In het Home-vak (echteBol) hebben brief, strook en aandacht hun eigen
+     vakken ernaast; hier blijven alleen wat AXE zelf laat zien en de bol. */
+  const aandachtStore = usePodiumAandacht(s => s.tegels);
+  const strookStore = usePodiumAandacht(s => s.strook);
+  const briefStore = usePodiumAandacht(s => s.brief);
+  const aandacht = echteBol ? GEEN_TEGELS : aandachtStore;
+  const strook = echteBol ? null : strookStore;
+  const brief = echteBol ? null : briefStore;
   const vast = usePodiumAandacht(s => s.vast);
   const wisselVast = usePodiumAandacht(s => s.wisselVast);
   const volgorde = usePodiumAandacht(s => s.volgorde);
@@ -234,7 +247,8 @@ export function SphereStage({
   const heeftInhoud = !!hoofd || !!uitgegroeid;
   /* Rust (27 nov): de eigen core-scène vervangt de canvas-bol zodra hij
      getekend is; praat iemand, dan komt de bol terug (die volgt de microfoon). */
-  const rust = rustScene({ heeftInhoud, spraakActief: voiceStatus !== 'idle', kracht });
+  const rustBerekend = rustScene({ heeftInhoud, spraakActief: voiceStatus !== 'idle', kracht });
+  const rust = echteBol ? { laden: false, zichtbaar: false } : rustBerekend;
   const [sceneKlaar, setSceneKlaar] = useState(false);
   /* Een 3D-scène is zelf het beeld: de canvas-bol erachter staakt in het
      3D-toneel door de bovenkant van de kaart heen (gezien 1 dec, stippenkoepel

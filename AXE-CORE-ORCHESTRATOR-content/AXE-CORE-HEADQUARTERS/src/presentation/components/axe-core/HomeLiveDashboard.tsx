@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Bell, Search, Sparkles } from 'lucide-react';
+import { Bell, LayoutGrid, RotateCcw, Search, Sparkles } from 'lucide-react';
 import { GoedkeuringActie } from '@/presentation/components/axe-core/GoedkeuringActie';
 import { homeLiveStand, type LiveTaak } from '@/domain/homeLive';
 import { taakActieLabel, taakFoutVan, type TaakActie } from '@/domain/taken/taakFout';
@@ -11,7 +11,7 @@ import {
   northseaOverzicht, retryDurableTask, usageCreditsSnapshot, type LedgerEntry, type LedgerTotal, type LockscreenSnapshot,
 } from '@/infrastructure/gateways/axeCoreApiService';
 import { beslisAgentOk } from '@/application/approvals/beslisAgentOk';
-import { groepeerAbonnementen, stoelSleutel, type CodingSeat } from '@/domain/codingSeats';
+import { accountMachines, accountVolgorde, groepeerAbonnementen, kimiZonderPlan, stoelSleutel, type AbonnementGroep, type CodingSeat } from '@/domain/codingSeats';
 import { haalWachtOpJou } from '@/application/approvals/wachtOpJou';
 import { getSupabase } from '@/infrastructure/supabase/supabaseClient';
 import { laadDevices } from '@/infrastructure/gateways/axeDeviceService';
@@ -47,6 +47,9 @@ import { ochtendBrief } from '@/domain/sphere/ochtendBrief';
 import { wachtLijsten } from '@/domain/approvals/wachtLijsten';
 import { kernTegelToon, systeemTegelToon } from '@/domain/homeKernToon';
 import { usePodiumAandacht } from '@/presentation/store/podiumAandachtStore';
+import { HomeRaster, useHomeIndeling } from '@/presentation/components/axe-core/home/HomeRaster';
+import { RealityStudio } from '@/presentation/components/axe-core/home/RealityStudio';
+import { moduleTitel, type HomeModuleId } from '@/domain/home/homeIndeling';
 import './homeLive.css';
 import './homeCommandCenter.css';
 
@@ -310,7 +313,8 @@ async function telVandaag(): Promise<{ klaar: number | null; mislukt: number | n
   return { klaar: k.count ?? null, mislukt: m.count ?? null };
 }
 
-async function laadStoelen(): Promise<CodingSeat[]> {
+/** Alle hartslagrijen; de stoelen en de abonnementen worden er bij het tekenen uit gehaald. */
+async function laadStoelRijen(): Promise<CodingSeat[]> {
   const r = await codingSeatsHeartbeat();
   const rijen: CodingSeat[] = (r.seats ?? []).map((s) => {
     const sid = stoelSleutel(s);
@@ -326,11 +330,26 @@ async function laadStoelen(): Promise<CodingSeat[]> {
       last_seen_at: s.last_seen_at, config_exists: s.config_exists,
     };
   });
-  // Vaste accounts zonder login tellen mee als niet klaar (1 dec): anders zei
-  // Home "5/5 ready" terwijl Claude 4, Cursor 2 en de VPS-stoelen ontbraken.
+  return rijen;
+}
+
+/** Vaste accounts zonder login tellen mee als niet klaar (1 dec): anders zei
+    Home "5/5 ready" terwijl Claude 4, Cursor 2 en de VPS-stoelen ontbraken. */
+function stoelenUit(rijen: CodingSeat[]): CodingSeat[] {
   const g = groepeerAbonnementen(rijen);
   return [...g.kaarten, ...g.uitgelogd].map((x) => x.stoel);
 }
+
+/** Wat Home over een abonnement zegt: zelfde volgorde en woorden als Settings › Accounts, kort. */
+function aboStand(g: AbonnementGroep): { tekst: string; toon: Toon } {
+  if (g.loginOp) return { tekst: /same account/i.test(g.reden || '') ? 'Same account' : 'Needs login', toon: 'fout' };
+  if (kimiZonderPlan(g.stoel)) return { tekst: 'Needs plan', toon: 'let-op' };
+  if (g.stoel.rate_limited) return { tekst: 'Limited', toon: 'let-op' };
+  if (g.stoel.logged_in === true && g.bruikbaarOp.length) return { tekst: g.stoel.current_task ? 'Running' : 'Ready', toon: 'ok' };
+  if (g.stoel.logged_in === false) return { tekst: 'Logged out', toon: 'fout' };
+  return { tekst: 'Unknown', toon: 'uit' };
+}
+
 
 async function laadVandaagTijdlijn() {
   const nu = new Date();
@@ -434,7 +453,7 @@ function useKlok(): Date {
  * dan agents, vandaag, limieten en de monitor. Elke kaarttitel opent de tab.
  * Alleen echte data; waar niets gemeten is staat dat er eerlijk.
  */
-export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: HomeBouw } = {}) {
+export function HomeLiveDashboard({ kern, bouw, sphere }: { kern?: HomeKern; bouw?: HomeBouw; sphere?: ReactNode } = {}) {
   useDashModus('home');
   const navigate = useNavigate();
   const nu = useKlok();
@@ -446,7 +465,12 @@ export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: Home
   const setPalette = useUIStore((s) => s.setCommandPaletteOpen);
   const { notifications, unreadCount } = useNotifications();
 
-  const stoelen = usePoll(laadStoelen, 30_000).data ?? [];
+  const stoelRijen = usePoll(laadStoelRijen, 30_000);
+  const stoelen = stoelenUit(stoelRijen.data ?? []);
+  const abonnementen = accountVolgorde(groepeerAbonnementen(stoelRijen.data ?? []))
+    .filter((g) => !(!g.vast && ['opencode', 'kilo', 'agy'].includes(g.stoel.id)));
+  const inricht = useHomeIndeling();
+  const [bewerk, setBewerk] = useState(false);
   const wachtPoll = usePoll(haalWachtOpJou, 60_000);
   const elders = wachtPoll.data ? wachtPoll.data.items.filter((i) => i.bron !== 'axe').length : 0;
   const geheugen = usePoll(telGeheugen, 300_000);
@@ -639,6 +663,7 @@ export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: Home
     } finally { setMcpTestBezig(false); }
   };
 
+  /* ── De vakken. Elk vak is één kaart; het raster bepaalt waar en hoe groot. ── */
   const appsKaart = (
     <DashKaart titel={<Kop tekst="Apps health" onKlik={() => navigate('/apps')} />} telling={appsMis || undefined}
       className={`axe-hcc-kaart axe-hcc-kaart--apps${appsMis ? ' is-aandacht' : ''}`} vrij
@@ -650,8 +675,498 @@ export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: Home
     </DashKaart>
   );
 
+  /* Trading OS krijgt een eigen vak (Kimi's ontwerp); Trading accounts houdt AXE Algo en de gedeelde brokerhub. */
+  const tosGroep = accGroepen.find((g) => g.id === 'trading_os') ?? null;
+  const tosApp = apps.find((a) => a.id === 'trading_os') ?? null;
+
+  /* Autonome laag: de echte cron-schema's per app, aan/uit en wat faalt. Omzetten gebeurt in Cron, niet hier. */
+  const autonoom = (() => {
+    const per = new Map<string, { aan: number; uit: number; fout: number }>();
+    for (const sch of schemas.data ?? []) {
+      const app = appMeta(appVanRegel(sch.app ?? '')).label;
+      const r = per.get(app) ?? { aan: 0, uit: 0, fout: 0 };
+      if (sch.enabled) r.aan += 1; else r.uit += 1;
+      if (sch.enabled && (sch.consecutive_failures ?? 0) > 0) r.fout += 1;
+      per.set(app, r);
+    }
+    return [...per.entries()].sort((a, b) => b[1].aan - a[1].aan);
+  })();
+
+  const lijstRij = (r: { id: string; kop: string; sub?: string; stand?: string; toon: Toon; route?: string }) => (
+    <button key={r.id} type="button" className="axe-home-rij" data-toon={r.toon} title={r.sub ? `${r.kop} — ${r.sub}` : r.kop}
+      onClick={() => r.route && navigate(r.route)}>
+      <Stip toon={r.toon} />
+      <span className="axe-home-rij-tekst">
+        <span className="axe-home-rij-kop">{r.kop}</span>
+        {r.sub && <span className="axe-home-rij-sub">{r.sub}</span>}
+      </span>
+      {r.stand && <span className="axe-home-rij-stand">{r.stand}</span>}
+    </button>
+  );
+  const aandachtToon = (t: 'fout' | 'let-op' | 'info'): Toon => (t === 'info' ? 'ok' : t);
+
+  const vakken: Partial<Record<HomeModuleId, ReactNode>> = {
+    kpis: (
+      <div className="axe-hcc-kpis" data-axe-hcc-kpis>
+        <Kpi label="Tasks · 24h" waarde={som(klaarUren) ?? '–'} toon={klaarUren ? 'ok' : 'uit'} spark={klaarUren ?? undefined}
+          regel={klaarUren ? 'done, per hour' : taken24.fout ? 'Tasks did not answer' : 'Counting…'} onKlik={() => navigate('/tasks')} />
+        <Kpi label="Failures · 24h" waarde={som(foutUren) ?? '–'} toon={!foutUren ? 'uit' : som(foutUren) ? 'fout' : 'ok'} spark={foutUren ?? undefined}
+          regel={ledgerFout == null ? 'failed tasks, per hour' : `tasks · ${ledgerFout} failed runs in the ledger`} onKlik={() => navigate('/ledger')} />
+        <Kpi label="AI sessions today" waarde={credits.data?.spread.paid_today ?? '–'}
+          toon={!credits.data ? 'uit' : credits.data.spread.even ? 'ok' : 'let-op'}
+          regel={!credits.data ? (credits.fout ? 'Usage did not answer' : 'Loading usage…') : credits.data.spread.even ? 'paid seats, spread evenly' : 'paid seats, spread unevenly'}
+          onKlik={() => navigate('/settings')} />
+        <Kpi label="App budgets" waarde={credits.data ? `${credits.data.apps_met}/${credits.data.apps_total}` : '–'}
+          toon={!credits.data ? 'uit' : credits.data.apps.some((a) => a.stand === 'over') ? 'let-op' : 'ok'}
+          regel={credits.data ? `on budget · ${credits.data.apps.filter((a) => a.stand === 'over').length} over, ${credits.data.apps.filter((a) => a.stand === 'under').length} under` : 'No budget data yet'}
+          onKlik={() => navigate('/settings')} />
+        <Kpi label="Tightest AI limit" waarde={krapst ? `${krapst.pct}%` : '–'} toon={krapst ? krapst.toon : 'uit'}
+          regel={krapst ? `${krapst.naam} · ${krapst.regel}` : verbruik.fout ? 'Limits did not answer' : 'No limit measured yet'} onKlik={() => navigate('/settings')} />
+        <Kpi label="Trading P&L" waarde={pnl && pnl.length ? geld(pnl[pnl.length - 1]) : '–'}
+          toon={!pnl || !pnl.length ? 'uit' : pnl[pnl.length - 1] >= 0 ? 'ok' : 'fout'} spark={pnl && pnl.length > 1 ? pnl : undefined}
+          regel={!pnl ? 'Loading trades…' : pnl.length ? `closed trades (${pnl.length}), cumulative` : 'No closed trades yet, so no curve'}
+          onKlik={() => navigate('/trading')} />
+      </div>
+    ),
+
+    kern: (
+      <DashKaart titel={<Kop tekst="Core overview" onKlik={() => navigate('/status')} />} className="axe-hcc-kaart axe-hcc-kaart--kern" vrij>
+        <div className="axe-hcc-kernlijst" data-axe-hcc-kernlijst>
+          <KernTegel label="AI core" waarde={kern?.label ?? '–'} toon={kernToon} spark={runUren}
+            regel={`${coreProvider ? `Answering via ${coreProvider}` : 'No provider reported yet'} · cron runs per hour`}
+            fix={{ soort: 'open', route: '/status', uitleg: 'Open Status to see what the core reports.' }} onKlik={() => navigate('/status')} />
+          <KernTegel label="Memory" waarde={geheugen.data != null ? geheugen.data.toLocaleString('en-GB') : '–'} toon={geheugen.data != null ? 'ok' : geheugen.fout ? 'let-op' : 'uit'}
+            spark={geheugenUren} regel={geheugen.data != null ? `memories · +${som(geheugenUren) ?? 0} in 24h` : 'Count not available'}
+            fix={{ soort: 'open', route: '/memory', uitleg: 'Open Memory.' }} onKlik={() => navigate('/memory')} />
+          <KernTegel label="Voice" waarde={stemLabel} toon={voiceStatus === 'idle' ? 'ok' : 'let-op'}
+            regel={voiceStatus === 'idle' ? 'Say "Hey AXE" or tap the mic' : 'Voice session active'} onKlik={() => navigate('/settings')} />
+          <KernTegel label="Agents" waarde={stand.werkend} toon={agentToon} spark={klaarUren}
+            regel={stand.namen.length ? `running: ${stand.namen.slice(0, 3).join(', ')}` : 'None running · tasks done per hour'}
+            fix={agentFix} onKlik={() => navigate('/managers')} />
+          <KernTegel label="LLMs" waarde={llm ? `${llm.verbonden}/${llm.ingesteld}` : '–'} toon={llmToon}
+            grafiek={provTegels.length ? <TonenBalk tonen={provTegels.map((p) => p.toon)} /> : undefined}
+            regel={llm ? `answering · ${llm.ingesteld} with a key` : 'No provider check yet'}
+            fix={{ soort: 'open', route: '/settings', uitleg: 'Open Settings › keys and providers.' }} onKlik={() => navigate('/settings')} />
+          <KernTegel label="System" waarde={runs ? (runTotaal ? `${(Math.floor(((runTotaal - runFouten) / runTotaal) * 1000) / 10).toFixed(1)}%` : '–') : vandaag?.klaar ?? '–'} toon={systeemToon}
+            spark={runFouten ? runFoutUren : runUren} sparkToon={runFouten ? 'fout' : 'ok'}
+            regel={runs ? `${(runTotaal - runFouten).toLocaleString('en-GB')} of ${runTotaal.toLocaleString('en-GB')} cron runs ok · 24h · ${runFouten} failed${runBron}` : vandaag?.mislukt == null ? 'Counting…' : `tasks done today · ${vandaag.mislukt} failed`}
+            fix={{ soort: 'open', route: '/ledger', uitleg: 'Open the ledger with the failed runs.' }} onKlik={() => navigate('/ledger')} />
+        </div>
+      </DashKaart>
+    ),
+
+    diensten: (
+      <DashKaart titel={<Kop tekst="Services & devices" onKlik={() => navigate('/devices')} />} telling={toestellen.length + diensten.length || undefined} className="axe-hcc-kaart axe-hcc-kaart--diensten" vrij>
+        <div className="axe-hcc-dienstlijst" data-axe-hcc-diensten>
+          {toestellen.map((d) => {
+            const aan = isOnline(d.last_seen);
+            return (
+              <button type="button" key={`d:${d.device_id}`} className="axe-hcc-dienst" data-toon={aan ? 'ok' : 'uit'}
+                title={`${d.device_name}: ${aan ? 'online' : 'offline'}`} onClick={() => navigate('/devices')}>
+                <Stip toon={aan ? 'ok' : 'uit'} />
+                <span className="axe-hcc-dienst-naam">{d.device_name}{d.ditToestel ? ' (this one)' : ''}</span>
+                <span className="axe-hcc-dienst-stand">{aan ? 'online' : 'offline'}</span>
+              </button>
+            );
+          })}
+          {diensten.map((sv) => (
+            <button type="button" key={`s:${sv.id}`} className="axe-hcc-dienst" data-toon={sv.ok == null ? 'uit' : sv.ok ? 'ok' : 'fout'}
+              title={`${sv.name}: ${sv.ok == null ? 'unknown' : sv.ok ? 'online' : 'down'}${sv.detail ? ` · ${sv.detail}` : ''}`} onClick={() => navigate('/apps')}>
+              <Stip toon={sv.ok == null ? 'uit' : sv.ok ? 'ok' : 'fout'} />
+              <span className="axe-hcc-dienst-naam">{sv.name}</span>
+              <span className="axe-hcc-dienst-stand">{sv.ok == null ? 'unknown' : sv.ok ? 'online' : 'down'}</span>
+            </button>
+          ))}
+          {stoelen.length > 0 && (
+            <button type="button" className="axe-hcc-dienst" data-toon={stoelenKlaar ? 'ok' : 'fout'}
+              title={`Coding seats: ${stoelenKlaar}/${stoelen.length} ready`} onClick={() => navigate('/settings')}>
+              <Stip toon={stoelenKlaar ? 'ok' : 'fout'} />
+              <span className="axe-hcc-dienst-naam">Seats {stoelenKlaar}/{stoelen.length}</span>
+              <span className="axe-hcc-dienst-stand">{stoelenKlaar}/{stoelen.length} ready</span>
+            </button>
+          )}
+          {!toestellen.length && !diensten.length && !stoelen.length && (
+            <DashLeeg>{devices.fout || snapshot.fout ? 'Services did not answer.' : 'Checking devices and services…'}</DashLeeg>
+          )}
+        </div>
+      </DashKaart>
+    ),
+
+    needs: (
+      <DashKaart titel={<Kop tekst="Needs you" onKlik={() => navigate('/wacht')} />} telling={okTal || undefined} className={`axe-hcc-kaart axe-hcc-kaart--ok${okTal ? ' is-aandacht' : ''}`}>
+        <div data-axe-home-ok>
+          {stand.goedkeuringen.length === 0 && !elders && <DashLeeg>Nothing is waiting on you.</DashLeeg>}
+          {elders > 0 && (
+            <button type="button" className="axe-home-live-actie" data-axe-home-wacht
+              style={{ color: 'var(--warn)', textAlign: 'left' }} onClick={() => navigate('/wacht')}>
+              {elders} NorthSea {elders === 1 ? 'item is' : 'items are'} waiting · open Waiting on you
+            </button>
+          )}
+          {/* Luka tikt zelf: niets wordt hier automatisch goedgekeurd. */}
+          <GoedkeuringActie
+            compact
+            rijen={stand.goedkeuringen}
+            onVraag={(rij) => { if (rij.agentId) navigate(`/managers?open=${encodeURIComponent(rij.agentId)}`); }}
+            onBeslis={(rij, akkoord) => { void beslisAgentOk({ akkoord, rij }).then(verversServerAgents); }}
+          />
+        </div>
+      </DashKaart>
+    ),
+
+    sphere: (
+      <div className="axe-home-3d axe-home-3d--core" data-axe-home-core>
+        <div className="axe-home-3d-lijf">{sphere}</div>
+        <header className="axe-home-3d-kop">
+          <span className="axe-home-3d-titel">AXE Core</span>
+          <span className="axe-home-3d-sub">{kern?.label ?? 'Checking'}{stand.werkend ? ` · ${stand.werkend} agents working` : ''}</span>
+          <span className="axe-home-3d-vul" />
+          <button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/status')}>Status</button>
+        </header>
+      </div>
+    ),
+
+    reality: <RealityStudio />,
+
+    brief: (
+      <DashKaart titel={<Kop tekst="Morning brief" onKlik={() => navigate('/brief')} />} className="axe-hcc-kaart" vrij
+        actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/brief')}>Briefing</button>}>
+        <div className="axe-home-lijst" data-axe-home-brief>
+          {!vakBrief && <DashLeeg>Nothing to brief yet: no agenda, open asks or alerts today.</DashLeeg>}
+          {vakBrief?.regels.map((r) => lijstRij({ id: r.id, kop: r.kop, sub: r.regel, toon: aandachtToon(r.toon), route: r.route }))}
+        </div>
+      </DashKaart>
+    ),
+
+    acties: (
+      <DashKaart titel={<Kop tekst="Next best actions" onKlik={() => navigate('/wacht')} />} telling={vakTegels.length || undefined} className="axe-hcc-kaart" vrij>
+        <div className="axe-home-lijst" data-axe-home-acties>
+          {vakTegels.length === 0 && <DashLeeg>Nothing needs attention right now.</DashLeeg>}
+          {vakTegels.map((t) => lijstRij({ id: t.id, kop: t.titel, sub: t.regel, toon: aandachtToon(t.toon), route: t.route, stand: 'Open' }))}
+        </div>
+      </DashKaart>
+    ),
+
+    feed: (
+      <DashKaart titel={<Kop tekst="Live feed" onKlik={() => navigate('/notifications')} />} telling={feed.length || undefined} className="axe-hcc-kaart axe-hcc-kaart--feed" vrij
+        actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/ledger')}>Ledger</button>}>
+        <div className="axe-hcc-feed" data-axe-hcc-feed>
+          {feed.length === 0 && <DashLeeg>No events in the last 24 hours.</DashLeeg>}
+          {feed.map((r) => {
+            const taak = recentOp.get(r.id);
+            return (
+              <button key={r.id} type="button" className="axe-hcc-feedrij" data-soort={r.soort} title={`${r.titel} — ${r.sub}`} onClick={() => navigate(r.route)}>
+                <i className="axe-hcc-feed-streep" aria-hidden="true" />
+                <span className="axe-hcc-feed-tekst">
+                  <span className="axe-hcc-feed-kop">{r.titel}</span>
+                  {r.sub && <span className="axe-hcc-feed-sub">{r.sub}</span>}
+                </span>
+                {taak ? <Actie actie={recentActie(taak)} taskId={taak.taskId} /> : null}
+                <span className="axe-hcc-feed-tijd">{geledenTekst(r.at, nu.getTime())}</span>
+              </button>
+            );
+          })}
+        </div>
+      </DashKaart>
+    ),
+
+    systeem: (
+      <DashKaart titel={<Kop tekst="System status" onKlik={() => navigate('/status')} />}
+        className={`axe-hcc-kaart axe-hcc-kaart--status${systeemRegels.some((r) => r.toon === 'fout') ? ' is-aandacht' : ''}`} vrij>
+        <StatusLijst regels={systeemRegels} onKlik={(r) => navigate(r.id === 'meldingen' ? '/notifications' : r.id === 'build' ? '/apps' : '/settings')}
+          leeg="Checking…" />
+      </DashKaart>
+    ),
+
+    llm: (
+      <DashKaart titel={<Kop tekst="LLM providers" onKlik={() => navigate('/settings')} />} telling={provTegels.length || undefined} className="axe-hcc-kaart" vrij>
+        <div className="axe-hcc-providers" data-axe-hcc-providers>
+          {provTegels.length === 0 && <DashLeeg>No provider check yet.</DashLeeg>}
+          {provTegels.map((p) => (
+            <button type="button" key={p.id} className="axe-hcc-provider" onClick={() => navigate('/settings')} data-toon={p.toon} title={`${p.naam}: ${p.regel}`}>
+              <Stip toon={p.toon} />
+              <span className="axe-hcc-provider-tekst">
+                <span className="axe-hcc-provider-naam">{p.naam}</span>
+                <span className="axe-hcc-provider-regel">{p.regel}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </DashKaart>
+    ),
+
+    apps: appsKaart,
+
+    agents: (
+      <DashKaart titel={<Kop tekst="Agents" onKlik={() => navigate('/managers')} />} telling={stand.werkend || undefined} className="axe-hcc-kaart" vrij
+        actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/managers')}>All</button>}>
+        <div className="axe-hcc-agents" data-axe-hcc-agents>
+          {agentTegels.map(({ agent, job }) => {
+            const srv = server.agents[agent.id]
+              ?? Object.entries(MANAGER_VAN_DAX_BOT).filter(([, m]) => m === agent.id).map(([bot]) => server.agents[bot]).find(Boolean);
+            const st = job ? STAND[job.state] : srv ? serverStand(srv) : null;
+            const label = st?.label || 'idle';
+            const kleur = st?.kleur || 'var(--text-muted)';
+            return (
+              <button key={agent.id} type="button" className="axe-hcc-agent" data-axe-agent={agent.id}
+                onClick={() => navigate(`/managers?open=${encodeURIComponent(agent.id)}`)}>
+                <ManagerAvatar agent={agent} size={20} />
+                <span className="axe-hcc-agent-tekst">
+                  <span className="axe-hcc-agent-naam">{agent.kort ?? agent.name}</span>
+                  <span className="axe-hcc-agent-stand" style={{ color: kleur }}>{label}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </DashKaart>
+    ),
+
+    vandaag: (
+      <DashKaart titel={<Kop tekst="Today" onKlik={() => navigate('/calendar')} />} telling={tijdItems.length + (dag.herhalend?.jobs ?? 0) || undefined} className="axe-hcc-kaart" vrij
+        actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/calendar')}>Calendar</button>}>
+        <div className="axe-hcc-tijdlijn" data-axe-hcc-tijdlijn>
+          {dag.herhalend && (
+            <div className="axe-hcc-tijd axe-hcc-tijd--herhaal" data-axe-hcc-herhaal title="Crons that run several times today, counted together">
+              <span className="axe-hcc-tijd-uur font-mono-data">↻</span>
+              <i className="axe-hcc-tijd-punt" aria-hidden="true" />
+              <span className="axe-hcc-tijd-titel">{dag.herhalend.regel}</span>
+            </div>
+          )}
+          {tijdItems.length === 0 && !dag.herhalend && (
+            <DashLeeg>{tijdlijn.fout ? 'Schedule did not answer.' : tijdlijn.data ? 'Nothing else planned today.' : 'Loading today…'}</DashLeeg>
+          )}
+          {tijdItems.map((i) => (
+            <div key={i.id} className="axe-hcc-tijd">
+              <span className="axe-hcc-tijd-uur font-mono-data">{i.tijd}</span>
+              <i className="axe-hcc-tijd-punt" style={{ background: i.kleur }} aria-hidden="true" />
+              <span className="axe-hcc-tijd-titel">{i.titel}</span>
+            </div>
+          ))}
+        </div>
+      </DashKaart>
+    ),
+
+    limieten: (
+      <DashKaart titel={<Kop tekst="AI limits" onKlik={() => navigate('/settings')} />} telling={limieten.filter((l) => l.pct != null).length || undefined} className="axe-hcc-kaart" vrij
+        actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/settings')}>Usage</button>}>
+        <div className="axe-hcc-limieten" data-axe-hcc-limieten>
+          {limieten.length === 0 && (
+            <DashLeeg>{verbruik.fout && credits.fout ? 'Usage & Credits did not answer.' : verbruik.data || credits.data ? 'No subscriptions measured.' : 'Loading limits…'}</DashLeeg>
+          )}
+          {limieten.map((l) => (
+            <div key={l.id} className="axe-hcc-limiet" data-toon={l.toon} title={`${l.naam}: ${l.regel}`}>
+              <span className="axe-hcc-limiet-naam"><Stip toon={l.toon} />{l.naam}</span>
+              {l.pct != null
+                ? <span className="axe-hcc-limiet-balk"><i style={{ width: `${Math.max(2, Math.min(100, l.pct))}%` }} /></span>
+                : <span className="axe-hcc-limiet-balk axe-hcc-limiet-balk--leeg" />}
+              <span className="axe-hcc-limiet-regel">{l.pct != null ? `${l.pct}%` : ''}</span>
+              <span className="axe-hcc-limiet-sub">{l.regel}</span>
+            </div>
+          ))}
+        </div>
+      </DashKaart>
+    ),
+
+    connectors: (
+      <DashKaart titel={<Kop tekst="Connectors" onKlik={() => navigate('/mcp')} />} telling={con.totaal || undefined}
+        className={`axe-hcc-kaart axe-hcc-kaart--status${con.regels.some((r) => r.toon === 'fout') ? ' is-aandacht' : ''}`} vrij
+        actie={<button type="button" className="axe-hcc-kopknop" disabled={mcpTestBezig || !con.klaar} onClick={() => { void testMcp(); }}
+          title="Probe each ready MCP server once (read-only test call)">{mcpTestBezig ? 'Testing…' : con.getest ? `${con.werkt}/${con.klaar} work` : 'Test'}</button>}>
+        <div className="axe-hcc-statuskop">
+          <span><Stip toon={mcpDienst ? (mcpDienst.ok ? 'ok' : 'fout') : 'uit'} /> MCP hub {mcpDienst ? (mcpDienst.ok ? 'online' : 'down') : 'not reported'}</span>
+          <span>{con.klaar}/{con.totaal} ready{con.getest ? ` · ${con.werkt} work` : ' · not tested'}</span>
+        </div>
+        <StatusLijst regels={con.regels} onKlik={() => navigate('/mcp')}
+          leeg={mcp.fout ? 'MCP hub did not answer.' : mcp.data ? 'No MCP servers set up.' : 'Reading the MCP hub…'} />
+      </DashKaart>
+    ),
+
+    accounts: (
+      <DashKaart titel={<Kop tekst="Trading accounts" onKlik={() => navigate('/trading')} />} telling={accGroepen.filter((g) => g.id !== 'trading_os').reduce((n, g) => n + g.regels.filter((r) => r.toon !== 'stil').length, 0) || undefined}
+        className={`axe-hcc-kaart axe-hcc-kaart--status${acc.gestopt ? ' is-aandacht' : ''}`} vrij>
+        <div className="axe-hcc-statuskop">
+          <span>{acc.aan} on · {acc.regels.length - acc.aan} off</span>
+          <span>{acc.gestopt ? `${acc.gestopt} breaker tripped` : accounts.data ? 'no breaker tripped' : ''}</span>
+        </div>
+        <div className="axe-home-lijst">
+          {accGroepen.filter((g) => g.id !== 'trading_os').map((g) => (
+            <div key={g.id} className="axe-hcc-accountgroep" data-axe-accountgroep={g.id}>
+              <div className="axe-hcc-accountgroep-kop">{g.titel}</div>
+              <StatusLijst regels={g.regels} onKlik={() => navigate(g.id === 'companion' ? '/companion' : '/trading')}
+                leeg={g.id === 'axe_core' && accounts.fout ? 'Accounts did not load.' : g.leeg} />
+            </div>
+          ))}
+        </div>
+      </DashKaart>
+    ),
+
+    mail: (
+      <DashKaart titel={<Kop tekst="Mail" onKlik={() => navigate('/northsea')} />} telling={mail.regels.filter((r) => r.toon !== 'ok' && r.toon !== 'stil').length || undefined}
+        className={`axe-hcc-kaart axe-hcc-kaart--status${mail.toon === 'fout' ? ' is-aandacht' : ''}`} vrij>
+        <StatusLijst regels={[{ id: 'inbox', naam: 'Personal inbox', toon: 'uit', regel: 'not connected' }, ...mail.regels]}
+          onKlik={(r) => navigate(r.id === 'wacht' ? '/wacht' : r.id === 'inbox' ? '/settings' : '/northsea')}
+          leeg={northsea.fout ? 'NorthSea mail did not answer.' : 'Reading NorthSea mail…'} />
+        <p className="axe-hcc-statusnoot">Not connected: No inbox is connected to AXE Core, so unread and needs-reply are not measured. These are NorthSea's mail queues.</p>
+      </DashKaart>
+    ),
+
+    tradingos: (
+      <DashKaart titel={<Kop tekst="Trading OS" onKlik={() => navigate('/trading')} />} className="axe-hcc-kaart axe-hcc-kaart--status" vrij>
+        <div className="axe-home-lijst">
+          {tosApp && lijstRij({ id: 'tos-app', kop: `App · ${tosApp.stand}`, sub: tosApp.kpiUitleg, stand: tosApp.kpi, toon: tosApp.toon, route: tosApp.route })}
+          {tosGroep?.regels.map((r) => lijstRij({ id: r.id, kop: r.naam, stand: r.regel, toon: r.toon, route: '/trading' }))}
+          {tosGroep && !tosGroep.regels.length && <DashLeeg>{accountsPerApp.fout ? 'Trading OS did not answer.' : tosGroep.leeg}</DashLeeg>}
+        </div>
+      </DashKaart>
+    ),
+
+    monitor: (
+      <DashKaart titel={<Kop tekst="System monitor" onKlik={() => navigate('/status')} />} className="axe-hcc-kaart" vrij>
+        <div className="axe-hcc-monitor-vak">
+          <div className="axe-hcc-monitor" data-axe-hcc-monitor data-kolommen={machines.length > 2 ? 2 : 1}
+            style={{ ['--rijen' as string]: monitorRijen(machines.length), ['--rijen-smal' as string]: Math.max(1, machines.length) }}>
+            {machines.length === 0 && (
+              <DashLeeg>{snapshot.fout ? 'No live metrics: the VPS snapshot did not answer.' : 'Waiting for the first measurement…'}</DashLeeg>
+            )}
+            {machines.map((m) => {
+              const bron = machineBronRegel(m);
+              return (
+                <div key={m.id} className="axe-hcc-machine" data-stale={m.stale || (bron || '').includes('stale') || undefined} title={bron || undefined}>
+                  <span className="axe-hcc-machine-meta">
+                    <span className="axe-hcc-machine-naam"><Stip toon={m.online ? 'ok' : 'uit'} />{m.name}</span>
+                    {bron && <span className="axe-hcc-machine-bron">{bron}</span>}
+                  </span>
+                  <div className="axe-hcc-ringen">
+                    <Ring pct={ringWaarde(m.cpu)} label="CPU" />
+                    <Ring pct={ringWaarde(m.mem)} label="RAM" />
+                    <Ring pct={ringWaarde(m.disk)} label="Disk" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </DashKaart>
+    ),
+
+    ecosysteem: (
+      <DashKaart titel={<Kop tekst="Your ecosystem" onKlik={() => navigate('/apps')} />} telling={apps.length + 1} className="axe-hcc-kaart" vrij>
+        <div className="axe-home-lijst" data-axe-home-ecosysteem>
+          {apps.map((a) => (
+            <button key={a.id} type="button" className="axe-home-rij" data-toon={a.toon} onClick={() => navigate(a.route)} title={a.kpiUitleg}>
+              <Stip toon={a.toon} />
+              <span className="axe-home-rij-tekst"><span className="axe-home-rij-kop" style={{ color: appMeta(a.id).kleur }}>{a.naam}</span></span>
+              <span className="axe-home-rij-stand">{a.kpi} {a.kpiSub}</span>
+            </button>
+          ))}
+          <div className="axe-home-rij" data-toon="ok" title="Earth · Google 3D · Corridors · Fleet · Studio">
+            <Stip toon="ok" />
+            <span className="axe-home-rij-tekst"><span className="axe-home-rij-kop">Reality Studio</span></span>
+            <span className="axe-home-rij-stand">on Home · 5 channels</span>
+          </div>
+        </div>
+      </DashKaart>
+    ),
+
+    abonnementen: (
+      <DashKaart titel={<Kop tekst="Subscriptions" onKlik={() => navigate('/settings')} />}
+        telling={abonnementen.filter((g) => aboStand(g).toon === 'fout').length || undefined}
+        className="axe-hcc-kaart" vrij>
+        <div className="axe-home-lijst" data-axe-home-abonnementen>
+          {abonnementen.length === 0 && <DashLeeg>{stoelRijen.fout ? 'No heartbeat from the Mac mini and the VPS.' : stoelRijen.data ? 'No subscriptions reported.' : 'Reading seats…'}</DashLeeg>}
+          {abonnementen.map((g) => {
+            const st = aboStand(g);
+            return (
+              <button key={g.key} type="button" className="axe-home-rij axe-home-abo" data-toon={st.toon} onClick={() => navigate('/settings')}
+                title={g.reden || undefined}>
+                <span className="axe-home-abo-naam"><Stip toon={st.toon} />{g.vast?.naam ?? g.stoel.label}</span>
+                <span className="axe-home-abo-mail">{g.email ?? (g.stoel.logged_in === true ? 'signed in, mail unknown' : 'no account')}</span>
+                <span className="axe-home-abo-machines">
+                  {accountMachines(g, nu.getTime()).map((m) => (
+                    <span key={m.machine} style={{ color: m.toon === 'ok' ? 'var(--ok)' : m.toon === 'bad' ? 'var(--err)' : undefined }}>{m.machine}</span>
+                  ))}
+                </span>
+                <span className="axe-home-rij-stand">{st.tekst}</span>
+              </button>
+            );
+          })}
+        </div>
+      </DashKaart>
+    ),
+
+    sleutels: (
+      <DashKaart titel={<Kop tekst="Key status" onKlik={() => navigate('/settings')} />} className={`axe-hcc-kaart${sl.kapot ? ' is-aandacht' : ''}`} vrij>
+        {!sleutelsRuw.data
+          ? <DashLeeg>{sleutelsRuw.fout ? 'Key check did not answer.' : 'Checking keys…'}</DashLeeg>
+          : (
+            <div className="axe-home-kolom">
+              <div className="axe-home-sleutels" data-axe-home-sleutels>
+                <div className="axe-home-sleutel" data-toon="ok"><b>{sl.werkt}</b><span>work</span></div>
+                <div className="axe-home-sleutel"><b>{sl.aanwezig}</b><span>unchecked</span></div>
+                <div className="axe-home-sleutel" data-toon={sl.ontbreekt ? 'let-op' : undefined}><b>{sl.ontbreekt}</b><span>missing</span></div>
+                <div className="axe-home-sleutel" data-toon={sl.kapot ? 'fout' : undefined}><b>{sl.kapot}</b><span>broken</span></div>
+              </div>
+              <div className="axe-home-lijst">
+                {(sleutelsRuw.data.apps ?? []).map((a) => {
+                  const kapot = a.counts.broken ?? 0;
+                  const mist = a.counts.missing ?? 0;
+                  return lijstRij({
+                    id: `k:${a.app}`, kop: a.manager ? `${a.app} · ${a.manager}` : a.app,
+                    stand: `${a.counts.works ?? 0} work${mist ? ` · ${mist} missing` : ''}${kapot ? ` · ${kapot} broken` : ''}`,
+                    toon: kapot ? 'fout' : mist ? 'let-op' : 'ok', route: '/settings',
+                  });
+                })}
+              </div>
+            </div>
+          )}
+      </DashKaart>
+    ),
+
+    autonoom: (
+      <DashKaart titel={<Kop tekst="Autonomous layer" onKlik={() => navigate('/cron-manager')} />}
+        telling={(schemas.data ?? []).filter((x) => x.enabled).length || undefined} className="axe-hcc-kaart" vrij>
+        <div className="axe-home-lijst" data-axe-home-autonoom>
+          {autonoom.length === 0 && <DashLeeg>{schemas.fout ? 'Schedules did not load.' : schemas.data ? 'No schedules.' : 'Reading schedules…'}</DashLeeg>}
+          {autonoom.map(([app, r]) => lijstRij({
+            id: `a:${app}`, kop: app, sub: `${r.aan} on · ${r.uit} off`,
+            stand: r.fout ? `${r.fout} failing` : r.aan ? 'running' : 'off', toon: r.fout ? 'fout' : r.aan ? 'ok' : 'uit', route: '/cron-manager',
+          }))}
+        </div>
+      </DashKaart>
+    ),
+
+    persoonlijk: (
+      <DashKaart titel={<Kop tekst="Your day" onKlik={() => navigate('/calendar')} />} className="axe-hcc-kaart" vrij>
+        <div className="axe-home-tegels" data-axe-home-dag>
+          <button type="button" className="axe-home-tegel" onClick={() => navigate('/tasks')}>
+            <span className="axe-home-tegel-label"><Stip toon={vandaag?.klaar != null ? 'ok' : 'uit'} />Done today</span>
+            <span className="axe-home-tegel-waarde">{vandaag?.klaar ?? '–'}</span>
+            <span className="axe-home-tegel-regel">tasks finished since midnight</span>
+          </button>
+          <button type="button" className="axe-home-tegel" onClick={() => navigate('/ledger')}>
+            <span className="axe-home-tegel-label"><Stip toon={vandaag?.mislukt ? 'fout' : vandaag ? 'ok' : 'uit'} />Failed today</span>
+            <span className="axe-home-tegel-waarde">{vandaag?.mislukt ?? '–'}</span>
+            <span className="axe-home-tegel-regel">tasks that failed since midnight</span>
+          </button>
+          <button type="button" className="axe-home-tegel" onClick={() => navigate('/memory')}>
+            <span className="axe-home-tegel-label"><Stip toon={geheugenUren ? 'ok' : 'uit'} />Remembered</span>
+            <span className="axe-home-tegel-waarde">{som(geheugenUren) ?? '–'}</span>
+            <span className="axe-home-tegel-regel">new memories in 24h</span>
+          </button>
+          <button type="button" className="axe-home-tegel" onClick={() => navigate('/calendar')}>
+            <span className="axe-home-tegel-label"><Stip toon={volgende ? 'ok' : 'uit'} />Next</span>
+            <span className="axe-home-tegel-waarde">{volgende?.tijd ?? '–'}</span>
+            <span className="axe-home-tegel-regel">{volgende?.titel ?? 'nothing else planned today'}</span>
+          </button>
+        </div>
+      </DashKaart>
+    ),
+  };
+
+  const verborgen = inricht.indeling.verborgen;
+
   return (
-    <div className="axe-hcc" data-axe-hcc>
+    <div className="axe-hcc axe-hcc--raster" data-axe-hcc>
       {/* ── Kopstrook ── */}
       <header className="axe-hcc-strip" data-axe-hcc-strip>
         <div className="axe-hcc-strip-klok">
@@ -682,6 +1197,24 @@ export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: Home
           ))}
         </nav>
         <span className="axe-hcc-strip-vul" />
+        {bewerk && verborgen.length > 0 && (
+          <label className="axe-hcc-strip-inricht">
+            <span>Add</span>
+            <select value="" onChange={(e) => { if (e.target.value) inricht.toon(e.target.value as HomeModuleId); }} aria-label="Add a hidden panel">
+              <option value="">{verborgen.length} hidden…</option>
+              {verborgen.map((id) => <option key={id} value={id}>{moduleTitel(id)}</option>)}
+            </select>
+          </label>
+        )}
+        {bewerk && (
+          <button type="button" className="axe-hcc-strip-inricht" onClick={inricht.herstel} title="Back to the standard layout">
+            <RotateCcw size={13} /> Reset
+          </button>
+        )}
+        <button type="button" className="axe-hcc-strip-inricht" aria-pressed={bewerk} onClick={() => setBewerk((b) => !b)}
+          title={bewerk ? 'Done arranging' : 'Move and resize the panels; saved on this device'} data-axe-home-inricht>
+          <LayoutGrid size={13} /> {bewerk ? 'Done' : 'Arrange'}
+        </button>
         <button type="button" className="axe-hcc-strip-zoek" onClick={() => setPalette(true)} aria-label="Search">
           <Search size={14} />
           <span>Search or jump to…</span>
@@ -696,283 +1229,8 @@ export function HomeLiveDashboard({ kern, bouw }: { kern?: HomeKern; bouw?: Home
         </button>
       </header>
 
-      {/* ── KPI's: zes getallen die je in één blik leest, boven de core ── */}
-      <div className="axe-hcc-kpis" data-axe-hcc-kpis>
-        <Kpi label="Tasks · 24h" waarde={som(klaarUren) ?? '–'} toon={klaarUren ? 'ok' : 'uit'} spark={klaarUren ?? undefined}
-          regel={klaarUren ? 'done, per hour' : taken24.fout ? 'Tasks did not answer' : 'Counting…'} onKlik={() => navigate('/tasks')} />
-        <Kpi label="Failures · 24h" waarde={som(foutUren) ?? '–'} toon={!foutUren ? 'uit' : som(foutUren) ? 'fout' : 'ok'} spark={foutUren ?? undefined}
-          regel={ledgerFout == null ? 'failed tasks, per hour' : `tasks · ${ledgerFout} failed runs in the ledger`} onKlik={() => navigate('/ledger')} />
-        <Kpi label="AI sessions today" waarde={credits.data?.spread.paid_today ?? '–'}
-          toon={!credits.data ? 'uit' : credits.data.spread.even ? 'ok' : 'let-op'}
-          regel={!credits.data ? (credits.fout ? 'Usage did not answer' : 'Loading usage…') : credits.data.spread.even ? 'paid seats, spread evenly' : 'paid seats, spread unevenly'}
-          onKlik={() => navigate('/settings')} />
-        <Kpi label="App budgets" waarde={credits.data ? `${credits.data.apps_met}/${credits.data.apps_total}` : '–'}
-          toon={!credits.data ? 'uit' : credits.data.apps.some((a) => a.stand === 'over') ? 'let-op' : 'ok'}
-          regel={credits.data ? `on budget · ${credits.data.apps.filter((a) => a.stand === 'over').length} over, ${credits.data.apps.filter((a) => a.stand === 'under').length} under` : 'No budget data yet'}
-          onKlik={() => navigate('/settings')} />
-        <Kpi label="Tightest AI limit" waarde={krapst ? `${krapst.pct}%` : '–'} toon={krapst ? krapst.toon : 'uit'}
-          regel={krapst ? `${krapst.naam} · ${krapst.regel}` : verbruik.fout ? 'Limits did not answer' : 'No limit measured yet'} onKlik={() => navigate('/settings')} />
-        <Kpi label="Trading P&L" waarde={pnl && pnl.length ? geld(pnl[pnl.length - 1]) : '–'}
-          toon={!pnl || !pnl.length ? 'uit' : pnl[pnl.length - 1] >= 0 ? 'ok' : 'fout'} spark={pnl && pnl.length > 1 ? pnl : undefined}
-          regel={!pnl ? 'Loading trades…' : pnl.length ? `closed trades (${pnl.length}), cumulative` : 'No closed trades yet, so no curve'}
-          onKlik={() => navigate('/trading')} />
-      </div>
-
-      {/* ── Links: compacte kerntegels en een dichte dienstenraster ── */}
-      <div className="axe-hcc-links">
-        <DashKaart titel={<Kop tekst="Core overview" onKlik={() => navigate('/status')} />} className="axe-hcc-kaart axe-hcc-kaart--kern" vrij>
-          <div className="axe-hcc-kernlijst" data-axe-hcc-kernlijst>
-            <KernTegel label="AI core" waarde={kern?.label ?? '–'} toon={kernToon} spark={runUren}
-              regel={`${coreProvider ? `Answering via ${coreProvider}` : 'No provider reported yet'} · cron runs per hour`}
-              fix={{ soort: 'open', route: '/status', uitleg: 'Open Status to see what the core reports.' }} onKlik={() => navigate('/status')} />
-            <KernTegel label="Memory" waarde={geheugen.data != null ? geheugen.data.toLocaleString('en-GB') : '–'} toon={geheugen.data != null ? 'ok' : geheugen.fout ? 'let-op' : 'uit'}
-              spark={geheugenUren} regel={geheugen.data != null ? `memories · +${som(geheugenUren) ?? 0} in 24h` : 'Count not available'}
-              fix={{ soort: 'open', route: '/memory', uitleg: 'Open Memory.' }} onKlik={() => navigate('/memory')} />
-            <KernTegel label="Voice" waarde={stemLabel} toon={voiceStatus === 'idle' ? 'ok' : 'let-op'}
-              regel={voiceStatus === 'idle' ? 'Say "Hey AXE" or tap the mic' : 'Voice session active'} onKlik={() => navigate('/settings')} />
-            <KernTegel label="Agents" waarde={stand.werkend} toon={agentToon} spark={klaarUren}
-              regel={stand.namen.length ? `running: ${stand.namen.slice(0, 3).join(', ')}` : 'None running · tasks done per hour'}
-              fix={agentFix} onKlik={() => navigate('/managers')} />
-            <KernTegel label="LLMs" waarde={llm ? `${llm.verbonden}/${llm.ingesteld}` : '–'} toon={llmToon}
-              grafiek={provTegels.length ? <TonenBalk tonen={provTegels.map((p) => p.toon)} /> : undefined}
-              regel={llm ? `answering · ${llm.ingesteld} with a key` : 'No provider check yet'}
-              fix={{ soort: 'open', route: '/settings', uitleg: 'Open Settings › keys and providers.' }} onKlik={() => navigate('/settings')} />
-            <KernTegel label="System" waarde={runs ? (runTotaal ? `${(Math.floor(((runTotaal - runFouten) / runTotaal) * 1000) / 10).toFixed(1)}%` : '–') : vandaag?.klaar ?? '–'} toon={systeemToon}
-              spark={runFouten ? runFoutUren : runUren} sparkToon={runFouten ? 'fout' : 'ok'}
-              regel={runs ? `${(runTotaal - runFouten).toLocaleString('en-GB')} of ${runTotaal.toLocaleString('en-GB')} cron runs ok · 24h · ${runFouten} failed${runBron}` : vandaag?.mislukt == null ? 'Counting…' : `tasks done today · ${vandaag.mislukt} failed`}
-              fix={{ soort: 'open', route: '/ledger', uitleg: 'Open the ledger with the failed runs.' }} onKlik={() => navigate('/ledger')} />
-          </div>
-        </DashKaart>
-        <DashKaart titel={<Kop tekst="Services & devices" onKlik={() => navigate('/devices')} />} telling={toestellen.length + diensten.length || undefined} className="axe-hcc-kaart axe-hcc-kaart--diensten" vrij>
-          <div className="axe-hcc-dienstlijst" data-axe-hcc-diensten>
-            {toestellen.map((d) => {
-              const aan = isOnline(d.last_seen);
-              return (
-                <button type="button" key={`d:${d.device_id}`} className="axe-hcc-dienst" data-toon={aan ? 'ok' : 'uit'}
-                  title={`${d.device_name}: ${aan ? 'online' : 'offline'}`} onClick={() => navigate('/devices')}>
-                  <Stip toon={aan ? 'ok' : 'uit'} />
-                  <span className="axe-hcc-dienst-naam">{d.device_name}{d.ditToestel ? ' (this one)' : ''}</span>
-                  <span className="axe-hcc-dienst-stand">{aan ? 'online' : 'offline'}</span>
-                </button>
-              );
-            })}
-            {diensten.map((s) => (
-              <button type="button" key={`s:${s.id}`} className="axe-hcc-dienst" data-toon={s.ok == null ? 'uit' : s.ok ? 'ok' : 'fout'}
-                title={`${s.name}: ${s.ok == null ? 'unknown' : s.ok ? 'online' : 'down'}${s.detail ? ` · ${s.detail}` : ''}`} onClick={() => navigate('/apps')}>
-                <Stip toon={s.ok == null ? 'uit' : s.ok ? 'ok' : 'fout'} />
-                <span className="axe-hcc-dienst-naam">{s.name}</span>
-                <span className="axe-hcc-dienst-stand">{s.ok == null ? 'unknown' : s.ok ? 'online' : 'down'}</span>
-              </button>
-            ))}
-            {stoelen.length > 0 && (
-              <button type="button" className="axe-hcc-dienst" data-toon={stoelenKlaar ? 'ok' : 'fout'}
-                title={`Coding seats: ${stoelenKlaar}/${stoelen.length} ready`} onClick={() => navigate('/settings')}>
-                <Stip toon={stoelenKlaar ? 'ok' : 'fout'} />
-                <span className="axe-hcc-dienst-naam">Seats {stoelenKlaar}/{stoelen.length}</span>
-                <span className="axe-hcc-dienst-stand">{stoelenKlaar}/{stoelen.length} ready</span>
-              </button>
-            )}
-            {!toestellen.length && !diensten.length && !stoelen.length && (
-              <DashLeeg>{devices.fout || snapshot.fout ? 'Services did not answer.' : 'Checking devices and services…'}</DashLeeg>
-            )}
-          </div>
-        </DashKaart>
-        <div className="axe-hcc-links-apps">{appsKaart}</div>
-      </div>
-
-      {/* ── Groot scherm: vier gelijke statuskaarten naast de core ── */}
-      <div className="axe-hcc-extra axe-hcc-extra--l" data-axe-hcc-extra>
-        <DashKaart titel={<Kop tekst="Connectors" onKlik={() => navigate('/mcp')} />} telling={con.totaal || undefined}
-          className={`axe-hcc-kaart axe-hcc-kaart--status${con.regels.some((r) => r.toon === 'fout') ? ' is-aandacht' : ''}`} vrij
-          actie={<button type="button" className="axe-hcc-kopknop" disabled={mcpTestBezig || !con.klaar} onClick={() => { void testMcp(); }}
-            title="Probe each ready MCP server once (read-only test call)">{mcpTestBezig ? 'Testing…' : con.getest ? `${con.werkt}/${con.klaar} work` : 'Test'}</button>}>
-          <div className="axe-hcc-statuskop">
-            <span><Stip toon={mcpDienst ? (mcpDienst.ok ? 'ok' : 'fout') : 'uit'} /> MCP hub {mcpDienst ? (mcpDienst.ok ? 'online' : 'down') : 'not reported'}</span>
-            <span>{con.klaar}/{con.totaal} ready{con.getest ? ` · ${con.werkt} work` : ' · not tested'}</span>
-          </div>
-          <StatusLijst regels={con.regels} onKlik={() => navigate('/mcp')}
-            leeg={mcp.fout ? 'MCP hub did not answer.' : mcp.data ? 'No MCP servers set up.' : 'Reading the MCP hub…'} />
-        </DashKaart>
-        {/* 26 nov: per app -- AXE Core (AXE Algo), AXE Companion, Trading OS -- zodat AXE Core van alle drie weet. */}
-        <DashKaart titel={<Kop tekst="Trading accounts" onKlik={() => navigate('/trading')} />} telling={accGroepen.reduce((n, g) => n + g.regels.filter((r) => r.toon !== 'stil').length, 0) || undefined}
-          className={`axe-hcc-kaart axe-hcc-kaart--status${acc.gestopt ? ' is-aandacht' : ''}`} vrij>
-          <div className="axe-hcc-statuskop">
-            <span>{acc.aan} on · {acc.regels.length - acc.aan} off</span>
-            <span>{acc.gestopt ? `${acc.gestopt} breaker tripped` : accounts.data ? 'no breaker tripped' : ''}</span>
-          </div>
-          {accGroepen.map((g) => (
-            <div key={g.id} className="axe-hcc-accountgroep" data-axe-accountgroep={g.id}>
-              <div className="axe-hcc-accountgroep-kop">{g.titel}</div>
-              <StatusLijst regels={g.regels} onKlik={() => navigate(g.id === 'companion' ? '/companion' : '/trading')}
-                leeg={g.id === 'axe_core' && accounts.fout ? 'Accounts did not load.' : g.leeg} />
-            </div>
-          ))}
-        </DashKaart>
-      </div>
-      <div className="axe-hcc-extra axe-hcc-extra--r" data-axe-hcc-extra>
-        <DashKaart titel={<Kop tekst="Mail" onKlik={() => navigate('/northsea')} />} telling={mail.regels.filter((r) => r.toon !== 'ok' && r.toon !== 'stil').length || undefined}
-          className={`axe-hcc-kaart axe-hcc-kaart--status${mail.toon === 'fout' ? ' is-aandacht' : ''}`} vrij>
-          <StatusLijst regels={mail.regels} onKlik={(r) => navigate(r.id === 'wacht' ? '/wacht' : '/northsea')}
-            leeg={northsea.fout ? 'NorthSea mail did not answer.' : 'Reading NorthSea mail…'} />
-          <p className="axe-hcc-statusnoot">No inbox is connected to AXE Core, so unread and needs-reply counts are not measured. These are NorthSea's mail queues.</p>
-        </DashKaart>
-        <DashKaart titel={<Kop tekst="System status" onKlik={() => navigate('/status')} />}
-          className={`axe-hcc-kaart axe-hcc-kaart--status${systeemRegels.some((r) => r.toon === 'fout') ? ' is-aandacht' : ''}`} vrij>
-          <StatusLijst regels={systeemRegels} onKlik={(r) => navigate(r.id === 'meldingen' ? '/notifications' : r.id === 'build' ? '/apps' : '/settings')}
-            leeg="Checking…" />
-        </DashKaart>
-      </div>
-
-      {/* ── Midden: ruimte voor de core (de bol zelf staat in Home) ── */}
-      <div className="axe-hcc-kern" aria-hidden="true" />
-
-      {/* ── Rechts: compacte feed, wat op jou wacht, providers ── */}
-      <div className="axe-hcc-rechts">
-        <DashKaart titel={<Kop tekst="Live feed" onKlik={() => navigate('/notifications')} />} telling={feed.length || undefined} className="axe-hcc-kaart axe-hcc-kaart--feed" vrij
-          actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/ledger')}>Ledger</button>}>
-          <div className="axe-hcc-feed" data-axe-hcc-feed>
-            {feed.length === 0 && <DashLeeg>No events in the last 24 hours.</DashLeeg>}
-            {feed.map((r) => {
-              const taak = recentOp.get(r.id);
-              return (
-                <button key={r.id} type="button" className="axe-hcc-feedrij" data-soort={r.soort} title={`${r.titel} — ${r.sub}`} onClick={() => navigate(r.route)}>
-                  <i className="axe-hcc-feed-streep" aria-hidden="true" />
-                  <span className="axe-hcc-feed-tekst">
-                    <span className="axe-hcc-feed-kop">{r.titel}</span>
-                    {r.sub && <span className="axe-hcc-feed-sub">{r.sub}</span>}
-                  </span>
-                  {taak ? <Actie actie={recentActie(taak)} taskId={taak.taskId} /> : null}
-                  <span className="axe-hcc-feed-tijd">{geledenTekst(r.at, nu.getTime())}</span>
-                </button>
-              );
-            })}
-          </div>
-        </DashKaart>
-        <DashKaart titel={<Kop tekst="Needs you" onKlik={() => navigate('/wacht')} />} telling={okTal || undefined} className={`axe-hcc-kaart axe-hcc-kaart--ok${okTal ? ' is-aandacht' : ''}`}>
-          <div data-axe-home-ok>
-            {stand.goedkeuringen.length === 0 && !elders && <DashLeeg>Nothing is waiting on you.</DashLeeg>}
-            {elders > 0 && (
-              <button type="button" className="axe-home-live-actie" data-axe-home-wacht
-                style={{ color: 'var(--warn)', textAlign: 'left' }} onClick={() => navigate('/wacht')}>
-                {elders} NorthSea {elders === 1 ? 'item is' : 'items are'} waiting · open Waiting on you
-              </button>
-            )}
-            {/* Luka tikt zelf: niets wordt hier automatisch goedgekeurd. */}
-            <GoedkeuringActie
-              compact
-              rijen={stand.goedkeuringen}
-              onVraag={(rij) => { if (rij.agentId) navigate(`/managers?open=${encodeURIComponent(rij.agentId)}`); }}
-              onBeslis={(rij, akkoord) => { void beslisAgentOk({ akkoord, rij }).then(verversServerAgents); }}
-            />
-          </div>
-        </DashKaart>
-        <DashKaart titel={<Kop tekst="LLM providers" onKlik={() => navigate('/settings')} />} telling={provTegels.length || undefined} className="axe-hcc-kaart" vrij>
-          <div className="axe-hcc-providers" data-axe-hcc-providers>
-            {provTegels.length === 0 && <DashLeeg>No provider check yet.</DashLeeg>}
-            {provTegels.slice(0, 10).map((p) => (
-              <button type="button" key={p.id} className="axe-hcc-provider" onClick={() => navigate('/settings')} data-toon={p.toon} title={`${p.naam}: ${p.regel}`}>
-                <Stip toon={p.toon} />
-                <span className="axe-hcc-provider-tekst">
-                  <span className="axe-hcc-provider-naam">{p.naam}</span>
-                  <span className="axe-hcc-provider-regel">{p.regel}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </DashKaart>
-      </div>
-
-      {/* ── Onderaan: Apps health breed, dan agents, vandaag, limieten, monitor ── */}
-      <div className="axe-hcc-onder">
-        <div className="axe-hcc-onder-apps">{appsKaart}</div>
-        <DashKaart titel={<Kop tekst="Agents" onKlik={() => navigate('/managers')} />} telling={stand.werkend || undefined} className="axe-hcc-kaart" vrij
-          actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/managers')}>All</button>}>
-          <div className="axe-hcc-agents" data-axe-hcc-agents>
-            {agentTegels.map(({ agent, job }) => {
-              const srv = server.agents[agent.id]
-                ?? Object.entries(MANAGER_VAN_DAX_BOT).filter(([, m]) => m === agent.id).map(([bot]) => server.agents[bot]).find(Boolean);
-              const s = job ? STAND[job.state] : srv ? serverStand(srv) : null;
-              const label = s?.label || 'idle';
-              const kleur = s?.kleur || 'var(--text-muted)';
-              return (
-                <button key={agent.id} type="button" className="axe-hcc-agent" data-axe-agent={agent.id}
-                  onClick={() => navigate(`/managers?open=${encodeURIComponent(agent.id)}`)}>
-                  <ManagerAvatar agent={agent} size={20} />
-                  <span className="axe-hcc-agent-tekst">
-                    <span className="axe-hcc-agent-naam">{agent.kort ?? agent.name}</span>
-                    <span className="axe-hcc-agent-stand" style={{ color: kleur }}>{label}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </DashKaart>
-        <DashKaart titel={<Kop tekst="Today" onKlik={() => navigate('/calendar')} />} telling={tijdItems.length + (dag.herhalend?.jobs ?? 0) || undefined} className="axe-hcc-kaart" vrij
-          actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/calendar')}>Calendar</button>}>
-          <div className="axe-hcc-tijdlijn" data-axe-hcc-tijdlijn>
-            {dag.herhalend && (
-              <div className="axe-hcc-tijd axe-hcc-tijd--herhaal" data-axe-hcc-herhaal title="Crons that run several times today, counted together">
-                <span className="axe-hcc-tijd-uur font-mono-data">↻</span>
-                <i className="axe-hcc-tijd-punt" aria-hidden="true" />
-                <span className="axe-hcc-tijd-titel">{dag.herhalend.regel}</span>
-              </div>
-            )}
-            {tijdItems.length === 0 && !dag.herhalend && (
-              <DashLeeg>{tijdlijn.fout ? 'Schedule did not answer.' : tijdlijn.data ? 'Nothing else planned today.' : 'Loading today…'}</DashLeeg>
-            )}
-            {tijdItems.map((i) => (
-              <div key={i.id} className="axe-hcc-tijd">
-                <span className="axe-hcc-tijd-uur font-mono-data">{i.tijd}</span>
-                <i className="axe-hcc-tijd-punt" style={{ background: i.kleur }} aria-hidden="true" />
-                <span className="axe-hcc-tijd-titel">{i.titel}</span>
-              </div>
-            ))}
-          </div>
-        </DashKaart>
-        <DashKaart titel={<Kop tekst="AI limits" onKlik={() => navigate('/settings')} />} telling={limieten.filter((l) => l.pct != null).length || undefined} className="axe-hcc-kaart" vrij
-          actie={<button type="button" className="axe-hcc-kopknop" onClick={() => navigate('/settings')}>Usage</button>}>
-          <div className="axe-hcc-limieten" data-axe-hcc-limieten>
-            {limieten.length === 0 && (
-              <DashLeeg>{verbruik.fout && credits.fout ? 'Usage & Credits did not answer.' : verbruik.data || credits.data ? 'No subscriptions measured.' : 'Loading limits…'}</DashLeeg>
-            )}
-            {limieten.slice(0, 6).map((l) => (
-              <div key={l.id} className="axe-hcc-limiet" data-toon={l.toon} title={`${l.naam}: ${l.regel}`}>
-                <span className="axe-hcc-limiet-naam"><Stip toon={l.toon} />{l.naam}</span>
-                {l.pct != null
-                  ? <span className="axe-hcc-limiet-balk"><i style={{ width: `${Math.max(2, Math.min(100, l.pct))}%` }} /></span>
-                  : <span className="axe-hcc-limiet-balk axe-hcc-limiet-balk--leeg" />}
-                <span className="axe-hcc-limiet-regel">{l.pct != null ? `${l.pct}%` : ''}</span>
-                <span className="axe-hcc-limiet-sub">{l.regel}</span>
-              </div>
-            ))}
-          </div>
-        </DashKaart>
-        <DashKaart titel={<Kop tekst="System monitor" onKlik={() => navigate('/status')} />} className="axe-hcc-kaart" vrij>
-          <div className="axe-hcc-monitor-vak">
-          <div className="axe-hcc-monitor" data-axe-hcc-monitor data-kolommen={machines.length > 2 ? 2 : 1}
-            style={{ ['--rijen' as string]: monitorRijen(machines.length), ['--rijen-smal' as string]: Math.max(1, machines.length) }}>
-            {machines.length === 0 && (
-              <DashLeeg>{snapshot.fout ? 'No live metrics: the VPS snapshot did not answer.' : 'Waiting for the first measurement…'}</DashLeeg>
-            )}
-            {machines.map((m) => {
-              const bron = machineBronRegel(m);
-              return (
-              <div key={m.id} className="axe-hcc-machine" data-stale={m.stale || (bron || '').includes('stale') || undefined} title={bron || undefined}>
-                <span className="axe-hcc-machine-meta">
-                  <span className="axe-hcc-machine-naam"><Stip toon={m.online ? 'ok' : 'uit'} />{m.name}</span>
-                  {bron && <span className="axe-hcc-machine-bron">{bron}</span>}
-                </span>
-                <div className="axe-hcc-ringen">
-                  <Ring pct={ringWaarde(m.cpu)} label="CPU" />
-                  <Ring pct={ringWaarde(m.mem)} label="RAM" />
-                  <Ring pct={ringWaarde(m.disk)} label="Disk" />
-                </div>
-              </div>
-              );
-            })}
-          </div>
-          </div>
-        </DashKaart>
+      <div className="axe-hcc-scroll" data-axe-hcc-scroll>
+        <HomeRaster indeling={inricht.indeling} vakken={vakken} bewerk={bewerk} onWijzig={inricht.bewaar} onVerberg={inricht.verberg} />
       </div>
     </div>
   );
