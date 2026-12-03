@@ -92,7 +92,7 @@ describe('elk account onder zijn eigen machine', () => {
   it('verdeelt de accounts zoals afgesproken', () => {
     expect(logins('vps-strato')).toEqual(['Claude login 1', 'Claude login 4', 'Codex login 1', 'Cursor login 1', 'OpenCode login', 'OpenCode Free', 'Kilo Auto Free']);
     expect(logins('mac-agents')).toEqual(['Claude login 2', 'Cursor 2', 'Install Antigravity', 'Google Antigravity']);
-    expect(logins('imac')).toEqual(['Claude login 3', 'Codex login 2']);
+    expect(logins('imac')).toEqual(['Claude login 3', 'Codex login 2', 'Cursor login 2']);
     for (const id of ['deze-mac', 'mac-api', 'mac-git']) expect(logins(id), id).toEqual([]);
   });
 
@@ -119,8 +119,8 @@ describe('elk account onder zijn eigen machine', () => {
 
   it('zet bij elke inlogknop welk account erbij hoort', () => {
     for (const id of ['vps-strato', 'mac-agents', 'imac']) {
-      // Claude 4 heeft nog geen account (1 dec): Luka kiest het bij de eerste login.
-      for (const a of snelactiesVoor(id).filter(a => /login \d|Cursor 2/.test(a.label) && a.label !== 'Claude login 4')) {
+      // Claude 4 = hotmail (3 dec gemeten: de VPS-stoel claude4 staat op dat account).
+      for (const a of snelactiesVoor(id).filter(a => /login \d|Cursor 2/.test(a.label))) {
         expect(a.uitleg, a.label).toMatch(/\((lukadezeeuw\d+@gmail|support@axeheadquarters|hotmail)\)/);
       }
     }

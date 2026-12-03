@@ -116,7 +116,7 @@ const MAC_MINI_LOGINS = (repo: string): Snelactie[] => [
   {
     label: 'Cursor 2',
     cmd: alleenMacMini(`bash ${repo}/scripts/zet_cursor2_sleutel.sh`),
-    uitleg: 'Cursor account 2 (hotmail), on the Mac mini: set that account’s key',
+    uitleg: 'Cursor account 2 (hotmail), only with an API key. No key? Use "Cursor login 2" in the iMac box',
     groep: 'agents',
   },
   {
@@ -147,6 +147,15 @@ const IMAC_LOGINS = (repo: string): Snelactie[] => [
     label: 'Codex login 2',
     cmd: alleenImac(`${repo}/scripts/prive-login.sh codex ~/.codex`),
     uitleg: 'ChatGPT account 2 (hotmail), on the iMac -- private window, type the code shown here',
+    groep: 'agents',
+  },
+  // 3 dec (Luka: "ik heb geen api sleutel, alleen met cli ingelogd"): cursor-agent
+  // onthoudt één login per machine, en op de Mac mini is dat account 1. Account 2
+  // dus gewoon met de CLI op de iMac, waar Cursor nog niet ingelogd is -- geen sleutel.
+  {
+    label: 'Cursor login 2',
+    cmd: alleenImac('(command -v cursor-agent >/dev/null || curl https://cursor.com/install -fsS | bash) && cursor-agent login'),
+    uitleg: 'Cursor account 2 (hotmail), on the iMac -- open the link in a private window if your browser is on account 1',
     groep: 'agents',
   },
   SLEUTELS(`cd ${repo}`),
@@ -186,7 +195,7 @@ const VPS_LOGINS = (repo: string): Snelactie[] => [
     // geen knop voor. Eigen map op de VPS, zodat het een eigen quotum is.
     label: 'Claude login 4',
     cmd: 'CLAUDE_CONFIG_DIR=~/.claude-vierde claude auth login',
-    uitleg: 'Claude account 4 -- open the link on your Mac in a private window, pick the fourth account, paste the code here',
+    uitleg: 'Claude account 4 (hotmail) -- open the link on your Mac in a private window, pick that account, paste the code here',
     groep: 'agents',
   },
   {

@@ -76,3 +76,11 @@ describe('Kimi als provider', () => {
     expect(PROVIDER_KEY_CATALOGUE.find((x) => x.id === 'moonshot')?.needsKey).toBe(true);
   });
 });
+
+describe('Cursor account 2 zonder sleutel', () => {
+  it('de iMac heeft een gewone CLI-login voor Cursor 2', () => {
+    const k = snelactiesVoor('imac').find((a) => a.label === 'Cursor login 2');
+    expect(k?.cmd).toContain('cursor-agent login');
+    expect(k?.cmd).not.toMatch(/API_KEY|sleutel/);
+  });
+});
