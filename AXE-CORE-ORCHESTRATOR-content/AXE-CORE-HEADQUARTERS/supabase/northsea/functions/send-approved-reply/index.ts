@@ -1,9 +1,13 @@
-// send-approved-reply v9 (18 nov: + vervolgmails onder luka_followups_2026_11_18). v8 op live v7.1: auth accepteert de door de gateway geverifieerde service_role-JWT).
+// send-approved-reply v10 (2 dec: inhoudspoort op élke policy-allowed send).
+// v9 (18 nov: + vervolgmails onder luka_followups_2026_11_18). v8 op live v7.1: auth accepteert de door de gateway geverifieerde service_role-JWT).
 // Verstuurt ÉÉN door een MENS goedgekeurde draft, of (v8, 16 nov) één vrijblijvende
 // eerste kwalificatiemail die de deskloop volgens Luka's vaste regel mag sturen:
 // approval_status=not_required, policy_decision.allowed, niet gevoelig, alleen de
 // drie first-touch-sjablonen, en alleen zolang deal_automation_policy het toestaat
 // (northsea_policy_allows). Zo'n mail heet nooit "human approved".
+// v10 weigert policy-allowed auto-send bij generieke aanhef, geen persoonsnaam,
+// verboden claim, of het canned 'supply qualification'-sjabloon. Human-approved
+// gaat daar niet doorheen: Luka mag een generieke brief nog steeds versturen.
 //
 // Let op: v7.1 stond sinds 17 okt alleen op de server; deze file is weer de bron.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -11,6 +15,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { brandedHtml, withPlainSignature } from "./branded_v7.ts";
 import { guardCode, outboundProvenance, resendPayload } from "../_shared/canonical.ts";
 import { audit, outboundBlockReason } from "../_shared/db.ts";
+import { autosendBlockReason } from "../_shared/outbound_gate.ts";
 import { blocksHumanSend } from "../_shared/policy.ts";
 
 // De enige sjablonen die zonder mens mogen: geen prijs, geen identiteit, geen toezegging.
@@ -84,6 +89,30 @@ Deno.serve(async (req) => {
         await audit(sb, { actor_type: "service", actor: "send-approved-reply", action: "policy_send_refused", draft_id: d.id,
           opportunity_id: d.opportunity_id, company_id: d.company_id, details: { requested_by: requestedBy, policy_on: mag === true, purpose: d.purpose } });
         return json({ ok: false, error: "policy_send_not_allowed" }, 409);
+      }
+      const { data: contact } = d.contact_id
+        ? await sb.from("contacts").select("full_name,email").eq("id", d.contact_id).maybeSingle()
+        : { data: null };
+      const { data: company } = d.company_id
+        ? await sb.from("companies").select("company_name").eq("id", d.company_id).maybeSingle()
+        : { data: null };
+      const inhoudNee = autosendBlockReason(d.body, {
+        fullName: contact?.full_name ?? null,
+        email: d.to_email,
+        companyName: company?.company_name ?? null,
+        subject: d.subject,
+        purpose: d.purpose,
+        hasThread: Boolean(d.communication_id),
+        requirePersonalBody: vervolg,
+        // Zelfde extra checks als Python: [needs fact] zit in de poort zelf;
+        // neverPhrases vangt de zinnen uit voice-brand.md. Human-pad hieronder
+        // blijft ongewijzigd (#217).
+        neverPhrases: ["Dear Sir or Madam", "To whom it may concern"],
+      });
+      if (inhoudNee) {
+        await audit(sb, { actor_type: "service", actor: "send-approved-reply", action: "policy_send_refused", draft_id: d.id,
+          opportunity_id: d.opportunity_id, company_id: d.company_id, details: { requested_by: requestedBy, content_gate: inhoudNee, purpose: d.purpose } });
+        return json({ ok: false, error: "policy_send_not_allowed", content_gate: inhoudNee }, 409);
       }
     } else {
       if (d.approval_status !== "approved") return json({ ok: false, error: "draft_not_approved", status: d.approval_status }, 409);

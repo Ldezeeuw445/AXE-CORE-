@@ -171,6 +171,28 @@ def test_tick_runs_once_and_records_ledger():
     assert (r["status"], r["app"], r["executor"], r["trigger"], r["output"]) == ("ok", "northsea", "vps", "cron", "done")
     s = sb.db["core_schedules"][0]
     assert s["lease_owner"] is None and s["next_run_at"].startswith("2026-09-16T13:00") and s["consecutive_failures"] == 0
+    assert r["metadata"]["real_work"] is True and r["metadata"]["proof"] == []
+
+
+def test_empty_output_is_no_output_not_success():
+    sb = FakeSb([sched()])
+
+    async def actie(soort, payload):
+        return {"status": "ok", "output": ""}
+
+    uit = run(p.Uitvoerder(lambda: sb, "vps", "vps:test", actie, nu=lambda: NU).tick())
+    r = sb.db["core_job_runs"][0]
+    s = sb.db["core_schedules"][0]
+    assert uit[0]["status"] == "no_output"
+    assert r["status"] == "no_output" and r["output"] == "no output"
+    assert r["metadata"]["real_work"] is False and r["metadata"]["result"] == "no_output"
+    assert s["last_status"] == "no_output" and s["last_result"] == "no output" and s["consecutive_failures"] == 0
+
+
+def test_scheduled_send_key_stops_at_draft():
+    b = p.bewijs_van_resultaat("ok", "saved draft", {"saved_draft_id": "abc", "sent_email_id": "re_x"})
+    assert b["stopped_at_draft"] is True and "stopped_at:draft" in b["proof"]
+    assert b["status"] == "ok"  # er is output én bewijs; verzenden zelf ging niet
 
 
 def test_same_slot_is_never_run_twice():
@@ -240,6 +262,7 @@ def test_rust_groeit_en_heeft_een_plafond():
 
 def test_success_resets_failure_counter():
     assert p.na_run("ok", 3) == (0, False)
+    assert p.na_run("no_output", 3) == (0, False)
     assert p.na_run("fail", 3) == (4, False)
     assert p.na_run("timeout", 4) == (5, True)
     assert p.na_run("skipped", 2) == (2, False)

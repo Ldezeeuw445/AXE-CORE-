@@ -15,6 +15,7 @@
  * woord ernaast, niet aan een tweede kleurensysteem.
  */
 import { APPS, appMeta, isAppId, type AppId } from './apps';
+import { isGeenOutput } from './planner/bewijs';
 import { datumSleutel, type RoosterItem } from './weekRooster';
 
 export interface GrootboekRegel {
@@ -49,20 +50,22 @@ export function appVanRegel(app: string): AppId {
 }
 
 /** Een run of taak in één woord. Onbekende statussen blijven wat ze zijn. */
-export function statusWoord(status: string): string {
+export function statusWoord(status: string, lastResult?: string | null): string {
+  if (isGeenOutput(status, lastResult)) return 'no output';
   const woorden: Record<string, string> = {
     ok: 'ok', completed: 'done', succeeded: 'done',
     fail: 'failed', failed: 'failed', error: 'failed', timeout: 'timeout',
     running: 'running', in_progress: 'running', claimed: 'running',
     pending: 'waiting', queued: 'queued', waiting_approval: 'waiting for OK',
-    skipped: 'skipped', cancelled: 'cancelled',
+    skipped: 'skipped', cancelled: 'cancelled', no_output: 'no output',
   };
   return woorden[status] ?? status;
 }
 
 export type Uitkomst = 'goed' | 'fout' | 'bezig' | 'open';
 
-export function uitkomst(status: string): Uitkomst {
+export function uitkomst(status: string, lastResult?: string | null): Uitkomst {
+  if (isGeenOutput(status, lastResult)) return 'open';
   if (['ok', 'completed', 'succeeded'].includes(status)) return 'goed';
   if (['fail', 'failed', 'error', 'timeout'].includes(status)) return 'fout';
   if (['running', 'in_progress', 'claimed'].includes(status)) return 'bezig';

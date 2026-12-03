@@ -585,8 +585,12 @@ export function CompanionChart({ symbol: initialSymbol = "XAUUSD", timeframe = "
 
       {/* min-h in a class, not inline: a hard 420px floor meant flex-1 could
           never shrink on a 716px phone, so the execution bar was pushed off the
-          bottom of a container that does not scroll. The chart now gives way. */}
-      <div className="relative flex-1 min-h-[200px] lg:min-h-[420px]">
+          bottom of a container that does not scroll. The chart now gives way.
+          2 dec, same on desktop: lg:min-h-[420px] plus the toolbars and the RSI
+          pane did not fit a 1440x900 desk cell, so the RSI pane was clipped
+          (141px on Trading desk, 104px on Trading Intel). 240px still shows
+          a readable chart and lets the panes stay visible. */}
+      <div className="relative flex-1 min-h-[200px] lg:min-h-[240px]">
         <ChartCanvas
           ref={canvasRef}
           candles={shownCandles}

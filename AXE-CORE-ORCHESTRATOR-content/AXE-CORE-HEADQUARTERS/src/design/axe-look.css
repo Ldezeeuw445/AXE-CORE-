@@ -2060,7 +2060,13 @@ html:root[data-look][data-ios-pwa],
   min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  /* stretch, niet center (2 dec). Center kromp elke pagina tot de breedte van
+     zijn eigen inhoud: Cron-manager stond in een kolom van 530px midden in een
+     plaat van 1152px, en de vierde KPI viel op een eigen rij. Dat was de oude
+     regel "de ruimte is een maximum"; sinds 25 nov vullen kaarten het raster
+     (UI-MAATSTAF regel 2), en met een zichtbare plaat lees je de lege
+     zijkanten als een gat. */
+  align-items: stretch;
   flex: 1;
   overflow-y: auto;
   /* Expliciet, want impliciet werd dit `auto`: zet je één as op `auto` en laat
@@ -2185,6 +2191,21 @@ html:root[data-look][data-ios-pwa],
   gap: 12px;
   width: 100%;
   margin-bottom: 16px;
+}
+/* Op desktop: gelijke tegels over de volle breedte (2 dec). Met vaste
+   tegels van 148px gecentreerd stonden er op MCP en Control plane drie of
+   vier eilandjes midden in een plaat van 1152px -- en een rij eronder over de
+   volle breedte, zodat niets met elkaar uitlijnde. */
+@media (min-width: 768px) {
+  :root[data-look] .axe-stat-rij {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  :root[data-look] .axe-stat-rij > .axe-kaart--compact {
+    width: auto;
+    flex: none;
+  }
 }
 
 /* Linker schuifbalk — binnenkaart, vaste afstand tot de railrand.
@@ -9422,7 +9443,11 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
   .axe-tasks-v3 { grid-template-columns: 1fr; }
   .axe-tasks-v3-filters { flex-direction: row; flex-wrap: wrap; }
 }
+/* Drie kolommen, drie dezelfde kaarten (2 dec). De inbox had geen rand en
+   geen padding: zijn kop stond 14px hoger dan Filters en Selected, en de
+   middelste kolom zweefde los tussen twee kaarten in. */
 .axe-tasks-v3-filters,
+.axe-tasks-v3-inbox,
 .axe-tasks-v3-detail {
   display: flex;
   flex-direction: column;
@@ -9432,12 +9457,6 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: var(--axe-card-bg);
-}
-.axe-tasks-v3-inbox {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
 }
 .axe-tasks-v3-label {
   font-size: 10.5px;
@@ -9485,7 +9504,6 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
 }
 .axe-tasks-v3-lijst {
   overflow-y: auto;

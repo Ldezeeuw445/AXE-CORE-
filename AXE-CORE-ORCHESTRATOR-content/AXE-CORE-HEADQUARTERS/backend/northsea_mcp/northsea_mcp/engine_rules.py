@@ -516,6 +516,82 @@ def banned_outbound_claims(text: Optional[str]) -> list[str]:
     return [code for code, pat in _BANNED_CLAIMS if pat.search(t)]
 
 
+def is_generic_qualification_template(
+    *,
+    subject: Optional[str] = None,
+    purpose: Optional[str] = None,
+    template: Optional[str] = None,
+    has_thread: bool = False,
+) -> bool:
+    """De canned first-touch 'Copper Cathode — supply qualification'-brief.
+
+    2 dec: Atlantic Copper, Sarkuysan en Espatech kregen die brief vanzelf
+    (Dear Sir or Madam) omdat PR #333 alleen vervolgmails poortte. Een Re: in
+    een bestaande thread is een vervolg, geen first-touch-sjabloon.
+    """
+    if has_thread:
+        return False
+    subj = (subject or "").strip()
+    if subj.lower().startswith("re:"):
+        return False
+    if "supply qualification" in subj.lower():
+        return True
+    t = (template or "").strip().lower()
+    if not t and purpose:
+        p = purpose.lower()
+        if "follow" in p:
+            return False
+        if "supplier_qualification" in p:
+            t = "supplier_qualification"
+    return t == "supplier_qualification"
+
+
+def autosend_block_reason(
+    body: Optional[str],
+    *,
+    full_name: Optional[str] = None,
+    email: Optional[str] = None,
+    company_name: Optional[str] = None,
+    subject: Optional[str] = None,
+    purpose: Optional[str] = None,
+    template: Optional[str] = None,
+    has_thread: bool = False,
+    require_personal_body: bool = True,
+    never_phrases: Optional[list[str]] = None,
+) -> Optional[str]:
+    """Waarom deze mail niet vanzelf mag. None = de inhoudspoort is schoon.
+
+    Eén poort voor first-contact én vervolg. Los van deal_automation_policy.auto_send_*:
+    die vlaggen blijven wat ze zijn. PR #333 poortte alleen vervolgmails; first-touch
+    'supply qualification' met 'Dear Sir or Madam' ging daarna nog de deur uit.
+    """
+    if not is_named_contact(full_name=full_name, email=email):
+        return "no named contact"
+    if has_generic_salutation(body):
+        return "generic salutation"
+    if "[needs fact]" in (body or "") or "[FILL IN]" in (body or ""):
+        return "unsourced claim ([needs fact])"
+    for zin in never_phrases or []:
+        if zin and len(zin.strip()) >= 3 and zin.strip().lower() in (body or "").lower():
+            return f"banned phrase: {zin.strip()}"
+    if is_generic_qualification_template(
+        subject=subject, purpose=purpose, template=template, has_thread=has_thread,
+    ):
+        return "generic supply qualification template"
+    claims = banned_outbound_claims(body)
+    if claims:
+        return f"banned claim: {claims[0]}"
+    if require_personal_body:
+        if not addresses_named_person(body):
+            return "body does not address a named person"
+        first = person_first_name(full_name)
+        if first and first.lower() not in (body or "").lower():
+            return "named contact not in body"
+        if company_name and company_name.strip() and company_name.strip().lower() not in (body or "").lower():
+            return "company name not in body"
+    return None
+
+
 def followup_autosend_block_reason(
     body: Optional[str],
     *,
@@ -523,27 +599,11 @@ def followup_autosend_block_reason(
     email: Optional[str] = None,
     company_name: Optional[str] = None,
 ) -> Optional[str]:
-    """Waarom deze vervolgmail niet vanzelf mag. None = de inhoudspoort is schoon.
-
-    Los van deal_automation_policy.auto_send_*: die vlaggen blijven wat ze zijn.
-    Deze poort was de ontbrekende helft: de oude named_recipient-vlag keek naar
-    het contactrecord, niet naar de brief, dus 'Dear Sir or Madam' ging door.
-    """
-    if not is_named_contact(full_name=full_name, email=email):
-        return "no named contact"
-    if has_generic_salutation(body):
-        return "generic salutation"
-    if not addresses_named_person(body):
-        return "body does not address a named person"
-    first = person_first_name(full_name)
-    if first and first.lower() not in (body or "").lower():
-        return "named contact not in body"
-    if company_name and company_name.strip() and company_name.strip().lower() not in (body or "").lower():
-        return "company name not in body"
-    claims = banned_outbound_claims(body)
-    if claims:
-        return f"banned claim: {claims[0]}"
-    return None
+    """Vervolgpoort: zelfde inhoudshek, plus dat de brief een persoonsnaam noemt."""
+    return autosend_block_reason(
+        body, full_name=full_name, email=email, company_name=company_name,
+        has_thread=True, require_personal_body=True,
+    )
 
 
 def followup_draft(*, blocker_code: str, role: str, missing: list[str], product: Optional[str], attempt: int,

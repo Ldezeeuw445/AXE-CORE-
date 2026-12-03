@@ -161,7 +161,7 @@ export default function MCPCenter() {
         />
       </TabRail>
       <TabRuimte>
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+        <div className="flex flex-wrap items-center justify-start gap-2 mb-4">
           <button onClick={() => { void laad(); }} className="flex items-center gap-1 px-2 py-1 rounded text-[10px]" style={{ background: 'var(--bg-active)', border: '1px solid var(--border-active)', color: 'var(--text-secondary)' }}>
             <RefreshCw size={10} /> Test again
           </button>

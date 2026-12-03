@@ -8,9 +8,11 @@ describe('TasksDesk v3', () => {
   it('matches the mockup structure: filters, inbox, detail, Mark done', () => {
     const src = lees('./TasksDesk.tsx');
     expect(src).toMatch(/data-axe-tasks-desk="v3"/);
-    expect(src).toMatch(/Alle open/);
-    expect(src).toMatch(/Markeer klaar/);
-    expect(src).toMatch(/\+ Nieuwe taak/);
+    expect(src).toMatch(/All open/);
+    expect(src).toMatch(/Mark done/);
+    expect(src).toMatch(/\+ New task/);
+    // UI is Engels (2 dec): geen Nederlandse knoppen of lege-staten meer.
+    expect(src).not.toMatch(/Nieuwe taak|Geen taken|Selecteer een taak|Markeer klaar/);
     expect(src).not.toMatch(/<aside[\s>]/);
   });
 

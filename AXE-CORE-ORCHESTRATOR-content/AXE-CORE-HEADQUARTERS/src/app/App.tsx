@@ -6,6 +6,7 @@ import { AppShell } from '@/presentation/components/layout/AppShell';
 import { useKeyboardShortcuts } from '@/presentation/hooks/useKeyboardShortcuts';
 import { useClapDetector } from '@/presentation/hooks/useClapDetector';
 import { useWakeWord } from '@/presentation/hooks/useWakeWord';
+import { useGezichtUnlock } from '@/presentation/hooks/useGezichtUnlock';
 import { useIsMobile } from '@/presentation/hooks/use-mobile';
 import { ErrorBoundary } from '@/presentation/components/shared/ErrorBoundary';
 import LoginPage from '@/presentation/pages/LoginPage';
@@ -71,6 +72,7 @@ const FloatNotes = lazy(() => import('@/presentation/pages/FloatNotes'));
 const FloatPhone = lazy(() => import('@/presentation/pages/FloatPhone'));
 const FloatAxe = lazy(() => import('@/presentation/pages/FloatAxe'));
 const FloatPet = lazy(() => import('@/presentation/pages/FloatPet'));
+const FloatPaneel = lazy(() => import('@/presentation/pages/FloatPaneel'));
 const StandaloneNorthseaPage = lazy(() => import('@/presentation/pages/StandaloneNorthseaPage'));
 import StandaloneBrowserPage from '@/presentation/pages/StandaloneBrowserPage';
 import { ontwerpModus, zaaiOntwerpOpslag } from '@/infrastructure/supabase/ontwerpModus';
@@ -219,6 +221,7 @@ export default function App() {
 
   useKeyboardShortcuts({});
   useWakeWord();
+  useGezichtUnlock();
 
   useEffect(() => {
     if (!user) { setClapEnabled(false); return; }
@@ -292,6 +295,7 @@ export default function App() {
           <Route path="/float/phone" element={<RequireAuth><FloatPhone /></RequireAuth>} />
           <Route path="/float/axe" element={<RequireAuth><FloatAxe /></RequireAuth>} />
           <Route path="/float/pet" element={<RequireAuth><FloatPet /></RequireAuth>} />
+          <Route path="/float/paneel" element={<RequireAuth><FloatPaneel /></RequireAuth>} />
           <Route path="/northsea-desktop" element={<RequireAuth><StandaloneNorthseaPage /></RequireAuth>} />
           <Route element={<RequireAuth><AndroidLockGate><AppShell /></AndroidLockGate></RequireAuth>}>
             <Route index element={<HomeEntry />} />
@@ -354,7 +358,7 @@ export default function App() {
             <Route path="computer-use" element={<ComputerUse />} />
             <Route path="mobile" element={<MobileSystem />} />
             <Route path="device" element={<DeviceManager />} />
-            <Route path="portal" element={<PortalPage />} />
+            <Route path="portal" element={<TabRuimte><PortalPage /></TabRuimte>} />
             {/* Lock Screen — binnen de AppShell, maar als command-surface
                 (zie AppShell): alle chrome weg, de plaat blijft eronder, dus
                 exact de app-look met licht/donker. */}

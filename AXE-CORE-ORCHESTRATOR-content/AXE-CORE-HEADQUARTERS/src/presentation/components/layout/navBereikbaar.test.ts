@@ -62,6 +62,7 @@ const BEWUST_VERBORGEN: Record<string, string> = {
   '/float/axe': 'Zwevend venster',
   '/float/phone': 'Zwevend venster',
   '/float/pet': 'Zwevend venster (radiaal dok, wisselPet)',
+  '/float/paneel': 'Zwevend venster (radiaal dok, wisselZwevend)',
   '/dev-map-preview': 'Ontwikkelvoorbeeld',
   '/dev-memory-scene-preview': 'Ontwikkelvoorbeeld',
   '/dev-strategy-lab-preview': 'Ontwikkelvoorbeeld',

@@ -57,6 +57,10 @@ def werk_bij(staat: dict, ev: dict, nu: float) -> dict:
     sid = str(ev.get("session_id") or "onbekend")
     s = sessies.setdefault(sid, {"id": sid, "begon": nu, "stappen": [], "klaar": False})
     s["project"] = Path(str(ev.get("cwd") or s.get("project") or "")).name or s.get("project", "")
+    # Het hele pad ook: het rand-paneel (2 dec) toont de git-wijzigingen van
+    # die map. Alleen de naam (hierboven) is voor de notch niet genoeg.
+    if ev.get("cwd"):
+        s["cwd"] = str(ev.get("cwd"))
     s["bijgewerkt"] = nu
     soort = ev.get("hook_event_name") or ""
     if soort == "UserPromptSubmit":

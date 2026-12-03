@@ -13,8 +13,9 @@
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
 import { HANDVAT_BREEDTE, HANDVAT_HOOGTE, NOTCH_HOOGTE, NOTCH_MIN_BREEDTE, notchMaten } from '@/domain/overlay/notchMaten';
 import { PET_VENSTER_B, PET_VENSTER_H, bewaarPetAan, petPlek } from '@/domain/overlay/petVenster';
+import { PANEEL_H_MAX, PANEEL_STRIP_B } from '@/domain/overlay/randPaneel';
 
-export type ZwevendType = 'notes' | 'phone' | 'axe' | 'pet';
+export type ZwevendType = 'notes' | 'phone' | 'axe' | 'pet' | 'paneel';
 
 interface Ontwerp { label: string; route: string; titel: string; b: number; h: number; minB: number; minH: number }
 
@@ -48,6 +49,18 @@ export const ZWEVENDE_VENSTERS: Record<ZwevendType, Ontwerp> = {
     h: PET_VENSTER_H,
     minB: PET_VENSTER_B,
     minH: PET_VENSTER_H,
+  },
+  /* Het rand-paneel (2 dec): een strook aan de rechterrand die bij hover
+     uitklapt — Claude live, git-stand van zijn projectmap, en een veld om
+     AXE bij te sturen. De pagina (FloatPaneel) beheert zelf breedte en plek. */
+  paneel: {
+    label: 'axe-float-paneel',
+    route: '/float/paneel',
+    titel: 'AXE Panel',
+    b: PANEEL_STRIP_B,
+    h: PANEEL_H_MAX,
+    minB: PANEEL_STRIP_B,
+    minH: 200,
   },
 };
 
@@ -141,6 +154,26 @@ export async function openZwevend(type: ZwevendType): Promise<void> {
       }
     } catch { /* blijft gecentreerd */ }
   }
+  /* Het paneel hoort rechts, verticaal gecentreerd (2 dec) — een bewaarde
+     plek niet: de strip is maar 46 px breed en leesFrame zou hem weggooien,
+     en een rand-paneel dat midden op het scherm opent is geen rand-paneel. */
+  let paneelH = o.h;
+  if (type === 'paneel') {
+    try {
+      const { primaryMonitor, currentMonitor } = await import('@tauri-apps/api/window');
+      const mon = (await currentMonitor()) || (await primaryMonitor());
+      if (mon) {
+        const scale = mon.scaleFactor || 1;
+        const schermB = mon.size.width / scale;
+        const schermH = mon.size.height / scale;
+        paneelH = Math.min(PANEEL_H_MAX, Math.round(schermH * 0.6));
+        plek = {
+          x: mon.position.x / scale + schermB - PANEEL_STRIP_B,
+          y: mon.position.y / scale + (schermH - paneelH) / 2,
+        };
+      }
+    } catch { /* blijft gecentreerd */ }
+  }
   /* De pet deelt met de notch: nooit zelf toetsenbordfocus, vaste maat, geen
      rechthoekige OS-schaduw om een transparante vorm. De tests op die regels
      pinnen de `type !== 'axe'`-uitdrukkingen hieronder letterlijk — daarom
@@ -149,8 +182,8 @@ export async function openZwevend(type: ZwevendType): Promise<void> {
   const win = new WebviewWindow(o.label, {
     url: `index.html#${o.route}`,
     title: o.titel,
-    width: type === 'axe' ? axeW : (opgeslagen?.b ?? o.b),
-    height: type === 'axe' ? axeH : (opgeslagen?.h ?? o.h),
+    width: type === 'axe' ? axeW : type === 'paneel' ? PANEEL_STRIP_B : (opgeslagen?.b ?? o.b),
+    height: type === 'axe' ? axeH : type === 'paneel' ? paneelH : (opgeslagen?.h ?? o.h),
     /* De notch mag kleiner dan zijn strook: ingeklapt is hij een handvat van
        180x16, en met de strook-minimum (900x80) zou macOS dat weigeren. */
     minWidth: type === 'axe' ? HANDVAT_BREEDTE : o.minB,

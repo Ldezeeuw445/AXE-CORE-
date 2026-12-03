@@ -9,6 +9,8 @@ mod launchd;
 mod omzetten;
 #[cfg(desktop)]
 mod notchknoppen;
+#[cfg(desktop)]
+mod webpagina;
 mod gesture_lock;
 mod scherm_slot;
 mod ontgrendelen;
@@ -426,6 +428,33 @@ fn lees_claude_live() -> Option<String> {
     fs::read_to_string(pad).ok()
 }
 
+/// Git-wijzigingen van een projectmap, voor het rand-paneel (2 dec):
+/// `git diff --stat HEAD` (gewijzigd t.o.v. de laatste commit) plus
+/// `git status --porcelain` (ongetrackt), als kale tekst -- het parsen zit
+/// in domain/overlay/randPaneel.ts waar het te toetsen is. Alleen een
+/// bestaande map onder de homedir; git zelf weigert alles wat geen repo is.
+#[tauri::command]
+fn git_wijzigingen(pad: String) -> Result<String, String> {
+    let home = std::env::var_os("HOME").ok_or_else(|| "HOME niet gezet".to_string())?;
+    let p = PathBuf::from(&pad);
+    if !p.is_dir() || !p.starts_with(PathBuf::from(&home)) {
+        return Err("geen map onder de homedir".into());
+    }
+    let diff = std::process::Command::new("/usr/bin/git")
+        .args(["-C", &pad, "diff", "--stat", "HEAD"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    let status = std::process::Command::new("/usr/bin/git")
+        .args(["-C", &pad, "status", "--porcelain"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    Ok(format!(
+        "{}\n-- ongetrackt --\n{}",
+        String::from_utf8_lossy(&diff.stdout),
+        String::from_utf8_lossy(&status.stdout)
+    ))
+}
+
 /// Luka's antwoord uit de notch op een toestemmingsvraag van Claude Code
 /// (18 nov). De hook (scripts/claude-notch-hook.py) wacht hooguit 25 s op
 /// ~/.axe/claude-antwoorden/<id>.json. Alleen een id van 16 hex-tekens en een
@@ -784,6 +813,19 @@ async fn mac_geluid(volume: Option<u8>) -> Result<notchknoppen::Geluid, String> 
     .map_err(|e| e.to_string())?
 }
 
+/// Volume per app (2 dec): Spotify/Music hebben een eigen `sound volume`.
+#[cfg(desktop)]
+#[tauri::command]
+async fn app_volumes() -> Vec<notchknoppen::AppVolume> {
+    tauri::async_runtime::spawn_blocking(notchknoppen::app_volumes).await.unwrap_or_default()
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn zet_app_volume(app: String, volume: u8) -> Result<Vec<notchknoppen::AppVolume>, String> {
+    tauri::async_runtime::spawn_blocking(move || notchknoppen::zet_app_volume(&app, volume)).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(desktop)]
 #[tauri::command]
 async fn mac_schakelaars(woord: Option<String>) -> Result<notchknoppen::Schakelaars, String> {
@@ -1026,6 +1068,7 @@ pub fn run() {
         list_vault_files,
         show_main_window,
         lees_claude_live,
+        git_wijzigingen,
         claude_antwoord,
         portal_bewaar,
         portal_klembord,
@@ -1037,6 +1080,8 @@ pub fn run() {
         muziek_stand,
         muziek_knop,
         mac_geluid,
+        app_volumes,
+        zet_app_volume,
         mac_knop,
         mac_schakelaars,
         toon_hoofdvenster_stil,
@@ -1058,6 +1103,13 @@ pub fn run() {
         ontgrendelen::wachtwoord_aanwezig,
         ontgrendelen::wachtwoord_wissen,
         ontgrendelen::ontgrendel_nu,
+        ontgrendelen::gezicht_bewaren,
+        ontgrendelen::gezicht_lezen,
+        ontgrendelen::gezicht_wissen,
+        webpagina::webpagina_toon,
+        webpagina::webpagina_rechthoek,
+        webpagina::webpagina_verberg,
+        webpagina::webpagina_stap,
     ]);
     #[cfg(not(desktop))]
     let builder = builder.invoke_handler(tauri::generate_handler![

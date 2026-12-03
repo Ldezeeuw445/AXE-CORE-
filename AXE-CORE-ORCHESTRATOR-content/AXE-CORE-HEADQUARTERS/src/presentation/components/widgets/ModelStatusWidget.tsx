@@ -65,10 +65,28 @@ export function CompactStatusRow({ label, status, tone, icon = 'Key', accent, co
   label: string; status: string; tone: KaartStand; icon?: string; accent?: string; color?: string;
 }) {
   const Icon = providerIcoon(icon);
+  /*
+   * `react-hooks/static-components` ziet een functie-aanroep tijdens de render
+   * waarvan de uitkomst als component wordt gebruikt, en waarschuwt dan dat de
+   * stand van dat component bij elke render wordt gewist.
+   *
+   * Dat kan hier niet. `providerIcoon` is een opzoektabel: hij geeft
+   * `ICONEN[naam] ?? Key` terug, en die iconen zijn module-niveau imports uit
+   * lucide-react. Dezelfde naam geeft dus letterlijk dezelfde referentie, elke
+   * render, en React ziet geen nieuw componenttype. Er is ook geen stand om te
+   * wissen -- een lucide-icoon is een pure svg.
+   *
+   * De regel blijft aan voor de rest van het bestand. Deze ene uitzondering
+   * staat hier mét uitleg omdat de echte "fix" (een switch over veertien
+   * iconen, op elke plek die er een nodig heeft) de garantie weghaalt waar
+   * `providerIcoon` voor bestaat: dezelfde provider krijgt overal hetzelfde
+   * plaatje.
+   */
   const statusColor = color ?? standKleur(tone, true);
   return (
     <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0, minHeight: 28, paddingBlock: 3, boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', flex: '1 1 0%', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {/* eslint-disable-next-line react-hooks/static-components -- opzoektabel, zie boven */}
         <Icon size={11} aria-hidden="true" style={{ color: accent ?? 'var(--accent-cyan)', flexShrink: 0 }} />
         <span className="text-axe-meta" title={label} style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       </div>

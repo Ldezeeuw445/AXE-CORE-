@@ -413,7 +413,7 @@ export default function ObsidianMemoryPanel({
             <div className="flex flex-col items-center justify-center py-10 gap-2 px-4 text-center">
               <Brain size={22} color="rgba(34,211,238,0.35)" />
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Nog geen notes. AXE schrijft reflecties hier naartoe — of voeg er zelf één toe.
+                No notes yet. AXE writes its reflections here — or add one yourself.
               </p>
             </div>
           )}

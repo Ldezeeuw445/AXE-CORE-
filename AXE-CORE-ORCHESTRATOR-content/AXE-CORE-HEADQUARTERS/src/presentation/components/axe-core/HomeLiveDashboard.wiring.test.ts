@@ -168,3 +168,14 @@ describe('Home v6: statuskaarten en groot scherm', () => {
     expect(css).toMatch(/^\.axe-hcc-extra \{ display: none; \}/m);
   });
 });
+
+describe('Home v7: ochtendbrief uit bestaande polls', () => {
+  it('bouwt de brief uit dezelfde polls, demo-handel, geen tweede fetch', () => {
+    const dash = bron('HomeLiveDashboard.tsx');
+    expect(dash).toContain('ochtendBrief({');
+    expect(dash).toContain('wachtLijsten(wachtItems)');
+    expect(dash).toContain('zetVak(vakTegels, vakStrook, vakBrief)');
+    expect(dash).toContain('/demo/i.test');
+    expect(dash).not.toMatch(/Math\.random/);
+  });
+});

@@ -48,7 +48,12 @@ export async function runCharts(
   }
 
   let closes: number[] = [];
-  let problem: EodProblem | null = null;
+  // Geen beginwaarde: beide takken van de try/catch zetten hem, dus een `null`
+  // hier zou nooit gelezen worden. Dat lijkt onschuldig, maar het verbergt
+  // precies het geval dat telt -- als er ooit een derde pad bij komt dat
+  // `problem` niet zet, valt dat nu om bij tsc in plaats van stil "geen
+  // probleem" te melden over een call die wel is mislukt.
+  let problem: EodProblem | null;
   try {
     const eod = await fetchEodHistoryChecked(symbol, daysAgoIso(60));
     problem = eod.problem;

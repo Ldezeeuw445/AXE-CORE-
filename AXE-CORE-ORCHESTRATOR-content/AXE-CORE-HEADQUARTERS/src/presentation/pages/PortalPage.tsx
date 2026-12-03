@@ -24,7 +24,7 @@ type Kaart = {
 };
 
 type Doel = { id: string; naam: string };
-const WAAR_IK_BEN: Doel = { id: 'alle', naam: 'Waar ik ben' };
+const WAAR_IK_BEN: Doel = { id: 'alle', naam: 'Where I am' };
 
 export default function PortalPage() {
   return <PortalPaneel />;
@@ -85,7 +85,7 @@ export function PortalPaneel({ ingebed = false }: { ingebed?: boolean }) {
       file,
       url: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
       staat: file.size > PORTAL_MAX_BYTES ? 'fout' : 'klaar',
-      fout: file.size > PORTAL_MAX_BYTES ? 'Te groot: Portal neemt tot 50 MB' : undefined,
+      fout: file.size > PORTAL_MAX_BYTES ? 'Too big: Portal takes up to 50 MB' : undefined,
       dx: 0,
     }));
     setKaarten((ks) => [...nieuw, ...ks]);
@@ -94,10 +94,10 @@ export function PortalPaneel({ ingebed = false }: { ingebed?: boolean }) {
   const plakKlembord = async () => {
     try {
       const tekst = await navigator.clipboard.readText();
-      if (!tekst.trim()) { setMelding('Je klembord is leeg'); return; }
+      if (!tekst.trim()) { setMelding('Your clipboard is empty'); return; }
       setKaarten((ks) => [{ key: `t-${Date.now()}`, tekst, staat: 'klaar', dx: 0 }, ...ks]);
     } catch {
-      setMelding('Klembord lezen mocht niet — tik nog eens en kies "Plak"');
+      setMelding('Reading the clipboard was blocked — tap again and choose "Paste"');
     }
   };
 
@@ -142,11 +142,11 @@ export function PortalPaneel({ ingebed = false }: { ingebed?: boolean }) {
         <AxeGezicht kleur={AXE_CYAAN} stemming={onderweg.length ? 'werkt' : 'rust'} size={ingebed ? 30 : 44} label="AXE" />
         <div>
           <h1>Portal</h1>
-          <p>Veeg naar links — het landt op {doel === 'alle' ? 'de Mac waar je zit' : doelNaam}.</p>
+          <p>Swipe left — it lands on {doel === 'alle' ? 'the Mac you are at' : doelNaam}.</p>
         </div>
       </header>
 
-      <div className="axe-portal__doelen" role="radiogroup" aria-label="Naar welke Mac">
+      <div className="axe-portal__doelen" role="radiogroup" aria-label="To which Mac">
         {doelen.map((d) => (
           <button key={d.id} type="button" role="radio" aria-checked={doel === d.id} onClick={() => setDoel(d.id)}>
             {d.naam}
@@ -156,10 +156,10 @@ export function PortalPaneel({ ingebed = false }: { ingebed?: boolean }) {
 
       <div className="axe-portal__knoppen">
         <button type="button" onClick={() => fileRef.current?.click()}>
-          <ImagePlus size={20} /> Foto, video of bestand
+          <ImagePlus size={20} /> Photo, video or file
         </button>
         <button type="button" onClick={() => void plakKlembord()}>
-          <ClipboardPaste size={20} /> Klembord
+          <ClipboardPaste size={20} /> Clipboard
         </button>
         <input ref={fileRef} type="file" multiple hidden onChange={(e) => { kies(e.target.files); e.target.value = ''; }} />
       </div>
@@ -168,7 +168,7 @@ export function PortalPaneel({ ingebed = false }: { ingebed?: boolean }) {
 
       <div className="axe-portal__stapel">
         {kaarten.length === 0 && (
-          <div className="axe-portal__leeg">Kies iets hierboven. Daarna: veeg de kaart naar links van je scherm af.</div>
+          <div className="axe-portal__leeg">Pick something above, then swipe the card off the left of your screen.</div>
         )}
         {kaarten.map((k) => (
           <div
@@ -184,17 +184,17 @@ export function PortalPaneel({ ingebed = false }: { ingebed?: boolean }) {
               <div className="axe-portal__icoon">{k.tekst !== undefined ? '“ ”' : (k.file?.name.split('.').pop() || '?').slice(0, 4).toUpperCase()}</div>
             )}
             <div className="axe-portal__info">
-              <b>{k.tekst !== undefined ? 'Klembord' : k.file?.name}</b>
+              <b>{k.tekst !== undefined ? 'Clipboard' : k.file?.name}</b>
               <span>
                 {k.staat === 'klaar' && (k.tekst !== undefined ? `${k.tekst.slice(0, 60)}${k.tekst.length > 60 ? '…' : ''}` : grootteTekst(k.file?.size ?? 0))}
-                {k.staat === 'vliegt' && 'Vliegt…'}
-                {k.staat === 'onderweg' && `Onderweg naar ${doelNaam}…`}
-                {k.staat === 'geland' && `Geland${k.fout ? ` op ${k.fout}` : ''} ✓`}
-                {k.staat === 'fout' && (k.fout || 'Mislukt')}
+                {k.staat === 'vliegt' && 'Sending…'}
+                {k.staat === 'onderweg' && `On its way to ${doelNaam}…`}
+                {k.staat === 'geland' && `Landed${k.fout ? ` on ${k.fout}` : ''} ✓`}
+                {k.staat === 'fout' && (k.fout || 'Failed')}
               </span>
             </div>
             {k.staat === 'klaar' && (
-              <button type="button" className="axe-portal__gooi" aria-label="Gooi naar Mac" onClick={() => void gooi(k)}>
+              <button type="button" className="axe-portal__gooi" aria-label="Send to Mac" onClick={() => void gooi(k)}>
                 <Send size={18} />
               </button>
             )}

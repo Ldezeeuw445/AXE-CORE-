@@ -53,12 +53,18 @@ html[data-axe-notch] {
      de BINNENkant: het venster is precies zo groot als de schil, dus een gloed
      naar buiten valt er onzichtbaar af. De sterkte is laag — 27 nov was
      zelfs de zachte cyaan gloed ín de kaart al te sterk. */
-  --rand-lijn: rgba(34, 211, 238, 0.14);
-  --rand-gloed: rgba(34, 211, 238, 0.08);
+  --rand-lijn: rgba(34, 211, 238, 0.18);
+  --rand-gloed: rgba(34, 211, 238, 0.12);
+  /* De stromende haarlijn (hieronder): accent als rgb-triplet zodat de
+     gradient er meerdere dekkingen van kan maken, piek is de helderheid
+     in het midden, tempo de snelheid van de stroom. */
+  --rand-accent: 34, 211, 238;
+  --rand-piek: 0.5;
+  --rand-tempo: 9s;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.06) inset,
     inset 0 -1px 0 var(--rand-lijn),
-    inset 0 -14px 26px -16px var(--rand-gloed);
+    inset 0 -16px 30px -16px var(--rand-gloed);
   transition: box-shadow 0.6s ease;
   border-top: none;
   color: var(--axe-notch-ink);
@@ -82,24 +88,60 @@ html[data-axe-notch] {
 /* ── Het randlicht per toestand (2 dec) ────────────────────────────────────
  * De schil draagt data-toestand (net als de bol), dus de rand kan meekleuren.
  * Werkt en denkt delen hun blauw; luistert is het cyaan van de mic. */
-.axe-ov[data-toestand='rust'] { --rand-lijn: rgba(34, 211, 238, 0.14); --rand-gloed: rgba(34, 211, 238, 0.08); }
+.axe-ov[data-toestand='rust'] { --rand-lijn: rgba(34, 211, 238, 0.18); --rand-gloed: rgba(34, 211, 238, 0.12); --rand-accent: 34, 211, 238; --rand-piek: 0.5; --rand-tempo: 9s; }
 .axe-ov[data-toestand='werkt'],
-.axe-ov[data-toestand='denkt'] { --rand-lijn: rgba(59, 130, 246, 0.30); --rand-gloed: rgba(59, 130, 246, 0.16); }
-.axe-ov[data-toestand='luistert'] { --rand-lijn: rgba(34, 211, 238, 0.34); --rand-gloed: rgba(34, 211, 238, 0.20); }
+.axe-ov[data-toestand='denkt'] { --rand-lijn: rgba(59, 130, 246, 0.32); --rand-gloed: rgba(59, 130, 246, 0.18); --rand-accent: 59, 130, 246; --rand-piek: 0.65; --rand-tempo: 4s; }
+.axe-ov[data-toestand='luistert'] { --rand-lijn: rgba(34, 211, 238, 0.36); --rand-gloed: rgba(34, 211, 238, 0.24); --rand-accent: 34, 211, 238; --rand-piek: 0.7; --rand-tempo: 3s; }
 .axe-ov[data-toestand='wacht'] {
   --rand-lijn: rgba(251, 191, 36, 0.36);
   --rand-gloed: rgba(251, 191, 36, 0.20);
+  --rand-accent: 251, 191, 36;
+  --rand-piek: 0.65;
+  --rand-tempo: 5s;
   /* Wachten ademt zachtjes: iets dat op jóu wacht mag je uit je ooghoeken
      zien, ook als het woord 'wacht op jou' buiten beeld valt. */
   animation: axe-rand-wacht 2.6s ease-in-out infinite;
 }
-.axe-ov[data-toestand='onbereikbaar'] { --rand-lijn: rgba(239, 68, 68, 0.32); --rand-gloed: rgba(239, 68, 68, 0.16); }
+.axe-ov[data-toestand='onbereikbaar'] { --rand-lijn: rgba(239, 68, 68, 0.32); --rand-gloed: rgba(239, 68, 68, 0.18); --rand-accent: 239, 68, 68; --rand-piek: 0.55; --rand-tempo: 6s; }
 
 /* De volledige shadow-lijst in de keyframes: tussen twee var()-waarden
    animeren kan CSS niet, en een halve overgang ziet eruit als knipperen. */
 @keyframes axe-rand-wacht {
-  0%, 100% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.28), inset 0 -14px 26px -16px rgba(251, 191, 36, 0.14); }
-  50% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.5), inset 0 -14px 30px -14px rgba(251, 191, 36, 0.30); }
+  0%, 100% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.28), inset 0 -16px 30px -16px rgba(251, 191, 36, 0.14); }
+  50% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, inset 0 -1px 0 rgba(251, 191, 36, 0.5), inset 0 -16px 34px -14px rgba(251, 191, 36, 0.32); }
+}
+
+/* ── De stromende haarlijn (2 dec, Luka: "edge glow en luxe uitstraling") ──
+ * De platte 1px-lijn van vanmorgen viel weg op een donker bureaublad. Dit is
+ * de laag die hem het Glance-gevoel geeft: een 2px haarlijn langs de
+ * onderrand waarvan een helder midden langzaam over de rand stroomt, in de
+ * kleur van de toestand (werkt = sneller, luistert = helderder). Een lijn,
+ * geen vulling (wet 10). Hij zit in ::before; ::after was al van de
+ * bovenrand-arcering. De vaste grondlijn in de box-shadow eronder blijft,
+ * dus zonder beweging (zie de media-query) blijft de rand leesbaar. */
+.axe-ov::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    rgba(var(--rand-accent), 0) 0%,
+    rgba(var(--rand-accent), 0.10) 22%,
+    rgba(var(--rand-accent), var(--rand-piek)) 50%,
+    rgba(var(--rand-accent), 0.10) 78%,
+    rgba(var(--rand-accent), 0) 100%);
+  background-size: 240% 100%;
+  background-position: 120% 0;
+  animation: axe-rand-stroom var(--rand-tempo) linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes axe-rand-stroom {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
 }
 
 /* Een peek (een vraag, iets dat klaar is, een worp vanaf de iPhone) laat de
@@ -108,12 +150,14 @@ html[data-axe-notch] {
    klasse is bewust: `.axe-ov[data-toestand='rust']` is even specifiek als één
    klasse plus attribuut, dus zonder `.axe-ov` ervoor zou de toestandregel
    deze flits altijd winnen. Tijdens 'wacht' doet de puls hem al. */
-.axe-ov.axe-ov--blik { --rand-lijn: rgba(255, 255, 255, 0.45); }
+.axe-ov.axe-ov--blik { --rand-lijn: rgba(255, 255, 255, 0.45); --rand-accent: 255, 255, 255; --rand-piek: 0.75; }
 
-/* Wie verminderde beweging vraagt, krijgt ook geen ademende rand; de amber
-   lijn zelf blijft, want dát is informatie en geen beweging. */
+/* Wie verminderde beweging vraagt, krijgt ook geen ademende of stromende
+   rand; de lijnen zelf blijven, want dát is informatie en geen beweging.
+   De haarlijn krijgt dan een stilstaand, gecentreerd midden. */
 @media (prefers-reduced-motion: reduce) {
   .axe-ov[data-toestand='wacht'] { animation: none; }
+  .axe-ov::before { animation: none; background-position: 50% 0; }
 }
 /**
  * Sterretjes op het zwarte vlak — "echt al heel subtiel detail" (Luka, 5 nov).
@@ -1005,6 +1049,13 @@ button.axe-ov__pil { cursor: pointer; }
 .axe-ov__muziek-knoppen button.is-groot { width: 40px; height: 40px; font-size: 15px; background: rgba(255,255,255,.14); }
 .axe-ov__mac { flex-direction: row; align-items: center; gap: 10px; }
 .axe-ov__mac input[type=range] { flex: 1; accent-color: var(--axe-notch-accent); }
+
+/* Volume per app (2 dec): een rijtje per draaiende muziek-app, onder het
+   systeemvolume. Geen eigen vlak-kleur — het erft het kaartmateriaal. */
+.axe-ov__appvolume { gap: 8px; }
+.axe-ov__appvolume-rij { display: flex; align-items: center; gap: 10px; }
+.axe-ov__appvolume-rij .axe-ov__w-label { width: 74px; flex: none; }
+.axe-ov__appvolume-rij input[type=range] { flex: 1; accent-color: var(--axe-notch-accent); }
 
 .axe-ov__blok-tabs { display: flex; gap: 6px; }
 .axe-ov__blok-tabs button[aria-selected="true"] { border-color: var(--axe-notch-accent); color: var(--axe-notch-accent); }

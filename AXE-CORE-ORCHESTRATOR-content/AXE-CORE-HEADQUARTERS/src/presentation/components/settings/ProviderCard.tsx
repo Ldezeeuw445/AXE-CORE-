@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Check, ChevronRight, Eye, EyeOff, Loader2, Trash2 } from 'lucide-react';
 import { standTekst, standKleur, type KaartStand } from '@/domain/providerCardStand';
 import type { ProviderUsageSnapshot } from '@/infrastructure/persistence/providerUsageService';
+import { usageTekst } from './providerUsageTekst';
 
 /**
  * A failed key-test's reason can arrive as a plain string OR as the provider's
@@ -21,69 +22,6 @@ function foutRegel(f: unknown): string {
   return String(f);
 }
 
-
-export function usageTekst(snapshot?: ProviderUsageSnapshot | null): { kop: string; regel: string; detail: string } {
-  if (!snapshot) return {
-    kop: 'USAGE',
-    regel: 'No real measurement yet',
-    detail: 'Filled by real calls or Refresh usage.',
-  };
-
-  const b = snapshot.balance;
-  if (b?.supported && b.kind === 'balance') {
-    if ((b.provider === 'openrouter' || b.provider === 'openrouter2') && typeof b.limit_remaining === 'number') {
-      const windowText = b.limit_reset ? ` · reset ${b.limit_reset}` : '';
-      const week = typeof b.usage_weekly === 'number' ? ` · used this week ${b.usage_weekly.toFixed(2)}` : '';
-      return {
-        kop: 'BALANCE',
-        regel: `${b.limit_remaining.toFixed(2)} credits resterend`,
-        detail: `limiet ${typeof b.limit === 'number' ? b.limit.toFixed(2) : '—'}${week}${windowText}`,
-      };
-    }
-    if (b.provider === 'elevenlabs' && typeof b.remaining === 'number') {
-      const reset = b.reset_unix ? new Date(b.reset_unix * 1000).toLocaleDateString() : '—';
-      return {
-        kop: 'BALANCE',
-        regel: `${b.remaining.toLocaleString()} credits resterend`,
-        detail: `${(b.used ?? 0).toLocaleString()} / ${(b.limit ?? 0).toLocaleString()} used · reset ${reset}${b.tier ? ` · ${b.tier}` : ''}`,
-      };
-    }
-    if (b.provider === 'deepseek' && b.balances?.length) {
-      const first = b.balances[0];
-      return {
-        kop: 'BALANCE',
-        regel: `${first.total_balance ?? '—'} ${first.currency ?? ''} available`.trim(),
-        detail: `bought ${first.topped_up_balance ?? '—'} · grant ${first.granted_balance ?? '—'}`,
-      };
-    }
-  }
-
-  const quota = snapshot.quota ?? {};
-  const vind = (suffix: string) => Object.entries(quota).find(([k]) => k.endsWith(suffix))?.[1];
-  const req = vind('remaining-requests') ?? vind('requests-remaining');
-  const tok = vind('remaining-tokens') ?? vind('tokens-remaining');
-  const reqReset = vind('reset-requests') ?? vind('requests-reset');
-  const tokReset = vind('reset-tokens') ?? vind('tokens-reset');
-  if (req || tok) {
-    return {
-      kop: 'RATE LIMIT',
-      regel: [req ? `${req} requests` : '', tok ? `${tok} tokens` : ''].filter(Boolean).join(' · ') + ' remaining',
-      detail: [reqReset ? `requests reset ${reqReset}` : '', tokReset ? `tokens reset ${tokReset}` : ''].filter(Boolean).join(' · ') || 'last real provider response',
-    };
-  }
-
-  if (b && b.supported === false) return {
-    kop: 'USAGE',
-    regel: 'Exact balance not available through this key',
-    detail: 'AXE shows rate-limit headroom here as soon as the provider returns it on a real call.',
-  };
-
-  return {
-    kop: 'USAGE',
-    regel: 'Provider returned no remaining quota',
-    detail: snapshot.updatedAt ? `last checked ${new Date(snapshot.updatedAt).toLocaleTimeString('en-GB')}` : '—',
-  };
-}
 
 /**
  * One provider, one card — the same card for every one of them.

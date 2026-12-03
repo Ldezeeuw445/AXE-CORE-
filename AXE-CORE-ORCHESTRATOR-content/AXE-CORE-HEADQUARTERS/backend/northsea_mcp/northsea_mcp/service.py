@@ -125,12 +125,25 @@ _BEDANKT = "Thank you for your interest in working with NorthSea Commodity Partn
 _NOG_OPEN = re.compile(r"\n\nFrom the information we hold, the following points are still open: [^\n]*")
 
 
-def eerste_contact_tekst(tekst: str, *, product: str, kant: str) -> str:
+def eerste_contact_tekst(tekst: str, *, product: str, kant: str,
+                         full_name: str | None = None, company_name: str | None = None) -> str:
+    # 2 dec: 'Dear Sir or Madam' ging hier altijd in, ook naar info@/office@.
+    # Zonder persoonsnaam: Dear colleagues at <bedrijf>, nooit Sir/Madam. De
+    # autosend-poort weigert het sjabloon alsnog; dit is alleen de brieftekst.
+    from .engine_rules import person_first_name
+    first = person_first_name(full_name)
+    bedrijf = " ".join((company_name or "").split()) or None
+    if first:
+        aanhef = f"Dear {first},"
+    elif bedrijf:
+        aanhef = f"Dear colleagues at {bedrijf},"
+    else:
+        aanhef = "Dear colleagues,"
     if tekst.startswith(_BEDANKT):
         wat = (f"We are reviewing a requirement for {product} and would like to understand whether you can supply it."
                if kant == "supplier" else
                f"We are reviewing supply of {product} and would like to understand your current requirement.")
-        tekst = ("Dear Sir or Madam,\n\nNorthSea Commodity Partners is an independent commodity intermediary. "
+        tekst = (f"{aanhef}\n\nNorthSea Commodity Partners is an independent commodity intermediary. "
                  f"{wat}\n\n" + tekst[len(_BEDANKT):])
     return _NOG_OPEN.sub("", tekst)
 
@@ -1380,9 +1393,15 @@ class NorthSeaService:
         else:
             tekst += f"\n\n{slot}\n\nKind regards,\nNorthSea Commodity Partners"
 
+        from . import facts_voice
+        extra_bron = [str(c.value) for c in feiten if getattr(c, "value", None) not in (None, "")]
+        tekst, feit_notes = facts_voice.pas_toe(tekst, extra_bron)
+        nooit = facts_voice.never_phrases()
+
         gevoelig = is_sensitive_text(objective) or is_sensitive_text(tekst.replace(slot, ""))
         notes = ["Draft only. Nothing was sent.",
-                 "Sending requires a human approval (northsea_approve_draft or the Deal Desk), then northsea_send_approved_communication."]
+                 "Sending requires a human approval (northsea_approve_draft or the Deal Desk), then northsea_send_approved_communication.",
+                 *feit_notes]
         if beleid == "review_required":
             notes.append("Contact policy is review_required: automation is blocked; only Luka can decide whether to contact this counterparty.")
         if objective.strip():
@@ -1414,15 +1433,34 @@ class NorthSeaService:
             else:
                 if eerste_contact:
                     onderwerp = onderwerp.removeprefix("Re: ")
-                    tekst = eerste_contact_tekst(tekst, product=product, kant=kant)
+                    tekst = eerste_contact_tekst(
+                        tekst, product=product, kant=kant,
+                        full_name=(primair or {}).get("full_name"),
+                        company_name=(company or {}).get("company_name"),
+                    )
+                    tekst, extra_notes = facts_voice.pas_toe(tekst, extra_bron)
+                    notes.extend(extra_notes)
                 # Luka's vaste regel (16 nov): een vrijblijvende eerste kwalificatiemail
                 # mag zonder hem, binnen de grenzen hieronder. Anders: pending, zoals altijd.
+                # 2 dec: de inhoudspoort geldt hier óók — generiek first-touch
+                # (Sir/Madam, info@, 'supply qualification') wordt een concept, nooit auto-send.
                 regel = None
                 if policy_allowed and eerste_contact and beleid not in ("review_required",):
-                    from .engine_rules import banned_outbound_claims
-                    # Zelfde inhoudspoort als de engine: verboden claims gaan nooit vanzelf.
-                    if banned_outbound_claims(tekst):
-                        regel = None
+                    from .engine_rules import autosend_block_reason
+                    inhoud_nee = autosend_block_reason(
+                        tekst,
+                        full_name=(primair or {}).get("full_name"),
+                        email=primair.get("email"),
+                        company_name=(company or {}).get("company_name"),
+                        subject=onderwerp,
+                        purpose=f"NorthSea MCP outreach: {template}",
+                        template=template,
+                        has_thread=bool(draad),
+                        require_personal_body=False,
+                        never_phrases=nooit,
+                    )
+                    if inhoud_nee:
+                        notes.append(f"Not auto-sent: {inhoud_nee}. Saved for Luka to review.")
                     else:
                         regel = await self._policy_ruimte(primair["email"])
                 if regel and not regel.get("allowed"):
@@ -1499,27 +1537,35 @@ class NorthSeaService:
         if (d.get("approval_status") != "not_required" or not regel.get("allowed") or d.get("sensitive_action")
                 or not (eerste or vervolg)):
             raise PolicyDenied("policy_send_not_allowed", "This draft is not a policy-allowed first qualification mail.")
-        if vervolg:
-            from .engine_rules import followup_autosend_block_reason
-            contact = None
-            company = None
-            if d.get("company_id"):
-                company = await self.repo.get_company(d["company_id"])
-                for c in await self.repo.list_contacts(d["company_id"]):
-                    if c.get("id") == d.get("contact_id"):
-                        contact = c
-                        break
-            inhoud_nee = followup_autosend_block_reason(
-                d.get("body"),
-                full_name=(contact or {}).get("full_name"),
-                email=d.get("to_email"),
-                company_name=(company or {}).get("company_name"),
+        # Laatste poort: first-contact én vervolg. Een al gemarkeerd not_required
+        # concept (zoals Atlantic/Sarkuysan/Espatech op 29 nov–1 dec) gaat hier
+        # alsnog niet de deur uit.
+        from .engine_rules import autosend_block_reason
+        contact = None
+        company = None
+        if d.get("company_id"):
+            company = await self.repo.get_company(d["company_id"])
+            for c in await self.repo.list_contacts(d["company_id"]):
+                if c.get("id") == d.get("contact_id"):
+                    contact = c
+                    break
+        from . import facts_voice as _fv
+        inhoud_nee = autosend_block_reason(
+            d.get("body"),
+            full_name=(contact or {}).get("full_name"),
+            email=d.get("to_email"),
+            company_name=(company or {}).get("company_name"),
+            subject=d.get("subject"),
+            purpose=d.get("purpose"),
+            has_thread=bool(d.get("communication_id")),
+            require_personal_body=vervolg,
+            never_phrases=_fv.never_phrases(),
+        )
+        if inhoud_nee:
+            raise PolicyDenied(
+                "policy_send_not_allowed",
+                "This mail is not personal enough to send without Luka.",
             )
-            if inhoud_nee:
-                raise PolicyDenied(
-                    "policy_send_not_allowed",
-                    "This follow-up is not personal enough to send without Luka.",
-                )
         res = await self.repo.send_approved_reply(d["id"], requested_by=caller.principal)
         if res.get("ok"):
             return SendResult(draft_id=d["id"], submitted=not res.get("duplicate"), duplicate=bool(res.get("duplicate")),

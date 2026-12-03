@@ -21,7 +21,7 @@
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Power, RefreshCw, Settings } from 'lucide-react';
+import { ExternalLink, Power, RefreshCw, Settings } from 'lucide-react';
 import { meaningVar } from '@/domain/meaning';
 import type { TradingDeskState } from './useTradingDeskState';
 
@@ -34,6 +34,11 @@ function volgende(autopilot: TradingDeskState['autopilot']): string | null {
   const mins = Math.round((nextAt - Date.now()) / 60_000);
   return mins <= 0 ? 'nu' : `over ~${mins}m`;
 }
+
+const EXTERN = [
+  { label: 'TradingOS', url: 'https://tradingosapp.com', kleur: 'var(--accent-cyan)' },
+  { label: 'Krypt.cc', url: 'https://krypt.cc', kleur: 'var(--warning)' },
+] as const;
 
 export function TradingTopbar({
   desk, onOpenSettings,
@@ -92,15 +97,25 @@ export function TradingTopbar({
         disabled={killSwitchBusy}
         className="px-2 py-1 rounded-full text-[10px] font-mono-data disabled:opacity-50"
         style={{ color: meaningVar('broken') }}
-        title="Sluit alles en zet de autopilot uit"
+        title="Close everything and turn the autopilot off"
       >
-        {killSwitchBusy ? 'sluiten…' : 'KILL'}
+        {killSwitchBusy ? 'closing…' : 'KILL'}
       </button>
 
-      <button type="button" onClick={() => void desk.reload()} className="p-1 rounded" style={{ color: 'var(--text-muted)' }} title="Verversen">
+      {/* De externe apps stonden in een eigen kopbalk boven de plaat van de
+          Trading-desk (2 dec): een tweede balk die de plaat 37px omlaag duwde.
+          Hier staan ze waar de rest van de desk-bediening staat. */}
+      {EXTERN.map((e) => (
+        <a key={e.label} href={e.url} target="_blank" rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 px-1.5 py-1 text-[10px] font-medium whitespace-nowrap" style={{ color: e.kleur }}>
+          {e.label} <ExternalLink size={10} />
+        </a>
+      ))}
+
+      <button type="button" onClick={() => void desk.reload()} className="p-1 rounded" style={{ color: 'var(--text-muted)' }} title="Refresh">
         <RefreshCw size={12} className={desk.loading ? 'animate-spin' : ''} />
       </button>
-      <button type="button" onClick={onOpenSettings} className="p-1 rounded" style={{ color: 'var(--text-muted)' }} title="Instellingen">
+      <button type="button" onClick={onOpenSettings} className="p-1 rounded" style={{ color: 'var(--text-muted)' }} title="Settings">
         <Settings size={12} />
       </button>
     </>,

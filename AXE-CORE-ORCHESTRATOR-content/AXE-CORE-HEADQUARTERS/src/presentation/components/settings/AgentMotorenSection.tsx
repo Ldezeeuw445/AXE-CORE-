@@ -1,6 +1,6 @@
 import { workerKeuzes } from '@/domain/chatModelKeuzes';
 import { readProviderUsage } from '@/infrastructure/persistence/providerUsageService';
-import { usageTekst } from './ProviderCard';
+import { usageTekst } from './providerUsageTekst';
 import { Link } from 'react-router';
 import { bossAgent, projectsOrchAgent, managersOnderProjects } from '@/domain/agents/bossRoute';
 import { useServerAgents } from '@/presentation/components/axe-core/useServerAgents';

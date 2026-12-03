@@ -1478,11 +1478,17 @@ class Planner:
             return ""
         try:
             namen = bouw_publiceer.archieven(_git, pad, branch)
+            aantal = bouw_publiceer.archief_aantal(_git, pad, branch)
         except Exception as e:  # noqa: BLE001
             log.info("planner: archieven van %s onleesbaar (%s)", repo, e)
             return ""
         basis = (vers or {}).get("basis") or f"origin/{bouw_publiceer.basis_voor(repo) or 'main'}"
-        return "\n" + bouw_publiceer.archief_prompt(namen, basis) if namen else ""
+        if aantal >= bouw_publiceer.TREDMOLEN_DREMPEL:
+            # Zichtbaar in het log, niet alleen in het prompt: een lus die zich
+            # vastdraait hoort op te vallen zonder dat iemand de takken telt.
+            log.warning("planner: %s is al %d keer gearchiveerd op %s — zoekt de lus de oorzaak?",
+                        repo, aantal, branch)
+        return "\n" + bouw_publiceer.archief_prompt(namen, basis, aantal) if namen else ""
 
     def _bouwljist(self, repo: str) -> dict:
         """Eerste open taak uit docs/BOUWLIJST.md in de (net ververste) checkout."""

@@ -333,6 +333,23 @@ def test_draft_without_named_contact_is_not_sir_or_madam_and_cannot_autosend():
         company_name="Paramount") == "no named contact"
 
 
+def test_generic_qualification_template_is_first_touch_only():
+    assert e.is_generic_qualification_template(
+        subject="Copper Cathode — supply qualification",
+        purpose="NorthSea MCP outreach: supplier_qualification", has_thread=False)
+    assert not e.is_generic_qualification_template(
+        subject="Re: Copper Cathode — supply qualification",
+        purpose="Follow-up 1 (engine)", has_thread=True)
+    persoonlijk = "Dear Chanda,\n\nI am following up with Mopani Copper Mines PLC."
+    assert e.autosend_block_reason(
+        persoonlijk, full_name="Chanda Mwale", email="chanda@mopani.com",
+        company_name="Mopani Copper Mines PLC",
+        subject="Copper Cathode — supply qualification",
+        purpose="NorthSea MCP outreach: supplier_qualification",
+        has_thread=False, require_personal_body=False,
+    ) == "generic supply qualification template"
+
+
 def test_generic_salutation_and_banned_claims_block_autosend():
     assert e.has_generic_salutation("Dear Sir or Madam,\n\nFollowing up.")
     assert e.has_generic_salutation("To whom it may concern, please reply.")
@@ -346,6 +363,20 @@ def test_generic_salutation_and_banned_claims_block_autosend():
     assert e.followup_autosend_block_reason(
         banned, full_name="Chanda Mwale", email="chanda@mopani.com",
         company_name="Mopani Copper Mines PLC").startswith("banned claim")
+    persoonlijk = "Dear Chanda,\n\nI am following up with Mopani Copper Mines PLC."
+    assert e.autosend_block_reason(
+        persoonlijk + "\n[needs fact]",
+        full_name="Chanda Mwale", email="chanda@mopani.com",
+        company_name="Mopani Copper Mines PLC",
+        has_thread=True, require_personal_body=False,
+    ) == "unsourced claim ([needs fact])"
+    assert e.autosend_block_reason(
+        persoonlijk + "\nAs per my last email.",
+        full_name="Chanda Mwale", email="chanda@mopani.com",
+        company_name="Mopani Copper Mines PLC",
+        has_thread=True, require_personal_body=False,
+        never_phrases=["as per my last email"],
+    ) == "banned phrase: as per my last email"
 
 
 def test_draft_falls_back_to_blocker_questions():

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { gedeeldeStappen, stapAf, stapZelf, type GedeeldeStap } from '@/infrastructure/gateways/axeCoreApiService';
 import { AXE_AGENTS } from '@/domain/agents/roster';
 import { isMacStap } from '@/domain/taken/takenRuis';
+import { zelfReden } from '@/domain/taken/zelfReden';
 
 function wieNaam(wie: string | null | undefined): string {
   const id = String(wie || '').toLowerCase();
@@ -19,12 +20,6 @@ function wieNaam(wie: string | null | undefined): string {
   if (id === 'samen') return 'Together';
   const a = AXE_AGENTS.find((x) => x.id === id);
   return a ? (a.kort || a.name) : (id || 'AXE');
-}
-
-/** "AXE API 409: reden" -> "reden" (de VPS zegt waarom AXE het niet overneemt). */
-export function zelfReden(e: unknown): string {
-  const t = e instanceof Error ? e.message : String(e ?? '');
-  return t.replace(/^AXE API \d+:\s*/, '') || 'AXE could not take this over.';
 }
 
 function Kolom({ titel, kleur, stappen, leeg, onAf, onZelf, melding }: {

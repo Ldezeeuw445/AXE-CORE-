@@ -19,6 +19,7 @@ import {
   agentVoorTab,
   tabLabelVoorKluis,
 } from '@/domain/obsidian/werkplek';
+import { KENNIS_ZADEN } from '@/domain/kennis/zaadBestanden';
 
 export interface ZaadNotitie {
   path: string;
@@ -110,6 +111,10 @@ export function kluisZaadNotities(): ZaadNotitie[] {
         '',
       ].join('\n'),
     });
+  }
+
+  for (const n of KENNIS_ZADEN) {
+    uit.push({ path: n.path, title: n.title, content: n.content, tags: [...n.tags] });
   }
 
   return uit;

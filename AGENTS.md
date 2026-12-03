@@ -209,11 +209,11 @@ weer meer zijn — kijk daar dus eerst of er iemand anders loopt.
 
 ```bash
 cd AXE-CORE-ORCHESTRATOR-content/AXE-CORE-HEADQUARTERS
-npx tsc --noEmit          # 0 fouten (1 dec) — houd het zo
-npm run typecheck         # 0 fouten (1 dec) — beide configuraties, zie hieronder
-npx vitest run            # 4027 tests, 547 bestanden; allemaal groen
+npx tsc --noEmit          # 0 fouten (2 dec) — houd het zo
+npm run typecheck         # 0 fouten (2 dec) — beide configuraties, zie hieronder
+npx vitest run            # 4054 tests, 551 bestanden; allemaal groen
 npm run lint              # poort t.o.v. eslint-baseline.json — faalt alleen op NIEUWE
-                          # vondsten, en staat nu al rood: 14 nieuw / 462 bekend
+                          # vondsten, en staat nu al rood: 10 nieuw / 462 bekend
 npx eslint src            # volle backlog (~443 fouten, 34 waarschuwingen); na een echte fix: npm run lint:baseline
 python3 scripts/vps_sync.py check   # box en repo eens
 python3 scripts/bouwlijst_stand.py --check   # % klaar bovenaan BOUWLIJST klopt
@@ -223,25 +223,81 @@ In BOUWLIJST.md is `[x]` alleen klaar als het live staat én in het echt
 bewezen is; gebouwd maar niet live of niet bewezen is `[~]`. Het percentage
 bovenaan telt alleen `[x]` en wordt door het script gezet, nooit met de hand.
 
-**Deze getallen zijn een meetlat, geen wens** (gemeten 1 dec 2026 op
-`71001ac`). Ze stonden lang op 733 en 427 terwijl het er 2203 en 457 waren, en
+**Deze getallen zijn een meetlat, geen wens** (gemeten 2 dec 2026 op
+`e5142b1`). Ze stonden lang op 733 en 427 terwijl het er 2203 en 457 waren, en
 dan is "is het nog groen?" niet meer te beantwoorden: je ziet rood en weet niet
 of jij dat deed. Klopt een getal niet meer, meet opnieuw en werk het hier bij —
 een meetlat die achterloopt is erger dan geen meetlat.
 
-**`npm run lint` staat zelf al rood, en dat is geen opdracht aan jou.** 14
-vondsten buiten `eslint-baseline.json`, in code die er al stond:
-`SphereStage.tsx` (4), `KeysPerAppSection.tsx` (2), `GeldSlot.tsx`,
-`charts.ts` en nog zes. Ze gaan vrijwel allemaal over `react-hooks/purity` en
-`set-state-in-effect` — regels die strenger zijn geworden, niet code die
-veranderd is. Vergelijk dus ook hier lijsten en geen aantallen (`npm run lint
-2>&1 | grep ^src/`), vóór en ná je wijziging. Ruim ze op als je er toch zit,
-en laat de basis daarna krimpen met `npm run lint:baseline` — nooit groeien.
+**`npm run lint` staat zelf al rood, en dat is geen opdracht aan jou.** Nog 8
+vondsten buiten `eslint-baseline.json`, in code die er al stond (het waren 14;
+de zes die zonder draaiende app te bewijzen waren zijn op 2 dec weg, zie
+BOUWLIJST punt 5.0):
+
+| waar | regel | wat het vraagt |
+|---|---|---|
+| `SphereStage.tsx` 126/172/178, `BureauPage.tsx:29`, `ChatsPage.tsx:68` | `set-state-in-effect` | `setBezig(true)` bovenaan een effect. De fix is klein maar verandert wát je ziet tijdens het laden — en dat is hier niet te zien, want deze suite draait zonder DOM. |
+| `SphereStage.tsx:130` | `purity` | onzuivere aanroep tijdens render, in een three.js-scène waar dat misschien juist hoort. Vraagt dat iemand de scène draait. |
+| `KeysPerAppSection.tsx:237` | `immutability` | een module-object dat testuitslagen tussen instanties deelt. Netjes maken is die stand naar een store verhuizen: een verbouwing, geen lint-fix. |
+
+Daar kwamen er op 2 dec twee bij uit een andere sessie, en die staan er nog:
+
+| waar | regel | wat het is |
+|---|---|---|
+| `FloatPaneel.tsx:84` | `set-state-in-effect` | negende van dezelfde soort; hoort bij de ronde hierboven |
+| `algoLoopService.test.ts:5` | `no-unused-vars` op `_input` | de parameter is al onderstreept, dus de regel mist `argsIgnorePattern: '^_'`. Dat is een config-wijziging die de hele repo raakt (en de basis mogelijk laat krimpen) — doe hem apart en meet vóór en ná, niet tussendoor |
+
+**Let op bij het lezen van deze poort: hij kapt af op acht regels**
+(`REGELS_MAX` in `scripts/eslint-gate.mjs`). Staat er "10 nieuw" en zie je er
+acht, dan zijn er twee die je niet te zien krijgt. Tel dus het getal, niet de
+regels. Wil je ze allemaal zien, zet `REGELS_MAX` tijdelijk hoger — en zet hem
+terug.
+
+De acht van de eerste tabel zijn hetzelfde soort werk: iemand met de app open,
+in één ronde.
+Ze gaan over regels die strenger zijn geworden, niet over code die veranderd
+is. Vergelijk ook hier lijsten en geen aantallen (`npm run lint 2>&1 | grep
+^src/`), vóór en ná je wijziging. Ruim ze op als je er toch zit, en laat de
+basis daarna krimpen met `npm run lint:baseline` — nooit groeien.
+
+**En als je een vondst een valse melding vindt, zet de reden erbij.** In
+`ModelStatusWidget.tsx` staat daar een voorbeeld van: één
+`eslint-disable-next-line` met vijftien regels uitleg waarom
+`react-hooks/static-components` daar niet kan kloppen. Een kale disable is
+hetzelfde als de basis laten groeien — je zet de poort uit en niemand kan
+later nakijken of je het goed zag. Let ook op wáár hij hoort: die regel meldt
+op de JSX-regel, niet op de `const` erboven, en in JSX moet het
+`{/* eslint-disable-next-line … */}` zijn.
 
 Lint in de bouwlus (`npm run lint`) faalt alleen op vondsten die niet in
 `eslint-baseline.json` staan. De volle backlog blijft zichtbaar met
 `npx eslint src`. Na een echte fix krimpt de basis met `npm run lint:baseline`;
 groeien verbergt nieuwe fouten.
+
+### De bouwlus draaide vijf weken rond (2 dec)
+
+Dit staat hier omdat het je anders opnieuw overkomt, en omdat het uitlegt
+waarom `archief_prompt` niet meer alleen "port het over" zegt.
+
+Op axe-companion stonden **dertien** archieftakken, van 28 okt tot 2 dec
+(`axe-agent-archief-20261028-1113` tot `-20261202-1410`). Elke ronde bouwde
+echt werk, botste op de merge, werd door `ververs_werkbranch` gearchiveerd en
+begon opnieuw vanaf main; de ronde daarna haalde het uit het archief, bouwde
+verder, en botste weer. De PR's gingen dicht zonder merge.
+
+Het botste altijd op hetzelfde: dáár hield `package.json` 112 testpaden op één
+regel van 4320 tekens, dus elke tak die een test toevoegde raakte diezelfde
+regel als main. Die oorzaak is in Companion weggehaald (`scripts/run-tests.mjs`
+zoekt de tests nu op), en in `bouw_publiceer.py` zegt het prompt vanaf drie
+archieven (`TREDMOLEN_DREMPEL`) iets anders: zoek eerst uit wát er botst en
+ruim die oorzaak op, en kun je dat niet, zeg dan dat de lus zich vastdraait en
+waarop. `archief_aantal()` geeft het totaal, want `archieven()` geeft met opzet
+maar de nieuwste twee.
+
+**De les is algemener dan deze lus.** Eén gedeelde regel die beide kanten altijd
+aanraken — een lijst, een gegenereerd bestand, een versienummer — maakt elke
+merge een conflict. Zie je datzelfde conflict twee keer, maak dan dát bestand
+samenvoegbaar in plaats van het conflict nog een keer op te lossen.
 
 ### De twee typechecks
 

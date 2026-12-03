@@ -56,6 +56,7 @@ import { getFishVoiceId, setFishVoiceId, speakWithFishAudio, stopFishAudio } fro
 import { MindsetQuotesSection } from '@/presentation/components/settings/MindsetQuotesSection';
 import { AgentMotorenSection } from '@/presentation/components/settings/AgentMotorenSection';
 import { GezichtUnlockSection } from '@/presentation/components/settings/GezichtUnlockSection';
+import { GezichtInschrijvenSection } from '@/presentation/components/settings/GezichtInschrijvenSection';
 import { CodingSeatsSection } from '@/presentation/components/settings/CodingSeatsSection';
 import { UsageCreditsSection } from '@/presentation/components/settings/UsageCreditsSection';
 import { KeysPerAppSection, ServerProviderSlots } from '@/presentation/components/settings/KeysPerAppSection';
@@ -2102,6 +2103,9 @@ export default function SettingsPage() {
               wat AXE mag terwijl jij niet achter het scherm zit, en allebei
               hangen ze aan dezelfde slotmeting. */}
           <GezichtUnlockSection />
+          {/* Direct eronder: inschrijven heeft alleen zin als het wachtwoord
+              erboven er staat, en in die volgorde leest de kaart ook. */}
+          <GezichtInschrijvenSection />
           <VoiceSection />
           {/* Meldingen staan bij stem: allebei gaan ze over hoe AXE je bereikt
               als je niet naar het scherm kijkt. */}

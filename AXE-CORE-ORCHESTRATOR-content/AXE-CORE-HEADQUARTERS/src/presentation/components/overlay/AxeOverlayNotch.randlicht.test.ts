@@ -57,8 +57,10 @@ describe('het randlicht op de onderrand van het eiland', () => {
   it('wie op jou wacht, ziet een zachte puls — tenzij beweging uit staat', () => {
     expect(css).toMatch(/\.axe-ov\[data-toestand='wacht'\]\s*\{[^}]*animation:\s*axe-rand-wacht/s);
     expect(css).toContain('@keyframes axe-rand-wacht');
+    // Het media-blok mag méér regels bevatten (de haarlijn ::before staat er ook in,
+    // commit 4fa6519b); we eisen alleen dat de wacht-puls er uit gaat.
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.axe-ov\[data-toestand='wacht'\] \{ animation: none; \}\s*\}/,
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.axe-ov\[data-toestand='wacht'\] \{ animation: none; \}/,
     );
   });
 });

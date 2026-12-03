@@ -10,6 +10,12 @@ vi.stubGlobal('localStorage', {
 let axeSleutel: string | null = null;
 vi.stubGlobal('window', { __AXE_ANDROID__: { axeCoreApiKey: () => axeSleutel } });
 
+// Deze Mac heeft een .env met VITE_AXE_CORE_API_KEY, en apiUrl.ts valt daar
+// op terug als de Android-bridge niets heeft. De verwachting "zonder sleutel
+// verandert er niets" mag niet afhangen van op welke machine de test draait,
+// dus de omgevingsleutel wordt hier expliciet leeg gemaakt vóór de import.
+vi.stubEnv('VITE_AXE_CORE_API_KEY', '');
+
 const { ollamaUrl, ollamaHeaders, OLLAMA_VIA_VPS } = await import('./ollamaSleutel');
 const { heeftModel } = await import('@/application/system/vpsProviderMeting');
 

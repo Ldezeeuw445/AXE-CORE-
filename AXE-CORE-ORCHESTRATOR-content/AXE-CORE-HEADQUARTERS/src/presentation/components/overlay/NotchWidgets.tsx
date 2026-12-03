@@ -27,6 +27,7 @@ const STANDAARD_PLEK: Plek = { naam: 'Amsterdam', lat: 52.37, lon: 4.9 };
 
 interface Muziek { app: string; titel: string; artiest: string; speelt: boolean }
 interface Geluid { volume: number; stil: boolean }
+interface AppVolume { app: string; volume: number }
 interface Schakelaars { donker: boolean; iconen: boolean; wakker: boolean }
 
 /**
@@ -109,6 +110,7 @@ export function NotchWidgets({ open, pagina = 'werk', vandaag }: { open: boolean
   /* ── Muziek en geluid (alleen echte app) ── */
   const [muziek, setMuziek] = useState<Muziek | null>(null);
   const [geluid, setGeluid] = useState<Geluid | null>(null);
+  const [appVolumes, setAppVolumes] = useState<AppVolume[]>([]);
   const [schak, setSchak] = useState<Schakelaars | null>(null);
   const schakel = (woord: string) => void roep<Schakelaars>('mac_schakelaars', { woord }).then(setSchak).catch(() => undefined);
   useEffect(() => {
@@ -117,6 +119,7 @@ export function NotchWidgets({ open, pagina = 'werk', vandaag }: { open: boolean
     const laad = () => {
       void roep<Muziek | null>('muziek_stand').then((m) => { if (!weg) setMuziek(m); }).catch(() => undefined);
       void roep<Geluid>('mac_geluid', { volume: null }).then((g) => { if (!weg) setGeluid(g); }).catch(() => undefined);
+      void roep<AppVolume[]>('app_volumes').then((a) => { if (!weg) setAppVolumes(a); }).catch(() => undefined);
       void roep<Schakelaars>('mac_schakelaars', { woord: null }).then((x) => { if (!weg) setSchak(x); }).catch(() => undefined);
     };
     laad();
@@ -133,6 +136,14 @@ export function NotchWidgets({ open, pagina = 'werk', vandaag }: { open: boolean
     setGeluid((g) => ({ volume: v, stil: g?.stil ?? false }));
     window.clearTimeout(volumeTimer.current);
     volumeTimer.current = window.setTimeout(() => void roep<Geluid>('mac_geluid', { volume: v }).then(setGeluid).catch(() => undefined), 120);
+  };
+  /* Volume per app: zelfde debounce als het systeemvolume, anders ratelt
+     osascript achter elke schuifbeweging aan. */
+  const appVolumeTimer = useRef<number | undefined>(undefined);
+  const zetAppVolume = (app: string, v: number) => {
+    setAppVolumes((lijst) => lijst.map((a) => (a.app === app ? { ...a, volume: v } : a)));
+    window.clearTimeout(appVolumeTimer.current);
+    appVolumeTimer.current = window.setTimeout(() => void roep<AppVolume[]>('zet_app_volume', { app, volume: v }).then(setAppVolumes).catch(() => undefined), 120);
   };
 
   /* ── Taken en notitie ── */
@@ -204,6 +215,17 @@ export function NotchWidgets({ open, pagina = 'werk', vandaag }: { open: boolean
           </button>
           <input type="range" min={0} max={100} value={geluid.stil ? 0 : geluid.volume} aria-label="Volume" onChange={(e) => zetVolume(Number(e.target.value))} />
           <button type="button" title="Screen off" aria-label="Screen off" onClick={() => void roep('mac_knop', { actie: 'scherm-uit' })}>🌙</button>
+        </div>
+      )}
+
+      {echt && appVolumes.length > 0 && (
+        <div className="axe-ov__vlak axe-ov__w axe-ov__appvolume">
+          {appVolumes.map((a) => (
+            <div key={a.app} className="axe-ov__appvolume-rij">
+              <span className="axe-ov__w-label">{a.app === 'Music' ? 'Apple Music' : a.app}</span>
+              <input type="range" min={0} max={100} value={a.volume} aria-label={`${a.app} volume`} onChange={(e) => zetAppVolume(a.app, Number(e.target.value))} />
+            </div>
+          ))}
         </div>
       )}
 

@@ -224,17 +224,67 @@ def archieven(git: Git, pad: str, branch: str, max_n: int = 2) -> list[str]:
     return sorted(namen, reverse=True)[:max_n]
 
 
-def archief_prompt(namen: list[str], basis: str = "origin/main") -> str:
+def archief_aantal(git: Git, pad: str, branch: str) -> int:
+    """Hoeveel archieven deze werkbranch op origin heeft. Gooit nooit.
+
+    `archieven()` geeft met opzet maar de nieuwste paar terug — dat is wat de
+    lus moet lezen. Voor de vraag "draait hij rond?" is juist het totaal nodig.
+    """
+    if not branch:
+        return 0
+    try:
+        p = git(pad, "ls-remote", "--heads", "origin", f"{branch}-archief-*", timeout=60)
+    except Exception:  # noqa: BLE001
+        return 0
+    if p.returncode != 0:
+        return 0
+    return len({r.split("refs/heads/", 1)[1] for r in (p.stdout or "").splitlines() if "refs/heads/" in r})
+
+
+#: Vanaf hoeveel archieven we niet meer "port het maar over" zeggen.
+#: Twee keer kan pech zijn. Drie keer is een patroon, en dan is porten het
+#: verkeerde antwoord: dan moet eerst weg wat elke keer botst.
+TREDMOLEN_DREMPEL = 3
+
+
+def archief_prompt(namen: list[str], basis: str = "origin/main", aantal: int | None = None) -> str:
+    """Wat de lus te horen krijgt over bewaard werk van zijn eigen branch.
+
+    2 dec: op axe-companion stonden **dertien** archieven, van 28 okt tot 2 dec.
+    Elke ronde bouwde echt werk, botste op de merge, werd gearchiveerd en begon
+    opnieuw vanaf main; de ronde daarna haalde het uit het archief, bouwde
+    verder, en botste weer. Vijf weken hetzelfde werk.
+
+    Het botste altijd op hetzelfde: `package.json` hield 112 testpaden op één
+    regel van 4320 tekens, dus elke tak die een test toevoegde raakte diezelfde
+    regel als main. Dat is inmiddels weg (`scripts/run-tests.mjs` zoekt de tests
+    op), maar de les blijft: vanaf drie archieven is "port het over" het
+    verkeerde antwoord. Dan is porten het rondje in stand houden, en hoort er
+    eerst uit wat elke keer botst.
+    """
     if not namen:
         return ""
     lijst = ", ".join(namen)
     eerste = namen[0]
-    return (
+    kop = (
         f"Eerder werk van deze branch staat in {lijst} op origin: het liet zich niet meer mergen met "
         f"{basis}, dus het is bewaard en de branch begon opnieuw. Kijk daar eerst "
         f"(git fetch origin {eerste}; git log --oneline {basis}..origin/{eerste}; git show). Breng over "
         "wat nog ontbreekt en nog klopt met de huidige code, in plaats van het opnieuw te schrijven, "
         "en zeg in je verslag wat je uit het archief hebt overgenomen.\n"
+    )
+    if aantal is None or aantal < TREDMOLEN_DREMPEL:
+        return kop
+    return kop + (
+        f"LET OP: deze branch is al {aantal} keer gearchiveerd en opnieuw begonnen. Dat is geen pech "
+        "meer, dat is elke ronde hetzelfde conflict. Porten houdt dat rondje in stand. Zoek daarom "
+        f"eerst UIT WAT er botst — `git merge {basis}` en kijk welke bestanden in conflict komen — en "
+        "ruim die oorzaak op als eerste taak van deze ronde, vóór je iets anders bouwt. Is dat één "
+        "regel of één bestand dat beide kanten altijd aanraken (een lijst, een gegenereerd bestand, "
+        "een versienummer), maak dan dát samenvoegbaar in plaats van het conflict opnieuw op te "
+        "lossen. Zeg in je verslag wat er botste en wat je eraan gedaan hebt. Kun je de oorzaak niet "
+        "wegnemen, zeg dan expliciet dat de lus zich vastdraait en waarop, in plaats van nog een "
+        "ronde te maken.\n"
     )
 
 

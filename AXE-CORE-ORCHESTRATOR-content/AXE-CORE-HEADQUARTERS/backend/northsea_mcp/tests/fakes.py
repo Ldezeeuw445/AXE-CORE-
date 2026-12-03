@@ -430,7 +430,8 @@ class FakeRepo:
         return {1: "do_not_contact", 2: "synthetic", 3: "review_required"}.get(min(rang, default=9))
 
     async def send_approved_reply(self, draft_id, requested_by=None):
-        """Gedraagt zich als de echte edge function send-approved-reply (v7)."""
+        """Gedraagt zich als de echte edge function send-approved-reply (v10: inhoudspoort)."""
+        from northsea_mcp.engine_rules import autosend_block_reason
         for r in self.t["reply_drafts"]:
             if r["id"] == uid(draft_id):
                 if r["approval_status"] == "not_required":  # v8: Luka's vaste regel
@@ -443,6 +444,23 @@ class FakeRepo:
                     if not (mag and pd.get("allowed") and not r.get("sensitive_action")
                             and (r.get("generated_by") == "northsea-mcp" or vervolg)):
                         return {"ok": False, "error": "policy_send_not_allowed", "_status": 409}
+                    # v10: zelfde inhoudspoort als live send-approved-reply.
+                    contact = next((c for c in self.t.get("contacts") or [] if c.get("id") == r.get("contact_id")), {})
+                    company = next((c for c in self.t.get("companies") or [] if c.get("id") == r.get("company_id")), {})
+                    from northsea_mcp.facts_voice import never_phrases
+                    inhoud_nee = autosend_block_reason(
+                        r.get("body"),
+                        full_name=contact.get("full_name"),
+                        email=r.get("to_email"),
+                        company_name=company.get("company_name"),
+                        subject=r.get("subject"),
+                        purpose=r.get("purpose"),
+                        has_thread=bool(r.get("communication_id")),
+                        require_personal_body=vervolg,
+                        never_phrases=never_phrases(),
+                    )
+                    if inhoud_nee:
+                        return {"ok": False, "error": "policy_send_not_allowed", "content_gate": inhoud_nee, "_status": 409}
                 elif r["approval_status"] != "approved":
                     return {"ok": False, "error": "draft_not_approved", "_status": 409}
                 elif r.get("approval_actor_type") != "human" or not r.get("approved_by"):

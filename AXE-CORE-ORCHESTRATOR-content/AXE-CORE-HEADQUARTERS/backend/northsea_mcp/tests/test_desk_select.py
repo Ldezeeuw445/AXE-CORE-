@@ -324,11 +324,12 @@ async def test_tweede_hek_laat_marktplaats_leverancier_met_adres_door(research, 
     service = NorthSeaService(repo, research, crew)
     uit = await finish_after_event(service, _event(MARKET_OPP), _ok())
     assert uit.get("reason") != "stale_marketplace_paper"
-    # Met de vaste regel aan: een eerste kwalificatiemail, zonder ja-kaart voor Luka.
-    assert uit.get("standing_rule") is True and uit.get("notice") is None, uit
-    d = next(r for r in repo.t["reply_drafts"] if r.get("id") == uit["draft_id"])
-    assert d["to_email"] == "sales@kghm.example" and d["approval_status"] == "not_required"
+    # 2 dec: sales@ + canned supply qualification is een concept voor Luka, geen auto-send.
+    assert uit.get("sent") == 0 and repo.sends == []
+    d = next(r for r in repo.t["reply_drafts"] if r.get("generated_by") == "northsea-mcp")
+    assert d["to_email"] == "sales@kghm.example" and d["approval_status"] == "pending"
     # Een eerste mail bedankt niet voor "interest" die er nooit was, en vraagt niets dubbel.
-    assert d["body"].startswith("Dear Sir or Madam,\n\nNorthSea Commodity Partners is an independent")
+    assert d["body"].startswith("Dear colleagues at KGHM Polska Miedz S.A.,\n\nNorthSea Commodity Partners is an independent")
+    assert "Dear Sir" not in d["body"]
     assert "Thank you for your interest" not in d["body"] and "still open" not in d["body"]
     assert "No counterparty introduction" in d["body"]

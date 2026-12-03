@@ -42,7 +42,23 @@ function loadConfiguredSlots(): KeySlot[] {
   ].filter((s): s is KeySlot => !!s?.key);
 }
 
+/** Waar de Browser-tab een adres opent. HashRouter: #/browser?open=... */
+function browserOpenHash(url: string): string {
+  return `#/browser?open=${encodeURIComponent(url)}`;
+}
+
 export const BROWSER_AGENT_TOOL_RUNTIMES: BrowserAgentToolRuntime[] = [
+  {
+    ...catalogEntry('browser_open'),
+    available: () => typeof window !== 'undefined',
+    run: async (raw) => {
+      const url = raw.trim().replace(/^"|"$/g, '');
+      if (!/^https?:\/\//i.test(url)) return `BROWSER_OPEN failed: "${url}" is not a web address.`;
+      window.location.hash = browserOpenHash(url);
+      return `BROWSER_OPEN: ${url} is open in the AXE browser.`;
+    },
+    onError: (msg) => `BROWSER_OPEN failed: ${msg}`,
+  },
   {
     ...catalogEntry('browser_agent'),
     available: () => true,
