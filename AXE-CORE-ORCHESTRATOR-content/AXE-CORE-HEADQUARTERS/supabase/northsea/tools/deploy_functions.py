@@ -19,6 +19,11 @@ def bundle(slug: str) -> list[dict]:
     files = []
     src = (ROOT / slug / "index.ts").read_text()
     files.append({"name": "index.ts", "content": src.replace("../_shared/", "./_shared/")})
+    # Eigen bestanden naast index.ts (bv. send-approved-reply/branded_v7.ts) gaan ook mee;
+    # zonder deze regel deployde send-approved-reply zonder zijn huisstijl-import en brak hij.
+    for eigen in sorted((ROOT / slug).glob("*.ts")):
+        if eigen.name != "index.ts" and not eigen.name.endswith("_test.ts"):
+            files.append({"name": eigen.name, "content": eigen.read_text().replace("../_shared/", "./_shared/")})
     for shared in sorted((ROOT / "_shared").glob("*.ts")):
         if f"_shared/{shared.name}" in src or any(f"./{shared.name}" in p.read_text() for p in (ROOT / "_shared").glob("*.ts")):
             files.append({"name": f"_shared/{shared.name}", "content": shared.read_text()})
