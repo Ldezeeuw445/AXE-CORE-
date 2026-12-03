@@ -14,6 +14,17 @@ export function zetGeluid(aan: boolean): void {
   try { localStorage.setItem(GELUID_SLEUTEL, aan ? 'aan' : 'uit'); } catch { /* privévenster: dan blijft hij aan */ }
 }
 
+/** App open/dicht-peeks (3 dec): standaard aan, uit te zetten in Settings. */
+export const APP_PEEK_SLEUTEL = 'axe.notch.app-peeks';
+
+export function appPeeksAan(): boolean {
+  try { return localStorage.getItem(APP_PEEK_SLEUTEL) !== 'uit'; } catch { return true; }
+}
+
+export function zetAppPeeks(aan: boolean): void {
+  try { localStorage.setItem(APP_PEEK_SLEUTEL, aan ? 'aan' : 'uit'); } catch { /* privévenster */ }
+}
+
 let ctx: AudioContext | null = null;
 
 export function speelToon(soort: NotchGeluid): void {

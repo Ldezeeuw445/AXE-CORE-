@@ -11,7 +11,7 @@
  */
 
 export type PeekTab = 'approvals' | 'claude' | 'chat' | 'home';
-export type PeekSoort = 'goedkeuring' | 'claude-klaar' | 'claude-wacht' | 'taak-klaar' | 'portal' | 'aanwezig';
+export type PeekSoort = 'goedkeuring' | 'claude-klaar' | 'claude-wacht' | 'taak-klaar' | 'portal' | 'aanwezig' | 'app';
 
 export interface Peek {
   id: string;
@@ -82,6 +82,32 @@ export function nieuwePeeks(vorig: NotchMoment | null, nu: NotchMoment): Peek[] 
     }
   }
   return uit;
+}
+
+/**
+ * App open/dicht (BOUWLIJST notch-peeks, 3 dec). `lopende_apps` geeft de apps
+ * uit het Dock; het verschil met de vorige meting wordt een peek.
+ *
+ * Ruis eruit: AXE zelf telt niet (die is altijd open), de eerste meting geeft
+ * niets (bij opstarten is alles "nieuw"), en verandert er in één keer meer dan
+ * APP_PEEK_MAX -- inloggen, uitloggen, "alles stoppen" -- dan is dat geen
+ * nieuws maar een golf, en zwijgt de notch.
+ */
+export const APP_PEEK_MAX = 3;
+const NOOIT_PEEKEN = new Set(['AXE CORE', 'AXE', 'Finder', 'loginwindow']);
+
+export function appPeeks(vorig: string[] | null, nu: string[], t = Date.now()): Peek[] {
+  if (!vorig) return [];
+  const telt = (n: string) => n.trim() !== '' && !NOOIT_PEEKEN.has(n);
+  const was = new Set(vorig.filter(telt));
+  const is = new Set(nu.filter(telt));
+  const open = [...is].filter((n) => !was.has(n));
+  const dicht = [...was].filter((n) => !is.has(n));
+  if (open.length + dicht.length > APP_PEEK_MAX) return [];
+  return [
+    ...open.map((n) => ({ id: `app-open-${n}-${t}`, soort: 'app' as const, titel: 'Opened', tekst: kort(n, 40), tab: 'home' as const })),
+    ...dicht.map((n) => ({ id: `app-dicht-${n}-${t}`, soort: 'app' as const, titel: 'Closed', tekst: kort(n, 40), tab: 'home' as const })),
+  ];
 }
 
 /** Nieuwe peeks achter de rij; dubbele id's niet twee keer, en nooit langer dan PEEK_RIJ_MAX. */

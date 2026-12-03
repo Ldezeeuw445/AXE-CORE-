@@ -496,10 +496,15 @@ nuttiger maakt op de Macs, in volgorde van waarde:
 - [~] Goedkeuren in de dichte notch (22 nov, Luka: "zonder hem helemaal groot uit te hoeven klappen"): zolang er iets wacht staat onder de dichte balk één vaste strook met de bovenste goedkeuring, groene Approve en een kruisje; +N als er meer zijn; klik op de tekst opent de Approvals-tab. Trade/betaling: alleen "Open in AXE CORE". In de preview gezien met een nep-goedkeuring: Approve stuurde het besluit, de notch bleef dicht, de volgende schoof door. Komt met de app-build.
 - [~] Notch ronde 5 (22 nov, nog dichter bij Luka's foto's): knoppen bovenin rond en zonder rand (actieve tab = zachte grijze pil), kaarten zonder rand met glans van boven, AXE groot (84) met halo en stappen met icoon, volle pillen per manager, rusttoestand met AXE in het midden en bewegend sterrenstof, kaartkoppen 'icoon Titel ..... stand' (today / to do / ready / now), sleepzone met gestippeld vak, groene gloed en de managers als rail. In de preview gezien (actief, rust, slepen); komt met de app-build.
 - [~] Notch-widgets (ronde 3, 20 nov, naar Luka's foto's): onder het eiland een Join-kaart voor de volgende afspraak van vandaag (4 min vooraf groot en groen, Join opent de Meet/Zoom/Teams-link uit plaats of notitie), focus-timer 15/25/50 met pauze, weer (open-meteo, stad aan te klikken), muziek van Spotify/Apple Music met vorige/play/volgende, volume + mute + scherm uit, en taken + notitie die op beide Macs hetzelfde zijn. Muziek/geluid alleen in de echte app (vaste AppleScript-woorden, nooit vrije script). In de preview gezien: timer, weer, taak toevoegen/weg. Komt met de app-build; macOS vraagt één keer toestemming om Spotify/Muziek te bedienen.
-- [ ] Peeks: app open/dicht, oplader, batterij 20%/10%, DND, en "manager
+- [~] Peeks: app open/dicht, oplader, batterij 20%/10%, DND, en "manager
       klaar met X" -- zonder over de menubalk te gaan. *(20 nov: "manager klaar"
       bestaat al (taak-klaar-peek). Batterij/oplader overgeslagen: iMac en Mac
-      mini hebben geen batterij. DND is op macOS niet betrouwbaar uit te lezen.)*
+      mini hebben geen batterij. DND is op macOS niet betrouwbaar uit te lezen.
+      3 dec: app open/dicht gebouwd -- `lopende_apps` (Rust, alleen Dock-apps)
+      elke 3 s, `appPeeks` maakt er "Opened · Xcode" / "Closed · Mail" van;
+      AXE en Finder tellen niet, eerste meting en golven van >3 zwijgen. Uit te
+      zetten in Settings ("Show when an app opens or closes"). 6 tests,
+      cargo check schoon. Komt met de app-build; [x] als hij op een Mac gezien is.)*
 - [~] Vergadering: vanaf 5 min ervoor camera + minuten in de pil, open met
       "Deelnemen" (Zoom/Meet/Teams-link uit de agenda).
       *(3 dec nagelopen: gebouwd op 2 dec (`e8a1108a`, `vergaderPil` in
@@ -539,6 +544,9 @@ nuttiger maakt op de Macs, in volgorde van waarde:
       niet zonder Shortcut.)*
 - [ ] Volume per app en een timer; scherm- en toetsenbordlicht -- als
       knoppen voor AXE's computer-use, zodat AXE het zelf kan.
+      *(3 dec nagekeken: volume per app staat er al sinds `89e6a26f` --
+      Spotify en Music elk een eigen schuif in de notch-widgets. Open: timer,
+      scherm- en toetsenbordlicht, en dit als computer-use-knoppen voor AXE.)*
 - [ ] Rowline-idee voor de twee Macs: vensters naast elkaar in een rij,
       werkruimtes bewaren en met één klik terugzetten ("zet mijn
       NorthSea-werkruimte klaar").

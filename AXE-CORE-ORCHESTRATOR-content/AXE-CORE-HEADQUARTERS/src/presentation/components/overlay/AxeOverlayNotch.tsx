@@ -43,9 +43,9 @@ import { syncManagerDraad, MANAGER_DRAAD_EVT } from '@/infrastructure/persistenc
 import { isVoorMij, landTekst } from '@/domain/portal/portal';
 import { claimWorp, getekendeLink, openWorpen } from '@/infrastructure/gateways/portalService';
 import { ditToestel } from '@/infrastructure/gateways/axeDeviceService';
-import { eerstvolgende, geluidVoor, homeStand, nieuwePeeks, PEEK_MS, zetInRij, type NotchMoment, type Peek, kiesOkStrook } from '@/domain/overlay/notchPeeks';
+import { appPeeks, eerstvolgende, geluidVoor, homeStand, nieuwePeeks, PEEK_MS, zetInRij, type NotchMoment, type Peek, kiesOkStrook } from '@/domain/overlay/notchPeeks';
 import { AANWEZIG_POLL_MS, beoordeelAanwezigheid } from '@/domain/overlay/aanwezigheid';
-import { geluidAan, speelToon, zetGeluid } from './notchToon';
+import { appPeeksAan, geluidAan, speelToon, zetAppPeeks, zetGeluid } from './notchToon';
 import { calendarJobs, gedeeldeStappen, logRitme, type GedeeldeStap } from '@/infrastructure/gateways/axeCoreApiService';
 import { ritmeStrook, type RitmeDag } from '@/domain/overlay/ritme';
 import { EEN_DING_SLEUTEL, datumSleutel, kiesEenDing, type EigenDing } from '@/domain/overlay/eenDing';
@@ -682,6 +682,7 @@ export function AxeOverlayNotch({
   const vorigMoment = useRef<NotchMoment | null>(null);
   const [peekRij, setPeekRij] = useState<Peek[]>([]);
   const [geluid, setGeluid] = useState(geluidAan);
+  const [appPeek, setAppPeek] = useState(appPeeksAan);
   useEffect(() => {
     const erbij = nieuwePeeks(vorigMoment.current, moment);
     vorigMoment.current = moment;
@@ -746,6 +747,28 @@ export function AxeOverlayNotch({
   }, []);
   const openRef = useRef(open);
   openRef.current = open;
+
+  /* App open/dicht (BOUWLIJST notch-peeks, 3 dec): elke 3 s de apps uit het
+     Dock; wat erbij kwam of wegging zakt als peek uit de dichte notch. Alleen
+     in de echte app, en alleen als het in Settings aan staat. */
+  const vorigeApps = useRef<string[] | null>(null);
+  useEffect(() => {
+    if (!isTauriRuntime() || !appPeek) { vorigeApps.current = null; return; }
+    let weg = false;
+    const tik = async () => {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const nu = await invoke<string[]>('lopende_apps');
+        if (weg || !Array.isArray(nu)) return;
+        const erbij = appPeeks(vorigeApps.current, nu);
+        vorigeApps.current = nu;
+        if (erbij.length && !openRef.current) setPeekRij((rij) => zetInRij(rij, erbij));
+      } catch { /* oudere build zonder lopende_apps: dan geen app-peeks */ }
+    };
+    void tik();
+    const id = window.setInterval(() => void tik(), 3000);
+    return () => { weg = true; window.clearInterval(id); };
+  }, [appPeek]);
 
   /* Ogen volgen de muis (27 nov). Eén listener op de notch, hooguit één
      schrijfactie per frame, alleen twee CSS-variabelen: de held-gezichten
@@ -1990,6 +2013,17 @@ export function AxeOverlayNotch({
                   }}
                 />
                 Soft sound when something asks for you or finishes
+              </label>
+              <label className="axe-ov__check">
+                <input
+                  type="checkbox"
+                  checked={appPeek}
+                  onChange={(e) => {
+                    zetAppPeeks(e.target.checked);
+                    setAppPeek(e.target.checked);
+                  }}
+                />
+                Show when an app opens or closes
               </label>
               <p className="axe-ov__hint">API key via ~/.axe/axe-api.key — nooit in de UI getoond.</p>
               <button type="button" className="axe-ov__link" onClick={() => void focusMainShell()}>Open AXE CORE shell</button>

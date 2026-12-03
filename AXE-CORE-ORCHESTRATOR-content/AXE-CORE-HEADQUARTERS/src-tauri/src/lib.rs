@@ -169,6 +169,48 @@ fn systeem_idle_s() -> Option<f64> {
     idle_uit_ioreg(&String::from_utf8_lossy(&uit.stdout))
 }
 
+/// De apps die nu open zijn, zoals het Dock ze toont (BOUWLIJST notch-peeks,
+/// 3 dec: "app open/dicht"). Alleen gewone apps (activationPolicy Regular =
+/// 0): geen achtergrondhelpers of menubalk-agents, anders peekt de notch elke
+/// keer dat een XPC-dienst opstart. Alleen lezen; leeg buiten macOS.
+#[tauri::command]
+fn lopende_apps() -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    {
+        use cocoa::base::{id, nil};
+        use objc::{class, msg_send, sel, sel_impl};
+        let mut uit = Vec::new();
+        unsafe {
+            let ws: id = msg_send![class!(NSWorkspace), sharedWorkspace];
+            let apps: id = msg_send![ws, runningApplications];
+            if apps == nil {
+                return uit;
+            }
+            let n: usize = msg_send![apps, count];
+            for i in 0..n {
+                let a: id = msg_send![apps, objectAtIndex: i];
+                let beleid: i64 = msg_send![a, activationPolicy];
+                if beleid != 0 {
+                    continue;
+                }
+                let naam: id = msg_send![a, localizedName];
+                if naam == nil {
+                    continue;
+                }
+                let c: *const std::os::raw::c_char = msg_send![naam, UTF8String];
+                if !c.is_null() {
+                    uit.push(std::ffi::CStr::from_ptr(c).to_string_lossy().into_owned());
+                }
+            }
+        }
+        uit
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Vec::new()
+    }
+}
+
 fn idle_uit_ioreg(tekst: &str) -> Option<f64> {
     let regel = tekst.lines().find(|r| r.contains("\"HIDIdleTime\""))?;
     let ns: f64 = regel.rsplit('=').next()?.trim().parse().ok()?;
@@ -1088,6 +1130,7 @@ pub fn run() {
         consume_overlay_open_route,
         platform_info,
         systeem_idle_s,
+        lopende_apps,
             dock_notch_frame,
         diensten_stand,
         dienst_start,
