@@ -22,12 +22,32 @@ vi.mock('@/application/tradingIntel/historyService', () => ({
   getHistory: (input: HistIn) => hist.getHistory(input),
 }));
 
+const accts = vi.hoisted(() => ({
+  rows: [] as Array<Record<string, unknown>>,
+}));
+
 vi.mock('@/infrastructure/persistence/tradingAccountsService', () => ({
-  leesAccountsZonderToken: vi.fn(async () => []),
+  leesAccountsZonderToken: vi.fn(async () => accts.rows.map((r) => {
+    const zonder = { ...r };
+    delete zonder.token;
+    return zonder;
+  })),
+  getAccounts: vi.fn(async () => ({ accounts: accts.rows, activeId: null })),
+}));
+
+const alp = vi.hoisted(() => ({
+  alpacaBars: vi.fn(async (...args: unknown[]): Promise<
+    { ok: true; candles: Array<{ time: string; open: number; high: number; low: number; close: number }> } | { ok: false; error: string }
+  > => ({ ok: false, error: `not mocked (${args.length})` })),
+}));
+
+vi.mock('@/infrastructure/gateways/alpacaService', () => ({
+  alpacaBars: (ref: unknown, input: unknown) => alp.alpacaBars(ref, input),
+  alpacaUniverse: (cfg: { stockUniverse?: string[] }) => cfg.stockUniverse?.length ? cfg.stockUniverse : ['SPY', 'QQQ'],
 }));
 
 import { loadSetting } from '@/infrastructure/persistence/userSettingsService';
-import { runAlgoLoopNow, requestLivePromotion, ruleCardForEnvironment, decideWeeklyChange, loadAlgoLoop } from './algoLoopService';
+import { runAlgoLoopNow, listAlgoVenues, requestLivePromotion, ruleCardForEnvironment, decideWeeklyChange, loadAlgoLoop } from './algoLoopService';
 import type { LabBar } from '@/domain/tradingIntel/algoLoop/types';
 import { LIVE_SL_ATR_MULTIPLE } from '@/domain/tradingIntel/strategyLab/tradePlan';
 import { ALPACA_PAPER_ID } from '@/domain/tradingIntel/algoLoop/venue';
@@ -48,6 +68,9 @@ beforeEach(() => {
   hist.getHistory.mockReset();
   hist.getHistory.mockImplementation(async () => ({ ok: false as const, error: 'no provider in test' }));
   vi.mocked(loadSetting).mockImplementation(async (_k, fb) => fb);
+  accts.rows = [];
+  alp.alpacaBars.mockReset();
+  alp.alpacaBars.mockImplementation(async () => ({ ok: false as const, error: 'not mocked' }));
 });
 
 describe('algoLoopService fail-closed', () => {
@@ -109,7 +132,7 @@ describe('algoLoopService fail-closed', () => {
     expect(hist.getHistory).not.toHaveBeenCalled();
   });
 
-  it('faked Alpaca niet', async () => {
+  it('zonder Alpaca-account blijft de Alpaca-plek dicht', async () => {
     const snap = await runAlgoLoopNow({
       bars: rising(280),
       target: {
@@ -123,7 +146,51 @@ describe('algoLoopService fail-closed', () => {
       },
     });
     expect(snap.blocker).toBe('alpaca-unavailable');
-    expect(snap.blockerDetail).toMatch(/no gateway/i);
+    expect(snap.blockerDetail).toMatch(/no alpaca paper account/i);
+  });
+
+  const alpacaTarget = {
+    venueKind: 'alpaca-paper' as const,
+    accountId: 'acct_alp',
+    label: 'Alpaca paper',
+    environment: 'paper' as const,
+    symbol: 'SPY',
+    timeframe: 'h1',
+    strategy: 'mean-reversion',
+  };
+
+  it('toont een Alpaca paper-account als venue met zijn aandelen', async () => {
+    accts.rows = [{ id: 'acct_alp', label: 'Alpaca paper', provider: 'alpaca', paper: true, token: 'geheim', accountId: 'PK1' }];
+    const venues = await listAlgoVenues();
+    const a = venues.find(v => v.accountId === 'acct_alp');
+    expect(a?.allowed).toBe(true);
+    expect(a?.symbols).toEqual(['SPY', 'QQQ']);
+    expect(venues.some(v => v.accountId === ALPACA_PAPER_ID)).toBe(false);
+    expect(JSON.stringify(venues)).not.toContain('geheim');
+  });
+
+  it('draait op Alpaca-kandels en stuurt geen order', async () => {
+    accts.rows = [{ id: 'acct_alp', label: 'Alpaca paper', provider: 'alpaca', paper: true, token: 'geheim', accountId: 'PK1' }];
+    alp.alpacaBars.mockImplementation(async () => ({ ok: true as const, candles: rising(300) }));
+    const snap = await runAlgoLoopNow({ target: alpacaTarget });
+    expect(snap.blocker).toBe('none');
+    expect(snap.lastData.source).toBe('alpaca');
+    expect(hist.getHistory).not.toHaveBeenCalled();
+    expect(alp.alpacaBars).toHaveBeenCalledWith(
+      { accountId: 'PK1', token: 'geheim', paper: true },
+      expect.objectContaining({ symbol: 'SPY', timeframe: 'h1' }),
+    );
+    for (const f of snap.paperFills.filter(x => x.accountId === 'acct_alp')) {
+      expect(f.note).toMatch(/no broker order/);
+    }
+  });
+
+  it('weigert een Alpaca live-account, ook met een paper-label in de target', async () => {
+    accts.rows = [{ id: 'acct_alp', label: 'Alpaca', provider: 'alpaca', paper: false, token: 'geheim', accountId: 'AK1' }];
+    const snap = await runAlgoLoopNow({ target: alpacaTarget });
+    expect(snap.blocker).toBe('no-bars');
+    expect(snap.blockerDetail).toMatch(/live/);
+    expect(alp.alpacaBars).not.toHaveBeenCalled();
   });
 
   it('houdt poort-checks over persist, ook zonder het volle EvalRecord', async () => {

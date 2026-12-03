@@ -995,8 +995,9 @@ teller-van-vóór lezen omdat er nog niets in de historie staat.
       cyclus diagnose, voorstel, poorten, KEEP/REJECT, actieve versie, lessen
       (gewicht/halfwaardetijd), databron + bar-count. Goedgekeurde wekelijkse
       les tilt de volgende begrensde voorstellen (één knop, poorten blijven baas).
-      Venue-naad: intern paper, demo MT5, Alpaca paper gereserveerd zonder
-      gateway. Live/Upcomers geweigerd. Fills blijven simulator, geen brokerorder.
+      Venue-naad: intern paper, demo MT5, Alpaca paper (kandels van Alpaca's
+      eigen datafeed via het paper-account uit Accounts; Alpaca live
+      geweigerd). Live/Upcomers geweigerd. Fills blijven simulator, geen brokerorder.
       Tests groen; nog niet live gezien op Luka's Macs.
 
 ## 4 — Computer use, browser, code-editor

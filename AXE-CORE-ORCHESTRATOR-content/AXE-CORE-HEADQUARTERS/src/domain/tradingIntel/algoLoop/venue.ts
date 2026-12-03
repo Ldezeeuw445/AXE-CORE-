@@ -8,8 +8,10 @@
  *   internal-paper  — altijd beschikbaar; simulatorfills in een paperboek
  *   metaapi-demo    — demo MT5 via MetaAPI; prijzen via historyService,
  *                     fills blijven in het paperboek van dát account
- *   alpaca-paper    — gereserveerd. AXE Core heeft geen Alpaca-gateway
- *                     (orders en prijzen lopen via MetaAPI/MT5). Niet faken.
+ *   alpaca-paper    — een Alpaca paper-account uit de Accounts-tab; kandels
+ *                     van Alpaca's eigen datafeed, fills blijven in het
+ *                     paperboek van dát account. Ook hier: geen Alpaca-order.
+ *                     Zonder zo'n account staat er een geblokkeerde plek.
  *
  * Live/funded — inclusief de twee Upcomers-accounts — wordt geweigerd vóór
  * er een cyclus start. Unknown telt als live, dezelfde fail-closed regel
@@ -54,7 +56,10 @@ export function targetKey(t: Pick<AlgoLoopTarget, 'accountId' | 'symbol' | 'time
 }
 
 export const ALPACA_BLOCKER =
-  'Alpaca paper has no gateway in AXE Core. Broker prices and orders go through MetaAPI (MT5). Linking Alpaca would need an Alpaca API client, a paper-only order path, and a mapping from AXE pair ids to Alpaca symbols — none of that exists here.';
+  'No Alpaca paper account yet. Add one in Trading → Accounts (Alpaca paper, your own paper API keys) and it shows up here.';
+
+export const ALPACA_LIVE_BLOCKER =
+  'refused: this Alpaca account trades real money — the loop only runs on Alpaca paper';
 
 export interface VenueCandidate {
   venueKind: VenueKind;
@@ -63,6 +68,8 @@ export interface VenueCandidate {
   environment: VenueEnvironment;
   allowed: boolean;
   reason: string;
+  /** Alleen Alpaca: de aandelen die dit account kent. Ontbreekt = alle AXE-paren. */
+  symbols?: readonly string[];
 }
 
 export interface AlgoPaperFill {
@@ -88,7 +95,25 @@ export function classifyAccount(input: {
   label: string;
   environment?: 'demo' | 'live' | null;
   serverOrProvider?: string | null;
+  provider?: 'metaapi' | 'alpaca' | null;
+  /** Alleen Alpaca: false = echt geld. Ontbreekt = paper. */
+  paper?: boolean | null;
+  stockUniverse?: readonly string[] | null;
 }): VenueCandidate {
+  if (input.provider === 'alpaca') {
+    const isPaper = input.paper !== false && !UPCOMERS_RE.test(input.label);
+    return {
+      venueKind: 'alpaca-paper',
+      accountId: input.id,
+      label: input.label,
+      environment: isPaper ? 'paper' : 'live',
+      allowed: isPaper,
+      reason: isPaper
+        ? 'Alpaca paper — candles from Alpaca\'s own data feed, fills stay in this account\'s paper book; no Alpaca order is sent'
+        : ALPACA_LIVE_BLOCKER,
+      ...(input.stockUniverse?.length ? { symbols: input.stockUniverse } : {}),
+    };
+  }
   const blob = `${input.label} ${input.serverOrProvider ?? ''}`;
   if (UPCOMERS_RE.test(blob) || input.environment === 'live') {
     return {
@@ -147,7 +172,11 @@ export function internalPaperVenue(): VenueCandidate {
  * live-target niet door: de naad is de poort, niet de databron.
  */
 export function paperVenueBlocker(target: AlgoLoopTarget): string | null {
-  if (target.venueKind === 'alpaca-paper') return ALPACA_BLOCKER;
+  if (target.venueKind === 'alpaca-paper') {
+    if (target.accountId === ALPACA_PAPER_ID) return ALPACA_BLOCKER;
+    if (target.environment !== 'paper' || UPCOMERS_RE.test(target.label)) return ALPACA_LIVE_BLOCKER;
+    return null;
+  }
   if (target.venueKind === 'internal-paper') return null;
   if (target.environment === 'live' || UPCOMERS_RE.test(target.label)) {
     return `refused: ${target.label} is live/funded — the loop never sends orders there`;

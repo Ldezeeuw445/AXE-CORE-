@@ -115,14 +115,21 @@ export function AlgoLoopPanel() {
     }
     setBusy(true);
     try {
+      // Alpaca kent aandelen, MT5 kent AXE-paren: een symbool dat het nieuwe
+      // account niet heeft, gaat naar zijn eerste.
+      const lijst = v.symbols ?? allPairIds();
+      const huidig = snap?.selection.symbol;
       setSnap(await selectAlgoLoopTarget({
         venueKind: v.venueKind, accountId: v.accountId, label: v.label, environment: v.environment,
+        ...(huidig && lijst.includes(huidig) ? {} : { symbol: lijst[0] }),
       }));
       setError(null);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
 
+  const gekozenVenue = venues.find(v => v.accountId === snap?.selection.accountId);
+  const symbolOptions: readonly string[] = gekozenVenue?.symbols ?? allPairIds();
   const paper = snap ? currentAt(snap.registry, 'paper') : null;
   const promoted = snap ? currentAt(snap.registry, 'promoted') : null;
   const last = snap?.journal.experiments[0];
@@ -176,7 +183,7 @@ export function AlgoLoopPanel() {
               onChange={e => void selectAlgoLoopTarget({ symbol: e.target.value }).then(setSnap)}
               disabled={busy}
             >
-              {allPairIds().map(id => <option key={id} value={id}>{id}</option>)}
+              {symbolOptions.map(id => <option key={id} value={id}>{id}</option>)}
             </select>
           </label>
           <label className="text-[10px]" style={{ color: MUTED }}>Timeframe

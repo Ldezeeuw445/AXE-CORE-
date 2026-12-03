@@ -6,7 +6,8 @@
  * (MetaAPI, daarna TwelveData) — nooit verzonnen. Live-accounts krijgen de
  * bevroren 1,5×ATR-kaart, nooit een experiment, en de lus weigert ze als
  * venue. Fills blijven in een paperboek per account; er gaat geen order
- * naar MT5 of Alpaca.
+ * naar MT5 of Alpaca. Een Alpaca paper-account haalt zijn kandels bij
+ * Alpaca zelf (de secret wordt pas bij die aanvraag gelezen).
  */
 
 import { loadSetting, saveSetting } from '@/infrastructure/persistence/userSettingsService';
@@ -43,7 +44,8 @@ import { recentCycles } from '@/application/tradingIntel/cycleJournalService';
 import { computeStrategySignal, type StrategyId } from '@/application/tradingIntel/strategySignals';
 import { buildSeriesFromCandles } from '@/application/tradingIntel/backtestEngine';
 import { getHistory } from '@/application/tradingIntel/historyService';
-import { leesAccountsZonderToken } from '@/infrastructure/persistence/tradingAccountsService';
+import { getAccounts, leesAccountsZonderToken } from '@/infrastructure/persistence/tradingAccountsService';
+import { alpacaBars, alpacaUniverse } from '@/infrastructure/gateways/alpacaService';
 import { LIVE_REWARD_RISK, LIVE_SL_ATR_MULTIPLE } from '@/domain/tradingIntel/strategyLab/tradePlan';
 import { canonicalTimeframe } from '@/domain/tradingIntel/timeframes';
 import type { AccountEnvironment } from '@/domain/tradingIntel/evidence';
@@ -77,7 +79,7 @@ export interface AlgoLoopLastCycle {
 }
 
 export interface AlgoLoopLastData {
-  source: 'metaapi' | 'twelvedata' | 'injected' | null;
+  source: 'metaapi' | 'twelvedata' | 'alpaca' | 'injected' | null;
   barCount: number;
   fromCache: boolean;
   pagesFetched: number;
@@ -305,6 +307,34 @@ async function loadBarsForLoop(symbol: string, timeframe: string): Promise<{
   return { bars: [], source: null, fromCache: false, pagesFetched, errors };
 }
 
+/**
+ * Kandels van het gekozen Alpaca paper-account zelf. Fail closed: geen
+ * account, geen paper, of te weinig bars = lege serie plus de reden.
+ */
+async function loadAlpacaBarsForLoop(accountId: string, symbol: string, timeframe: string): Promise<{
+  bars: LabBar[];
+  source: 'alpaca' | null;
+  fromCache: boolean;
+  pagesFetched: number;
+  errors: string[];
+}> {
+  const none = (error: string) => ({ bars: [], source: null, fromCache: false, pagesFetched: 0, errors: [error] });
+  const state = await getAccounts().catch(() => null);
+  const acct = state?.accounts.find(a => a.id === accountId);
+  if (!acct || acct.provider !== 'alpaca') return none('alpaca: account not found in Trading → Accounts');
+  if (acct.paper === false) return none('alpaca: account is live — the loop only reads Alpaca paper');
+  const r = await alpacaBars(
+    { accountId: acct.accountId, token: acct.token, paper: true },
+    { symbol, timeframe, limit: LOOP_FETCH_BARS },
+  ).catch(e => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+  if (!r.ok) return none(`alpaca: ${r.error}`);
+  const bars = toLabBars(r.candles);
+  if (bars.length < LOOP_MIN_BARS) {
+    return { bars, source: 'alpaca', fromCache: false, pagesFetched: 1, errors: [`alpaca: only ${bars.length} bars (need ≥${LOOP_MIN_BARS})`] };
+  }
+  return { bars, source: 'alpaca', fromCache: false, pagesFetched: 1, errors: [] };
+}
+
 function signalFromStrategy(bars: LabBar[], strategy: StrategyId): SignalFn {
   const series = buildSeriesFromCandles(bars);
   return (_b, i) => {
@@ -363,7 +393,8 @@ function fromState(snap: AlgoLoopSnapshot, state: LoopState, result: CycleResult
 }
 
 export async function listAlgoVenues(): Promise<VenueCandidate[]> {
-  const rows = await leesAccountsZonderToken().catch(() => []);
+  const rows: Awaited<ReturnType<typeof leesAccountsZonderToken>> = await leesAccountsZonderToken().catch(() => []);
+  const heeftAlpaca = rows.some(a => a.provider === 'alpaca');
   return [
     internalPaperVenue(),
     ...rows.map(a => classifyAccount({
@@ -371,8 +402,12 @@ export async function listAlgoVenues(): Promise<VenueCandidate[]> {
       label: a.label,
       environment: a.environment ?? null,
       serverOrProvider: a.serverOrProvider ?? null,
+      provider: a.provider ?? null,
+      paper: a.paper ?? null,
+      stockUniverse: a.provider === 'alpaca' ? alpacaUniverse(a) : null,
     })),
-    alpacaVenue(),
+    // Plek met uitleg zolang er geen Alpaca-account is.
+    ...(heeftAlpaca ? [] : [alpacaVenue()]),
   ];
 }
 
@@ -434,13 +469,15 @@ export async function runAlgoLoopNow(opts: {
   const strategy = (snap.selection.strategy as StrategyId) || 'mean-reversion';
   let loaded: {
     bars: LabBar[];
-    source: 'metaapi' | 'twelvedata' | 'injected' | null;
+    source: 'metaapi' | 'twelvedata' | 'alpaca' | 'injected' | null;
     fromCache: boolean;
     pagesFetched: number;
     errors: string[];
   };
   if (opts.bars) {
     loaded = { bars: opts.bars, source: 'injected', fromCache: true, pagesFetched: 0, errors: [] };
+  } else if (snap.selection.venueKind === 'alpaca-paper') {
+    loaded = await loadAlpacaBarsForLoop(snap.selection.accountId, symbol, timeframe);
   } else {
     loaded = await loadBarsForLoop(symbol, timeframe);
   }
