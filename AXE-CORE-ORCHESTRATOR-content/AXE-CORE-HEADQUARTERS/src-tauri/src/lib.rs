@@ -6,6 +6,8 @@ mod diensten;
 #[cfg(desktop)]
 mod launchd;
 #[cfg(desktop)]
+mod launcher;
+#[cfg(desktop)]
 mod omzetten;
 #[cfg(desktop)]
 mod notchknoppen;
@@ -885,6 +887,25 @@ async fn mac_knop(actie: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || notchknoppen::mac(&actie)).await.map_err(|e| e.to_string())?
 }
 
+/* De Alles-launcher (3 dec, Luka): zijn Mac-apps in AXE zelf. */
+#[cfg(desktop)]
+#[tauri::command]
+async fn mac_apps() -> Vec<launcher::MacApp> {
+    tauri::async_runtime::spawn_blocking(launcher::mac_apps).await.unwrap_or_default()
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn app_icoon(pad: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || launcher::app_icoon(&pad)).await.ok().flatten()
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn open_app(pad: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || launcher::open_app(&pad)).await.map_err(|e| e.to_string())?
+}
+
 /// Naar welke formaten dit bestand kan, voor de knopjes in de notch.
 #[cfg(desktop)]
 #[tauri::command]
@@ -1125,6 +1146,9 @@ pub fn run() {
         app_volumes,
         zet_app_volume,
         mac_knop,
+        mac_apps,
+        app_icoon,
+        open_app,
         mac_schakelaars,
         toon_hoofdvenster_stil,
         consume_overlay_open_route,

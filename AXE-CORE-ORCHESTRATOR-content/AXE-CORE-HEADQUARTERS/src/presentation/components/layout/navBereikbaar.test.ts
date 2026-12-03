@@ -84,6 +84,7 @@ const BEWUST_VERBORGEN: Record<string, string> = {
   '/brief': 'Systeem hub',
   '/chats': 'Systeem hub',
   '/bureau': 'Systeem hub · Meer > Work',
+  '/alles': 'Meer > Work (3 dec: alles-launcher)',
   '/crewai': 'Systeem hub',
   '/agents': 'Redirect → /managers',
   '/ai-core': 'Redirect → /managers',

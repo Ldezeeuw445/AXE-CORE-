@@ -36,6 +36,7 @@ const Tasks = lazy(() => import('@/presentation/pages/Tasks'));
 const DailyBrief = lazy(() => import('@/presentation/pages/DailyBrief'));
 const ChatsPage = lazy(() => import('@/presentation/pages/ChatsPage'));
 const BureauPage = lazy(() => import('@/presentation/pages/BureauPage'));
+const AllesPage = lazy(() => import('@/presentation/pages/AllesPage'));
 const CalendarPage = lazy(() => import('@/presentation/pages/CalendarPage'));
 const Memory = lazy(() => import('@/presentation/pages/Memory'));
 const MemoryHub = lazy(() => import('@/presentation/pages/MemoryHub'));
@@ -308,6 +309,8 @@ export default function App() {
             <Route path="brief" element={<DailyBrief />} />
             <Route path="chats" element={<ChatsPage />} />
             <Route path="bureau" element={<BureauPage />} />
+            {/* Alles-launcher (3 dec): apps, platformen en links op één plek. */}
+            <Route path="alles" element={<AllesPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="ledger" element={<Grootboek />} />
             <Route path="companion" element={<CompanionPage />} />
