@@ -1,0 +1,26 @@
+"""Het register van voorgestelde managers botst niet met de canonieke lijst."""
+import manager_identiteit as mi
+import manager_register as mr
+
+
+def test_register_klopt():
+    assert mr.fouten() == []
+
+
+def test_geen_voorgestelde_manager_is_al_canoniek_of_alias():
+    for v in mr.VOORGESTELD:
+        assert not mi.is_manager(v.id), v.id
+        assert v.id not in mi.ALIAS_NAAR_CANONIEK, v.id
+
+
+def test_canonieke_lijst_blijft_zes():
+    assert len(mi.CANONIEKE_MANAGERS) == 6
+
+
+def test_browser_gebruikt_de_gedeelde_computer():
+    b = next(v for v in mr.VOORGESTELD if v.id == "browsermgr")
+    assert b.computer == mi.GEDEELDE_COMPUTERS["browser"]
+
+
+def test_geld_managers_zijn_herkenbaar():
+    assert set(mr.geld_managers()) == {"financemgr", "algomgr"}
