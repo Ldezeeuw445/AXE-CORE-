@@ -15,13 +15,15 @@
  * die link ook alweer" en "open Xcode even" zijn dezelfde handeling hier.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Globe, MonitorDown, RefreshCw, Search } from 'lucide-react';
+import { Globe, LayoutGrid, MonitorDown, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { Page } from '@/presentation/components/surface/Page';
 import { TabRuimte } from '@/presentation/components/layout/tabMaatstaf';
 import AppLogo from '@/presentation/components/apps/AppLogo';
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
 import { haalBureau } from '@/application/axe/bureau';
 import { openEigenApp } from '@/infrastructure/gateways/eigenAppShell';
+import { bewaarWerkruimte, haalWerkruimtes, huidigeStaat, verwijderWerkruimte, zetKlaar } from '@/application/axe/werkruimtes';
+import { slugVan, type Werkruimte } from '@/domain/werkruimtes';
 import { EIGEN_APPS } from '@/domain/eigenApps';
 import { filterItems, groepeer, linksNaarItems, SOORT_TITEL, type LauncherItem } from '@/domain/launcher';
 
@@ -71,6 +73,8 @@ export default function AllesPage() {
   const [zoek, setZoek] = useState('');
   const [apps, setApps] = useState<MacApp[] | null>(null);
   const [links, setLinks] = useState<LauncherItem[]>([]);
+  const [werkruimtes, setWerkruimtes] = useState<Werkruimte[]>([]);
+  const [nieuweNaam, setNieuweNaam] = useState('');
   const [ververst, setVerverst] = useState(0);
   const [geladenVoor, setGeladenVoor] = useState(0);
   const bezig = geladenVoor !== ververst;
@@ -82,11 +86,12 @@ export default function AllesPage() {
     const appLijst: Promise<MacApp[]> = echt
       ? roep<MacApp[]>('mac_apps').catch(() => [] as MacApp[])
       : Promise.resolve([] as MacApp[]);
-    Promise.all([appLijst, haalBureau(true).catch(() => [])])
-      .then(([as, ls]) => {
+    Promise.all([appLijst, haalBureau(true).catch(() => []), haalWerkruimtes().catch(() => [] as Werkruimte[])])
+      .then(([as, ls, ws]) => {
         if (!actief) return;
         setApps(as);
         setLinks(linksNaarItems(ls.filter((l) => !l.weg)));
+        setWerkruimtes(ws);
       })
       .finally(() => { if (actief) setGeladenVoor(n); });
     return () => { actief = false; };
@@ -120,6 +125,28 @@ export default function AllesPage() {
 
   const platformItem = (i: LauncherItem) => EIGEN_APPS.find((a) => a.id === i.eigenAppId);
 
+  /* Werkruimtes (Rowline): "zet mijn NorthSea-werkruimte klaar" -- dezelfde
+     opstelling later terugzetten met één klik. De zoekbalk filtert ze mee. */
+  const z = zoek.trim().toLowerCase();
+  const zichtWerkruimtes = z ? werkruimtes.filter((w) => w.naam.toLowerCase().includes(z)) : werkruimtes;
+
+  const bewaarHuidige = async () => {
+    const naam = nieuweNaam.trim();
+    if (!naam) return;
+    const staat = await huidigeStaat();
+    const w = await bewaarWerkruimte({ id: slugVan(naam), naam: naam.charAt(0).toUpperCase() + naam.slice(1), ...staat, op: Date.now() });
+    setWerkruimtes((lijst) => [...lijst.filter((x) => x.id !== w.id), w]);
+    setNieuweNaam('');
+  };
+
+  const inhoudVan = (w: Werkruimte): string => {
+    const delen: string[] = [];
+    if (w.pagina) delen.push(w.pagina.replace(/^\//, ''));
+    if (w.vensters.length) delen.push(`${w.vensters.length} window${w.vensters.length === 1 ? '' : 's'}`);
+    if (w.apps.length) delen.push(w.apps.map((a) => EIGEN_APPS.find((e) => e.id === a.id)?.naam ?? a.id).join(', '));
+    return delen.join(' · ') || 'empty';
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-axe-alles="v1">
       <TabRuimte vullen>
@@ -145,6 +172,49 @@ export default function AllesPage() {
               style={{ color: 'var(--text-primary)' }}
             />
           </div>
+
+          <section className="mb-4" data-axe-werkruimtes>
+            <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              Workspaces <span className="font-normal">({zichtWerkruimtes.length})</span>
+            </h2>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+              {zichtWerkruimtes.map((w) => (
+                <div key={w.id} className="group relative flex min-w-0 items-center gap-2.5 rounded-card px-3 py-2.5 transition-transform hover:scale-[1.015]" style={vak}>
+                  <button type="button" onClick={() => void zetKlaar(w).catch(() => undefined)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                    <div className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px]"
+                      style={{ background: 'var(--tint)', border: '1px solid var(--tint-line)' }}>
+                      <LayoutGrid size={15} style={{ color: 'var(--accent-cyan)' }} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>{w.naam}</div>
+                      <div className="truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>{inhoudVan(w)}</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete workspace ${w.naam}`}
+                    onClick={() => void verwijderWerkruimte(w.id).then(() => setWerkruimtes((lijst) => lijst.filter((x) => x.id !== w.id))).catch(() => undefined)}
+                    className="flex-none rounded-button p-1 opacity-0 transition-opacity group-hover:opacity-100"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              <div className="flex min-w-0 items-center gap-2 rounded-card px-3 py-2" style={vak}>
+                <Plus size={14} className="flex-none" style={{ color: 'var(--text-muted)' }} />
+                <input
+                  value={nieuweNaam}
+                  onChange={(e) => setNieuweNaam(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void bewaarHuidige(); } }}
+                  placeholder="Save current setup as…"
+                  aria-label="Save current setup as workspace"
+                  className="min-w-0 flex-1 bg-transparent text-[12px] outline-none"
+                  style={{ color: 'var(--text-primary)' }}
+                />
+              </div>
+            </div>
+          </section>
 
           {groepen.map((g) => (
             <section key={g.soort} className="mb-4">
