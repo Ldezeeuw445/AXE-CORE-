@@ -1,0 +1,27 @@
+/* Settings › System › Desktop widgets. Tegels zoals de repos-kaarten ernaast;
+ * kleur alleen in letters (staat, app-naam). */
+.axe-bw-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.axe-bw-tegel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--axe-card-bg);
+}
+.axe-bw-tegel[data-aan] { border-color: rgba(34, 211, 238, 0.35); }
+.axe-bw-kop { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.axe-bw-app { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--m-structure); }
+.axe-bw-staat { font-size: 10px; }
+.axe-bw-tegel b { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+.axe-bw-tegel p { margin: 0; font-size: 11px; line-height: 1.4; color: var(--text-secondary); }
+.axe-bw-tegel small { font-size: 9.5px; color: var(--text-muted); font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.axe-bw-knoppen { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.axe-bw-bovenop { display: inline-flex; gap: 5px; align-items: center; font-size: 10.5px; color: var(--text-secondary); cursor: pointer; }
+.axe-bw-fout { margin: 0 0 8px; font-size: 11px; color: var(--m-broken); }
+.axe-bw-zonder { margin-top: 10px; font-size: 11px; color: var(--text-secondary); }
+.axe-bw-zonder summary { cursor: pointer; color: var(--text-muted); }
+.axe-bw-zonder ul { margin: 6px 0 0; padding-left: 16px; }
+.axe-bw-zonder li { padding: 2px 0; line-height: 1.4; }
+.axe-bw-zonder b { color: var(--text-primary); font-weight: 600; }

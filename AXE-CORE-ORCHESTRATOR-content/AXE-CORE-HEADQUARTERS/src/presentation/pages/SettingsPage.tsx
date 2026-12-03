@@ -1953,7 +1953,7 @@ export default function SettingsPage() {
     { id: 'voice', label: 'Voice', wat: 'Microphone, clap, wake word, AXE voice and notifications.', inhoud: ['Microphone', 'Clap', 'Hey AXE', 'Voice', 'Notifications'] },
     { id: 'trust', label: 'Trust', wat: 'Trust levels, look and tool calling.', inhoud: ['Mindset', 'Trust levels', 'Look', 'Tool calling'] },
     { id: 'routing', label: 'Routing', wat: 'Where AXE sends a request and which capability answers.', inhoud: ['AXE routes', 'Capability router'] },
-    { id: 'system', label: 'System', wat: 'Remote terminal, service health and GitHub repos.', inhoud: ['Remote terminal', 'Service health', 'GitHub repos'] },
+    { id: 'system', label: 'System', wat: 'Remote terminal, service health, GitHub repos and desktop widgets.', inhoud: ['Remote terminal', 'Service health', 'GitHub repos', 'Desktop widgets'] },
   ];
   const huidig = SETTINGS_NAV.find((n) => n.id === sectie) ?? SETTINGS_NAV[0];
   // 27 nov (Luka t80u): elke kaart toont echte cijfers, geen leeg keuzemenu.

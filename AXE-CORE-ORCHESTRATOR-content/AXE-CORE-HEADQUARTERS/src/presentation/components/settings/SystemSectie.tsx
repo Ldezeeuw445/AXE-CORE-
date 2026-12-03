@@ -19,6 +19,7 @@ import { loadRepoConfigs, type RepoConfig } from '@/infrastructure/persistence/r
 import { dienstTelling } from '@/domain/settings/settingsKaartKpis';
 import { dienstToon, sorteerDiensten, VPS_DIENSTEN as VPS } from '@/domain/settings/dienstRaster';
 import { SettingsKaartKpis } from './SettingsKaartKpis';
+import { BureaubladWidgetsKaart } from './BureaubladWidgetsKaart';
 import './settingsDashboard.css';
 
 export function SystemSectie({ repoFormulier }: { repoFormulier: (id: string) => ReactNode }) {
@@ -122,6 +123,9 @@ export function SystemSectie({ repoFormulier }: { repoFormulier: (id: string) =>
           </div>
         )}
       </section>
+
+      {/* Bureaubladwidgets (3 dec): blijven staan als het hoofdvenster dicht is. */}
+      <BureaubladWidgetsKaart />
 
       {/* Portal: buiten het venster, anders rekent `fixed` vanaf de
           vervaagde laag en valt de lade buiten beeld. */}
