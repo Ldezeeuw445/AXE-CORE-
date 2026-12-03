@@ -237,16 +237,32 @@ export default function Home() {
               {/* Altijd het podium, zodat alles wat AXE laat zien (kaart, web,
                   bestand, grafiek) ook op de plaat verschijnt; alleen de bol
                   eronder verschilt. */}
-              <SphereStage
-                status={coreStatus}
-                bol={opPlaat ? <AxeCoreSphere midden /> : undefined}
-                agenten={live.werkend}
-                goedkeuringen={live.goedkeuringen.length}
-              />
-              {/* Telefoon: wie AXE aan het werk heeft, rond de core. Op desktop
-                  staan de agents als 3×2-tegels in het command center (25 nov v2). */}
+              {/* Telefoon: het podium over de hele pagina, zoals altijd.
+                  Desktop (3 dec): het podium staat in het AXE Core-vak van het
+                  raster, met de echte sphere in rust; Reality Studio ernaast. */}
+              {isMobile && (
+                <SphereStage
+                  status={coreStatus}
+                  bol={opPlaat ? <AxeCoreSphere midden /> : undefined}
+                  agenten={live.werkend}
+                  goedkeuringen={live.goedkeuringen.length}
+                />
+              )}
+              {/* Telefoon: wie AXE aan het werk heeft, rond de core. */}
               {isMobile && <AgentVensters />}
-              {!isMobile && <HomeLiveDashboard kern={kern} bouw={{ commit: bouw?.commit ?? null, regel: bouwRegel, oud: bouwOud }} />}
+              {!isMobile && <HomeLiveDashboard
+                  kern={kern}
+                  bouw={{ commit: bouw?.commit ?? null, regel: bouwRegel, oud: bouwOud }}
+                  sphere={(
+                    <SphereStage
+                      status={coreStatus}
+                      bol={opPlaat ? <AxeCoreSphere midden /> : undefined}
+                      agenten={live.werkend}
+                      goedkeuringen={live.goedkeuringen.length}
+                      echteBol
+                    />
+                  )}
+                />}
             </div>
           {/* De drie weergaven vullen het HELE vak, niet alleen het stuk boven
               de chatplaat.

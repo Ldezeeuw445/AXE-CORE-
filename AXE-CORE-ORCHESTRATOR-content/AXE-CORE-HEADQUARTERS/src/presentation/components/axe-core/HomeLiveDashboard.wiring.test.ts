@@ -17,28 +17,32 @@ describe('Home command center is aangesloten (25 nov v2)', () => {
     expect(home).toMatch(/\{isMobile && <div className="axe-home-status/);
   });
 
-  it('één symmetrisch raster: strip / links · core · rechts / vier gelijke kaarten, nooit scrollen', () => {
-    const css = bron('homeCommandCenter.css');
-    expect(css).toMatch(/grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-    expect(css).toMatch(/'strip strip strip strip'/);
-    expect(css).toMatch(/'links kern kern rechts'/);
-    expect(css).toMatch(/'onder onder onder onder'/);
-    expect(css).toMatch(/\.axe-hcc \{[^}]*overflow: hidden/);
-    expect(css).toMatch(/\.axe-hcc \{[^}]*pointer-events: none/);
-    // Boven de composer en vrij van de ronde dok-knoppen.
-    expect(css).toMatch(/--hcc-onder: calc\(var\(--axe-composer-onder[^;]*var\(--axe-composer-hoog[^;]*var\(--hcc-lucht\)\)/);
-    expect(css).toMatch(/:root\[data-axe-dash\] \{ --hcc-lucht: 30px; \}/);
-    // De core staat in het middenvak, alleen in de AXE-weergave.
-    expect(css).toMatch(/\.axe-home-v3\[data-axe-home-view='axe'\] \.axe-home-bolvak \{[^}]*left: calc\(var\(--hcc-inset\) \+ var\(--hcc-kol\) \+ var\(--hcc-gat\)\)/);
-    // v4: de feed heeft een vaste hoogte van N ingeklapte regels; geen halve regels, geen schuifbalk.
-    expect(css).toMatch(/\.axe-hcc-feed \{[^}]*overflow: hidden;[^}]*height: calc\(var\(--hcc-feed-rijen\) \* var\(--hcc-feed-rij\)/);
-    // Providers lopen door naar een verborgen kolom.
-    expect(css).toMatch(/\.axe-hcc-providers \{[^}]*flex-wrap: wrap/);
-    // Diensten: een dicht raster van drie kolommen; de kerntegels krijgen de rest.
-    expect(css).toMatch(/\.axe-hcc-dienstlijst \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-    expect(css).toMatch(/\.axe-hcc-links > \.axe-hcc-kaart--diensten \{ flex: 0 0 auto; \}/);
-    // Het oude losse command-center blok (rails-breedte) is weg.
-    expect(bron('homeLive.css')).not.toMatch(/\.axe-home-kpis \{/);
+  it('3 dec: één inrichtbaar raster dat precies het scherm vult; de pagina schuift niet', () => {
+    const dash = bron('HomeLiveDashboard.tsx');
+    const raster = bron('home/HomeRaster.tsx');
+    const css = bron('home/homeRaster.css');
+    expect(dash).toContain('className="axe-hcc axe-hcc--raster"');
+    expect(dash).toMatch(/<HomeRaster indeling=\{inricht\.indeling\}/);
+    // Rijen delen de beschikbare hoogte; alleen een te klein venster schuift.
+    expect(raster).toContain('rijHoogte(hoogte, rijen, gat)');
+    expect(raster).toMatch(/'--home-rij' as string\]: `\$\{maat\.rij\}px`/);
+    expect(css).toMatch(/\.axe-hcc-scroll \{[^}]*overflow-y: hidden/);
+    expect(css).toMatch(/\.axe-hcc-scroll:has\(> \.axe-home-raster:not\(\[data-past\]\)\) \{ overflow-y: auto; \}/);
+    expect(css).toMatch(/grid-template-columns: repeat\(var\(--kol, 24\), minmax\(0, 1fr\)\)/);
+    // Boven de composer: de chatplaat krijgt zijn ruimte als opvulling.
+    expect(css).toMatch(/padding-bottom: calc\(var\(--hcc-onder\)/);
+    // Inrichten zoals Trading OS: bewaren per toestel, verbergen, terugzetten, herstellen.
+    expect(raster).toContain("const OPSLAG = 'axe.home.indeling.v1'");
+    expect(dash).toContain('inricht.herstel');
+    expect(dash).toContain('inricht.toon(');
+  });
+
+  it('3 dec: de echte sphere en Reality Studio staan samen groot in het midden', () => {
+    const home = bron('../../pages/Home.tsx');
+    const dash = bron('HomeLiveDashboard.tsx');
+    expect(home).toMatch(/sphere=\{\(\s*<SphereStage[\s\S]*?echteBol/);
+    expect(dash).toContain('reality: <RealityStudio />');
+    expect(dash).toMatch(/sphere: \(\s*<div className="axe-home-3d axe-home-3d--core"/);
   });
 
   it('alle kaarten uit het referentiedashboard staan erin', () => {
@@ -146,7 +150,6 @@ describe('Home v5: migratie voor de servertelling', () => {
 
 describe('Home v6: statuskaarten en groot scherm', () => {
   const dash = bron('HomeLiveDashboard.tsx');
-  const css = bron('homeCommandCenter.css');
   it('vier statuskaarten, alleen lezen; een test alleen na een klik', () => {
     for (const t of ['"Connectors"', '"Trading accounts"', '"Mail"', '"System status"']) expect(dash).toContain(`<Kop tekst=${t}`);
     // Accounts: de alleen-lezen lijst zonder token, nooit getAccounts (dat kan schrijven).
@@ -158,14 +161,6 @@ describe('Home v6: statuskaarten en groot scherm', () => {
     expect(dash).toMatch(/onClick=\{\(\) => \{ void testMcp\(\); \}\}/);
     // Geen inbox in AXE Core: dat staat er eerlijk bij.
     expect(dash).toContain('No inbox is connected to AXE Core');
-  });
-  it('vanaf 2000px zes kolommen; de bol blijft in de twee middelste', () => {
-    expect(css).toMatch(/@media \(min-width: 2000px\) \{/);
-    expect(css).toMatch(/'links extra-l kern kern extra-r rechts'/);
-    expect(css).toMatch(/--hcc-kol: calc\(\(100vw - 2 \* var\(--hcc-inset\) - 5 \* var\(--hcc-gat\)\) \/ 6\)/);
-    expect(css).toMatch(/left: calc\(var\(--hcc-inset\) \+ 2 \* var\(--hcc-kol\) \+ 2 \* var\(--hcc-gat\)\) !important/);
-    // Onder 2000px bestaan de statuskaarten niet in beeld.
-    expect(css).toMatch(/^\.axe-hcc-extra \{ display: none; \}/m);
   });
 });
 

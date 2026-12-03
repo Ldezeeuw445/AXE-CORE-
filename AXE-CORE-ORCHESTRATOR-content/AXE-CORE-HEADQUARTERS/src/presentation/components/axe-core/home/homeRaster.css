@@ -1,0 +1,301 @@
+/* ═══ Home als één inrichtbaar raster (3 dec 2026) ═════════════════════════
+   Opbouw: kopstrook · raster van 24 kolommen en N rijen die samen precies de
+   beschikbare hoogte vullen (HomeRaster meet die). De pagina schuift dus niet;
+   alleen in een venster dat te klein is voor leesbare rijen (< 15px) schuift
+   het raster, nooit de schil eromheen.
+   Wetten (UI-MAATSTAF): kaarten zijn dicht, kleur zit in de letters. */
+
+:root {
+  /* De rijhoogte zet HomeRaster zelf (beschikbare hoogte / rijen); dit is alleen het gat. */
+  --home-gat: 8px;
+}
+@media (min-height: 1250px) { :root { --home-gat: 10px; } }
+
+/* De schil: geen vaste grid-areas meer, maar strip + scrollend raster. */
+.axe-hcc.axe-hcc--raster {
+  display: flex;
+  flex-direction: column;
+  gap: var(--home-gat);
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.axe-hcc--raster > .axe-hcc-strip { flex: 0 0 auto; }
+.axe-hcc-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  /* De chatplaat ligt over de onderkant: zoveel lucht dat de laatste rij erboven komt. */
+  padding-bottom: calc(var(--hcc-onder) + 8px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+.axe-hcc-scroll:has(> .axe-home-raster:not([data-past])) { overflow-y: auto; }
+.axe-home-raster {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--kol, 24), minmax(0, 1fr));
+  grid-auto-rows: var(--home-rij, 24px);
+  gap: var(--home-gat);
+}
+.axe-home-vak { position: relative; min-width: 0; min-height: 0; display: flex; }
+.axe-home-vak > .axe-hcc-kaart,
+.axe-home-vak > .axe-dash-kaart,
+.axe-home-vak > .axe-home-3d { flex: 1 1 auto; min-width: 0; min-height: 0; }
+
+/* ── Kaarten in het raster vullen hun vak; lijsten vullen hun kaart ── */
+.axe-hcc--raster .axe-hcc-kaart { height: 100%; }
+.axe-hcc--raster .axe-hcc-dienstlijst { max-height: none; height: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 24px; }
+.axe-hcc--raster .axe-hcc-dienst .axe-hcc-dienst-stand { display: inline; }
+.axe-hcc--raster .axe-hcc-feed { height: 100%; }
+.axe-hcc--raster .axe-hcc-providers { height: 100%; max-height: none; }
+.axe-hcc--raster .axe-hcc-kernlijst { grid-template-rows: repeat(3, minmax(0, 1fr)); }
+.axe-hcc--raster .axe-hcc-kernrij { justify-content: flex-start; padding: 8px 12px; }
+.axe-hcc--raster .axe-hcc-kernrij-waarde { font-size: 15px; }
+.axe-hcc--raster .axe-hcc-kernrij-onder { flex: 1 1 auto; height: auto; min-height: 18px; align-items: flex-end; }
+.axe-hcc--raster .axe-hcc-kernrij-onder .axe-hcc-spark { max-width: none; height: 100%; min-height: 18px; }
+.axe-hcc--raster .axe-hcc-apps { grid-template-rows: repeat(5, minmax(0, 1fr)); }
+.axe-hcc--raster .axe-hcc-kpis {
+  grid-area: auto; width: 100%; height: 100%;
+  grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr);
+  gap: var(--home-gat);
+}
+@container (max-width: 620px) {
+  .axe-hcc--raster .axe-hcc-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
+.axe-home-vak[data-axe-home-vak='kpis'] { container-type: inline-size; }
+.axe-hcc--raster .axe-hcc-kpi { padding: 6px 12px; }
+
+/* ── De twee 3D-vakken ── */
+.axe-home-3d {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--axe-dash-kaart-rond, 16px);
+  background: #05070a;
+  border: 1px solid var(--axe-kaart-lijn);
+  border-top-color: var(--axe-kaart-lijn-boven, var(--axe-kaart-lijn));
+  isolation: isolate;
+}
+.axe-home-3d-kop {
+  position: absolute; z-index: 30; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px;
+  background: linear-gradient(to bottom, rgba(5, 7, 10, 0.92), rgba(5, 7, 10, 0));
+  pointer-events: none;
+}
+.axe-home-3d-kop > * { pointer-events: auto; }
+.axe-home-3d-titel {
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary);
+  white-space: nowrap;
+}
+.axe-home-3d-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.axe-home-3d-vul { flex: 1 1 auto; }
+.axe-home-3d-lijf { position: absolute; inset: 0; }
+/* Het podium staat normaal over de hele pagina; in het vak is het vak de pagina. */
+.axe-home-3d-lijf > .axe-podium { position: absolute; inset: 0; }
+
+/* ── Bewerkstand ("Arrange") ── */
+.axe-home-raster[data-bewerk]::before {
+  content: '';
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.10) 1px, transparent 1.2px);
+  background-size: calc((100% + var(--home-gat)) / var(--kol, 24)) calc(var(--home-rij) + var(--home-gat));
+}
+.axe-home-vak-greep {
+  position: absolute; inset: 0; z-index: 40;
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+  border-radius: var(--axe-dash-kaart-rond, 16px);
+  border: 1px dashed rgba(34, 211, 238, 0.55);
+  background: rgba(5, 7, 10, 0.55);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.axe-home-raster[data-sleept] .axe-home-vak-greep { cursor: grabbing; }
+.axe-home-vak[data-actief] { z-index: 50; }
+.axe-home-vak[data-actief] .axe-home-vak-greep { border-style: solid; border-color: var(--accent-cyan, #22d3ee); background: rgba(5, 7, 10, 0.7); }
+.axe-home-vak-greep-titel { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+.axe-home-vak-greep-maat { font-size: 10px; color: var(--text-muted); }
+.axe-home-vak-weg {
+  margin-left: auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px;
+  color: var(--text-muted); border: 1px solid var(--axe-kaart-lijn); background: rgba(255, 255, 255, 0.04); cursor: pointer;
+}
+.axe-home-vak-weg:hover { color: var(--text-primary); }
+.axe-home-vak-hoek {
+  position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--accent-cyan, #22d3ee) 50%);
+  border-bottom-right-radius: 12px; opacity: 0.8;
+}
+
+/* Knoppen in de kopstrook voor de bewerkstand. */
+.axe-hcc-strip-inricht {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 12px;
+  background: var(--axe-kaart-vlak); border: 1px solid var(--axe-kaart-lijn); font-size: 11px; color: var(--text-secondary); white-space: nowrap;
+}
+.axe-hcc-strip-inricht[aria-pressed='true'] { color: var(--accent-cyan, #22d3ee); border-color: color-mix(in srgb, var(--accent-cyan, #22d3ee) 50%, transparent); }
+.axe-hcc-strip-inricht select { background: transparent; color: inherit; font: inherit; border: 0; outline: 0; max-width: 150px; }
+.axe-hcc-strip-inricht select option { background: #0b0d10; }
+
+/* ── Nieuwe kaarten: dezelfde rijen als de statuslijst ── */
+.axe-home-lijst { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px 8px; height: 100%; overflow: hidden; }
+.axe-home-lijst > .axe-dash-leeg { padding: 4px; }
+.axe-home-rij {
+  flex: 0 0 auto; min-height: 26px; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px; border-radius: 8px; text-align: left;
+  background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.04); font-size: 11px;
+}
+button.axe-home-rij:hover { background: rgba(255, 255, 255, 0.05); }
+.axe-home-rij-tekst { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.axe-home-rij-kop { color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axe-home-rij-sub { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axe-home-rij-stand { flex: 0 0 auto; font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.axe-home-rij[data-toon='ok'] .axe-home-rij-stand { color: var(--ok); }
+.axe-home-rij[data-toon='let-op'] .axe-home-rij-stand { color: var(--warn); }
+.axe-home-rij[data-toon='fout'] .axe-home-rij-stand { color: var(--err); }
+.axe-home-rij[data-toon='uit'] { opacity: 0.6; }
+
+/* Een raster van gelijke tegels (ecosysteem, je dag). */
+.axe-home-tegels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; padding: 8px 10px 10px; height: 100%; }
+.axe-home-tegel {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 0; padding: 6px 12px; border-radius: 10px; text-align: left;
+  background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.05); overflow: hidden;
+}
+button.axe-home-tegel:hover { background: rgba(255, 255, 255, 0.05); }
+.axe-home-tegel-label { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.axe-home-tegel-waarde { font-size: 17px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.axe-home-tegel-regel { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Sleutelstatus: vier getallen naast elkaar, dan per app één regel. */
+.axe-home-sleutels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 10px 4px; }
+.axe-home-sleutel { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.05); }
+.axe-home-sleutel b { font-size: 18px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.axe-home-sleutel span { font-size: 10px; color: var(--text-muted); }
+.axe-home-sleutel[data-toon='fout'] b { color: var(--err); }
+.axe-home-sleutel[data-toon='let-op'] b { color: var(--warn); }
+.axe-home-sleutel[data-toon='ok'] b { color: var(--ok); }
+
+/* Abonnementen: één regel per abonnement, zoals Settings › Accounts. */
+.axe-home-abo { display: grid; grid-template-columns: minmax(80px, 0.9fr) minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.axe-home-abo-naam { color: var(--text-primary); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 7px; }
+.axe-home-abo-mail, .axe-home-abo-machines { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axe-home-abo-machines span + span { margin-left: 8px; }
+
+/* Klein scherm: de kopstrook laat de snelle knoppen vallen. */
+@media (max-width: 1280px) {
+  .axe-hcc--raster .axe-hcc-strip-snel { display: none; }
+}
+
+/* ── Reality Studio ── */
+.axe-reality-kanaal, .axe-reality-kaart, .axe-reality-scene { position: absolute; inset: 0; }
+.axe-reality-kaart .maplibregl-ctrl-attrib { font-size: 9px; background: var(--axe-card-bg); color: var(--text-muted); }
+.axe-reality-kaart .maplibregl-ctrl-attrib a { color: var(--text-muted); }
+.axe-reality-melding {
+  position: absolute; left: 12px; right: 12px; top: 44px; z-index: 5; margin: 0; padding: 8px 10px; border-radius: 10px;
+  font-size: 11px; line-height: 1.4; color: var(--text-secondary); background: rgba(5, 7, 10, 0.9); border: 1px solid var(--axe-kaart-lijn);
+}
+.axe-reality-melding[data-fout] { color: var(--warn); }
+.axe-reality-pin {
+  padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  color: #05070a; background: var(--accent-cyan, #22d3ee); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.22);
+}
+.axe-reality-voet {
+  position: absolute; z-index: 30; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; gap: 6px; padding: 18px 10px 10px;
+  background: linear-gradient(to top, rgba(5, 7, 10, 0.94) 55%, rgba(5, 7, 10, 0));
+}
+.axe-reality-kanalen { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+.axe-reality-kanaalknop {
+  flex: 1 1 0; min-width: 0; height: 24px; padding: 0 8px; border-radius: 8px; font-size: 10.5px; color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.035); border: 1px solid var(--axe-kaart-lijn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.axe-reality-kanaalknop[aria-pressed='true'] { color: var(--accent-cyan, #22d3ee); border-color: color-mix(in srgb, var(--accent-cyan, #22d3ee) 50%, transparent); }
+.axe-reality-kanaalknop:hover { color: var(--text-primary); }
+.axe-reality-opdracht { display: flex; gap: 6px; }
+.axe-reality-opdracht input {
+  flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 10px; border-radius: 9px; font-size: 11.5px; color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--axe-kaart-lijn); outline: 0;
+}
+.axe-reality-opdracht input:focus { border-color: color-mix(in srgb, var(--accent-cyan, #22d3ee) 50%, transparent); }
+.axe-reality-opdracht button {
+  flex: 0 0 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--accent-cyan, #22d3ee);
+  border: 1px solid var(--axe-kaart-lijn); background: rgba(255, 255, 255, 0.04);
+}
+.axe-reality-opdracht button:disabled { color: var(--text-muted); opacity: 0.5; }
+.axe-reality-kaart .maplibregl-ctrl-top-right { top: 30px; }
+
+/* ── Kleine vakken: vouw op inhoud, niet op een vaste maat ── */
+.axe-home-vak { container-type: size; }
+/* De kopstrook: de snelle knoppen staan ook in de dok; alleen op een breed scherm hier. */
+@media (max-width: 2199px) { .axe-hcc--raster .axe-hcc-strip-snel { display: none; } }
+/* Je dag: altijd twee bij twee. */
+.axe-home-tegels { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+@container (max-height: 150px) {
+  .axe-home-tegel { padding: 3px 8px; gap: 0; }
+  .axe-home-tegel-regel { display: none; }
+  .axe-home-tegel-waarde { font-size: 14px; }
+  .axe-home-tegels { gap: 4px; padding: 6px 8px 8px; }
+  .axe-home-sleutels { padding: 6px 8px 2px; gap: 4px; }
+}
+/* Abonnementen: smal = naam en stand; breed = ook mail en machines. */
+@container (max-width: 420px) {
+  .axe-home-abo { grid-template-columns: minmax(0, 1fr) auto; }
+  .axe-home-abo-mail, .axe-home-abo-machines { display: none; }
+}
+/* Sleutels: smal = twee bij twee. */
+@container (max-width: 300px) {
+  .axe-home-sleutels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .axe-home-sleutel { flex-direction: row; align-items: baseline; gap: 6px; padding: 3px 8px; }
+  .axe-home-sleutel b { font-size: 14px; }
+}
+/* Apps health in een smal vak: geen grafiek-kolom, wel naam, KPI, tijd en Fix. */
+@container (max-width: 420px) {
+  .axe-hcc--raster .axe-hcc-app { grid-template-columns: minmax(96px, 1.2fr) minmax(0, 1fr) 30px 34px; gap: 6px; }
+  .axe-hcc--raster .axe-hcc-app-grafiek { display: none; }
+  .axe-hcc--raster .axe-hcc-app-kapot { grid-column: span 1; }
+}
+.axe-home-kolom { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+.axe-home-kolom > .axe-home-lijst { flex: 1 1 auto; min-height: 0; height: auto; }
+.axe-home-rij-stand { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+/* Laag vak: de uitleg onder Mail valt weg, de rijen blijven. */
+@container (max-height: 120px) { .axe-hcc--raster .axe-hcc-statusnoot { display: none; } }
+/* System monitor in een laag vak: getallen in plaats van ringen, één machine per regel. */
+@container (max-height: 170px) {
+  .axe-hcc--raster .axe-hcc-monitor-vak { container-type: normal; }
+  .axe-hcc--raster .axe-hcc-monitor, .axe-hcc--raster .axe-hcc-monitor[data-kolommen='2'] {
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 4px 10px;
+  }
+  .axe-hcc--raster .axe-hcc-machine { gap: 6px; }
+  .axe-hcc--raster .axe-hcc-machine-meta { flex-basis: 74px; }
+  .axe-hcc--raster .axe-hcc-machine-bron { display: none; }
+  .axe-hcc--raster .axe-hcc-ring svg { display: none; }
+  .axe-hcc--raster .axe-hcc-ring-getal { position: static; height: auto; width: auto; font-size: 10.5px; }
+  .axe-hcc--raster .axe-hcc-ring-label { display: none; }
+}
+.axe-home-abo .axe-home-rij-stand { max-width: none; }
+/* Laag scherm (≈1440×900): de kleine vakken krijgen ~110px. Dan één regel per item, geen tweede regel eronder. */
+@container (max-height: 170px) {
+  .axe-hcc--raster .axe-hcc-apps { gap: 2px; padding: 4px 8px 6px; }
+  .axe-hcc--raster .axe-hcc-app { padding: 0 6px; border-radius: 6px; }
+  .axe-hcc--raster .axe-hcc-app-stand { display: none; }
+  .axe-hcc--raster .axe-hcc-app-naamtekst b { font-size: 10.5px; }
+}
+@container (max-height: 130px) {
+  .axe-hcc--raster .axe-hcc-agents { gap: 3px; padding: 4px 8px 6px; }
+  .axe-hcc--raster .axe-hcc-agent { flex-direction: row; gap: 5px; padding: 0 6px; border-radius: 6px; }
+  .axe-hcc--raster .axe-hcc-agent > svg { width: 10px; height: 10px; flex: none; }
+  .axe-hcc--raster .axe-hcc-agent-tekst { align-items: flex-start; }
+  .axe-hcc--raster .axe-hcc-agent-naam { font-size: 10px; }
+  .axe-hcc--raster .axe-hcc-agent-stand { font-size: 8px; }
+  /* Je dag: vier regels label · getal in plaats van vier tegels. */
+  .axe-home-tegels { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2px 10px 6px; }
+  .axe-home-tegel { flex-direction: row; justify-content: space-between; align-items: center; padding: 0 2px; background: none; border: 0; }
+  .axe-home-tegel-waarde { font-size: 11.5px; }
+}
+/* Inrichten: een dichte kopstrook over de eigen kaartkop, zodat titel en maat niet door de kaarttitel heen lopen. */
+.axe-home-vak-greep::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 32px; z-index: -1;
+  border-radius: var(--axe-dash-kaart-rond, 16px) var(--axe-dash-kaart-rond, 16px) 0 0;
+  background: rgba(8, 11, 15, 0.97); border-bottom: 1px solid rgba(34, 211, 238, 0.25);
+}
+.axe-home-vak-greep { isolation: isolate; }
+.axe-home-vak-greep-titel, .axe-home-vak-greep-maat { line-height: 16px; }
