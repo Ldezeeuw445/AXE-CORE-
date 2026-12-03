@@ -24,6 +24,7 @@ import { latestOpenTurnId, noteTurnOutcome } from '@/infrastructure/persistence/
 import { callProvider } from '@/infrastructure/gateways/llmGateway';
 import type { KeySlot } from '@/domain/providers';
 import { searchWorkspace, readWorkspaceFile, writeWorkspaceFile } from '@/infrastructure/persistence/workspaceFilesService';
+import { noteerSchrijf, type RunSnapshot } from '@/domain/codeStudio/terugdraaien';
 import { execCommand } from '@/infrastructure/gateways/axeCoreApiService';
 import { buildGlobalMemoryContext } from '@/infrastructure/persistence/globalMemoryService';
 import {
@@ -418,6 +419,9 @@ export interface AgentLoopOptions {
   signal?: AbortSignal;
   /** Tijdslimiet per commando in seconden; standaard `COMMANDO_LIMIET_S`. */
   commandoLimietSeconden?: number;
+  /** Vult de lus met de inhoud vóór/na elke schrijfactie, zodat de run terug
+   *  te draaien is (BOUWLIJST 4.3g). */
+  snapshot?: RunSnapshot;
 }
 
 export async function runAgentLoop(
@@ -479,6 +483,7 @@ export async function runAgentLoop(
           continue;
         }
         await writeWorkspaceFile(patch.file, uitkomst.inhoud);
+        if (opts.snapshot) noteerSchrijf(opts.snapshot, patch.file, current, uitkomst.inhoud);
         appliedPatches.push(patch);
       } catch (e) {
         overgeslagenPatches.push({

@@ -12,6 +12,8 @@ import { IcoonZuil, type ZuilItem } from '@/presentation/components/layout/Icoon
 import { useCodeAgentKop } from '@/presentation/store/codeAgentKopStore';
 import { codeSnelacties } from '@/domain/codeSnelacties';
 import { motion, AnimatePresence } from 'framer-motion';
+import { nieuweSnapshot, gewijzigdeBestanden } from '@/domain/codeStudio/terugdraaien';
+import { draaiAgentRunTerug, terugdraaiTekst } from '@/application/agents/draaiAgentRunTerug';
 import { Bot, Braces, Check, ChevronRight, Code2, Columns2, Command, Cpu, Hand, LayoutGrid, MonitorSmartphone, MousePointerClick, PanelRight, Sparkle, Sparkles, FileCode, FilePlus, Files, Folder, FolderOpen, GitBranch, Layers, Monitor, MousePointer2, Play, RefreshCw, Save, Search, Send, Smartphone, Tablet, Terminal, Trash2, X, Zap } from 'lucide-react';
 import { useVoiceStore, type KeySlot } from '@/presentation/store/voiceStore';
 import { Sheet, SheetContent, SheetTrigger } from '@/presentation/components/ui/sheet';
@@ -1052,6 +1054,7 @@ export default function CodeEditorPage() {
       agentAbortRef.current = controller;
       setAgentMessages(prev => [...prev, { role: 'status', text: 'Gathering context…' }]);
       const workspaceRoot = activeTab ? activeTab.path.split('/')[0] : '';
+      const snapshot = nieuweSnapshot();
       await runAgentLoop(
         instruction,
         activeTab ? { path: activeTab.path, content: activeTab.content } : null,
@@ -1059,6 +1062,7 @@ export default function CodeEditorPage() {
         {
           workspaceRoot,
           signal: controller.signal,
+          snapshot,
           onPlan: (steps) => {
             setAgentMessages(prev => {
               const withoutStatus = prev[prev.length - 1]?.role === 'status' ? prev.slice(0, -1) : prev;
@@ -1090,6 +1094,31 @@ export default function CodeEditorPage() {
         },
       );
       setAgentMessages(prev => prev[prev.length - 1]?.role === 'status' ? prev.slice(0, -1) : prev);
+      // 4.3g: de run is in één klik terug te draaien. Alleen bestanden die nog
+      // precies zijn wat de agent achterliet; wat je daarna zelf typte blijft.
+      const gewijzigd = gewijzigdeBestanden(snapshot);
+      if (gewijzigd.length > 0) {
+        let gebruikt = false;
+        setAgentMessages(prev => [...prev, {
+          role: 'status' as const,
+          text: `Agent changed ${gewijzigd.length} file${gewijzigd.length === 1 ? '' : 's'}: ${gewijzigd.map(f => f.split('/').pop()).join(', ')}`,
+          action: {
+            label: 'Undo this run',
+            run: () => {
+              if (gebruikt) return;
+              gebruikt = true;
+              void draaiAgentRunTerug(snapshot).then(u => {
+                setAgentMessages(prev2 => [...prev2, { role: 'agent' as const, text: terugdraaiTekst(u), patches: [] }]);
+                const teruggezet = new Map(u.herstel.map(h => [h.bestand, h.inhoud]));
+                setOpenTabs(tabs => tabs.map(t => teruggezet.has(t.path) && t.content === t.savedContent
+                  ? { ...t, content: teruggezet.get(t.path)!, savedContent: teruggezet.get(t.path)! } : t));
+                if (u.conflict.length || u.mislukt.length) toast.error(terugdraaiTekst(u));
+                else toast.success(terugdraaiTekst(u));
+              });
+            },
+          },
+        }]);
+      }
       agentAbortRef.current = null;
       setAgentBusy(false);
       return;

@@ -1048,14 +1048,20 @@ geen features maar gebreken: zolang die er zijn, maakt de rest niet uit.
 De vier hieronder staan al als doel bij CLAUDE-SESSIE 3 en zijn daar
 uitgewerkt; ze staan hier zodat de lijst compleet is.
 
-- [ ] **4.3d** Meerdere bestanden open, en snel wisselen.
-- [ ] **4.3e** Zoeken door de hele map, niet één bestand.
-- [ ] **4.3f** De agent laten bewerken met een diff die je kunt afwijzen. Nu
-  worden patches meteen weggeschreven ("de gebruiker koos hier zelf voor door
-  Agent Mode aan te zetten"); het plan vooraf is het enige moment waarop je
-  nog kunt bijsturen.
-- [ ] **4.3g** Terugdraaien wat de agent deed. Faalt beurt 3, dan staat de
-  boom nu half bewerkt zonder weg terug.
+- [~] **4.3d** Meerdere bestanden open, en snel wisselen. (3 dec nagekeken:
+  staat er -- tabs in `CodeEditorPage` (`openTabs`), split-weergave, Cmd-palet
+  voor bestanden. Nog niet door Luka in de app bevestigd.)
+- [~] **4.3e** Zoeken door de hele map, niet één bestand. (3 dec nagekeken:
+  zijbalk Search -> `searchWorkspace`, tot 80 treffers.)
+- [~] **4.3f** De agent laten bewerken met een diff die je kunt afwijzen.
+  Zonder Agent Mode: elke patch Accept/Reject met diff (staat er). In Agent
+  Mode worden patches meteen weggeschreven; de weg terug is nu 4.3g.
+- [~] **4.3g** Terugdraaien wat de agent deed. 3 dec: de lus onthoudt per
+  bestand de inhoud vóór de eerste en ná de laatste schrijfactie
+  (`domain/codeStudio/terugdraaien.ts`); na de run staat er **Undo this run**.
+  Die zet alleen bestanden terug die nog precies zijn wat de agent achterliet;
+  wat je daarna zelf typte blijft staan en wordt gemeld. Tests groen; nog niet
+  in de app gezien (preview vraagt Luka's login).
 
 ## 5 — Luka kan het zelf
 
