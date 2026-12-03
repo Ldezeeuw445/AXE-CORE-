@@ -126,10 +126,22 @@ export function kimiUsageToPercent(body) {
 }
 
 const KIMI_USAGE_URL = 'https://api.kimi.com/coding/v1/usages';
-const kimiUsageCache = { at: 0, value: { session: null, week: null } };
+const kimiUsageCache = { at: 0, value: { session: null, week: null }, noPlan: false };
+
+/**
+ * Ingelogd zonder Kimi Code-plan: /usages antwoordt 200 met een leeg object (gemeten
+ * 29 nov 2026 op Luka's account), en elke run geeft 403 "Your current subscription
+ * does not have access to Kimi Code". Een account mét plan stuurt altijd `usage`.
+ */
+export function kimiZonderPlan(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
+  return body.usage == null && !(Array.isArray(body.limits) && body.limits.length) && !body.user;
+}
+
+export const KIMI_GEEN_PLAN = 'Logged in, but this Kimi account has no Kimi Code plan (kimi.com/code). Every run returns 403.';
 
 /** Ingelogd = er staat een OAuth-bestand. Het token gaat alleen naar Kimi zelf, nooit verder. */
-async function probeKimi(home, env) {
+export async function probeKimi(home, env, haal = fetch) {
   const files = kimiCredentialFiles(home, env);
   if (!files.length) return { loggedIn: false, email: null, usage: null };
   let token = null;
@@ -139,14 +151,19 @@ async function probeKimi(home, env) {
     if (typeof t === 'string' && t) { token = t; break; }
   }
   if (!token) return { loggedIn: true, email: null, usage: null };
-  if (Date.now() - kimiUsageCache.at < 10 * 60_000) return { loggedIn: true, email: null, usage: kimiUsageCache.value };
+  const cached = () => ({ loggedIn: true, email: null, usage: kimiUsageCache.value, noPlan: kimiUsageCache.noPlan });
+  if (Date.now() - kimiUsageCache.at < 10 * 60_000) return cached();
   try {
-    const res = await fetch(KIMI_USAGE_URL, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
-    if (res.status === 401) return { loggedIn: false, email: null, usage: null };
+    const res = await haal(KIMI_USAGE_URL, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+    // 401 = het toegangstoken is verlopen (het leeft 15 min; de CLI ververst het bij
+    // zijn volgende run). Dat is geen uitlog: de credentials staan er nog.
+    if (res.status === 401) return cached();
     if (!res.ok) return { loggedIn: true, email: null, usage: null };
+    const body = await res.json();
     kimiUsageCache.at = Date.now();
-    kimiUsageCache.value = kimiUsageToPercent(await res.json());
-    return { loggedIn: true, email: null, usage: kimiUsageCache.value };
+    kimiUsageCache.value = kimiUsageToPercent(body);
+    kimiUsageCache.noPlan = kimiZonderPlan(body);
+    return cached();
   } catch {
     return { loggedIn: true, email: null, usage: null };
   }
@@ -477,11 +494,12 @@ export async function collectSeats({ env = process.env, home = homedir() } = {})
       logged_in: configured ? login.loggedIn : false,
       login_command: login.moetVerifieren ? AGY_VERIFIEER : seat.login,
       current_task: known.task || null,
-      rate_limited: rateLimited,
+      // Geen plan = nooit werk: rate_limited zonder einde laat de router hem overslaan.
+      rate_limited: rateLimited || login.noPlan === true,
       rate_limit_until: rateLimited ? new Date(untilMs).toISOString() : null,
-      last_limit_message: limitMsg,
+      last_limit_message: login.noPlan === true ? KIMI_GEEN_PLAN : limitMsg,
       remaining_note: seat.provider === 'kimi'
-        ? (login.usage ? 'Kimi usages: session = 5-hour window, week = weekly limit.' : 'Kimi gave no usage numbers (not measured).')
+        ? login.noPlan === true ? KIMI_GEEN_PLAN : (login.usage ? 'Kimi usages: session = 5-hour window, week = weekly limit.' : 'Kimi gave no usage numbers (not measured).')
         : 'CLI does not expose exact remaining quota.',
       config_exists: configured,
       runs_7d: runs7d,

@@ -36,7 +36,7 @@ import { homedir, hostname, tmpdir } from 'node:os';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { reportCodingSeats, noteerLimiet } from './codingSeats.mjs';
-import { denkArgv } from './denkRun.mjs';
+import { denkArgv, kimiAntwoord, kimiModel } from './denkRun.mjs';
 import { vingerafdruk, codeVeranderd } from './zelfVernieuw.mjs';
 import { maakLeesWeigering, naarDezeMac } from './leesRegels.mjs';
 import { schakel as macSchakel } from './macSchakelaars.mjs';
@@ -527,6 +527,7 @@ const SEAT_ENV = {
   codex3:  { CODEX_HOME: join(homedir(), '.codex-derde') },
   cursor:  {},
   cursor2: {},
+  kimi:    {},
 };
 
 function seatChildEnv(seatId) {
@@ -540,6 +541,8 @@ function seatChildEnv(seatId) {
   for (const k of [
     'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE',
     'OPENAI_API_KEY', 'OPENAI_BASE_URL',
+    // Kimi: een sleutel in de omgeving zou de abonnement-login (kimi login) kunnen overrulen.
+    'KIMI_API_KEY', 'MOONSHOT_API_KEY', 'KIMI_BASE_URL', 'KIMI_CODE_BASE_URL',
   ]) {
     delete child[k];
   }
@@ -780,7 +783,7 @@ async function execute(payload) {
   }
 
   // Denk-aanroep van het lus-brein: geen worktree, geen werkbon, alleen lezen (denkRun.mjs).
-  if (args.denk === true && ['codex.run', 'claude_code.run', 'cursor.run'].includes(tool)) {
+  if (args.denk === true && ['codex.run', 'claude_code.run', 'cursor.run', 'kimi.run'].includes(tool)) {
     return denk(tool, args);
   }
 
@@ -800,7 +803,7 @@ async function execute(payload) {
      Nu: zo'n run krijgt zijn EIGEN git-worktree op een nieuwe branch
      axe/<datum>-<id>, naast de hoofdmap. Luka's checkout en orchestrator
      blijven onaangeroerd; het werk staat op die branch, klaar voor een PR. */
-  const AGENT_RUNS = new Set(['codex.run', 'claude_code.run', 'cursor.run']);
+  const AGENT_RUNS = new Set(['codex.run', 'claude_code.run', 'cursor.run', 'kimi.run']);
   if (writes && ws.protected.includes(branch) && AGENT_RUNS.has(tool)) {
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const id = Math.random().toString(36).slice(2, 8);
@@ -1003,6 +1006,30 @@ async function execute(payload) {
       return metOplevering(root, branch, basis, hoofdRoot, uit);
     }
 
+    case 'kimi.run': {
+      // Kimi Code-abonnement (kimi login). `-p` keurt zelf alle tools goed, net als
+      // cursor --force: deze run zit al in zijn eigen worktree op een axe/-branch.
+      const prompt = String(args.prompt ?? '').trim();
+      if (!prompt) throw new Error('kimi.run needs a prompt');
+      const bin = vindBin('kimi', 'AXE_KIMI_BIN', { ...env, PATH: `${homedir()}/.kimi-code/bin:${env.PATH || ''}` });
+      const argv = ['-p', prompt, '--output-format', 'stream-json'];
+      const model = String(args.model ?? '').trim();
+      if (model) argv.push('-m', kimiModel(model));
+      const seat = String(args.seat ?? 'kimi');
+      let antwoord;
+      try {
+        const r = await runStatus(bin, argv, root, seatChildEnv(seat), AGENT_TIMEOUT_MS);
+        antwoord = kimiAntwoord(r.out);
+        // Geen antwoord = mislukt (403 zonder plan, login weg, limiet): gooien, zodat
+        // de router doorvalt naar de volgende stoel in plaats van de fout als resultaat te zien.
+        if (r.code !== 0 || !antwoord) throw new Error(`kimi.run exit ${r.code}: ${r.out.slice(-400)}`);
+      } catch (e) {
+        noteerLimiet(seat, String(e?.message ?? e));
+        throw await metBewaardWerk(e, root, hoofdRoot, basis, branch);
+      }
+      return metOplevering(root, branch, basis, hoofdRoot, antwoord);
+    }
+
     default:
       // Reached only for a tool that is on the ladder but has no handler yet —
       // say so precisely, so it reads as "not built" rather than "refused".
@@ -1050,9 +1077,11 @@ async function denk(tool, args) {
   const dir = await mkdtemp(join(tmpdir(), 'axe-denk-'));
   try {
     const [naam, argv, uitPad] = denkArgv(tool, prompt, dir, String(args.model ?? '').trim());
-    const envNaam = { codex: 'AXE_CODEX_BIN', claude: 'AXE_CLAUDE_BIN', 'cursor-agent': 'AXE_CURSOR_BIN' }[naam];
-    const r = await runStatus(vindBin(naam, envNaam), argv, dir, seatChildEnv(seat), DENK_TIMEOUT_MS);
-    let uit = r.out;
+    const envNaam = { codex: 'AXE_CODEX_BIN', claude: 'AXE_CLAUDE_BIN', 'cursor-agent': 'AXE_CURSOR_BIN', kimi: 'AXE_KIMI_BIN' }[naam];
+    const zoek = naam === 'kimi' ? { ...env, PATH: `${homedir()}/.kimi-code/bin:${env.PATH || ''}` } : env;
+    const r = await runStatus(vindBin(naam, envNaam, zoek), argv, dir, seatChildEnv(seat), DENK_TIMEOUT_MS);
+    let uit = naam === 'kimi' ? kimiAntwoord(r.out) : r.out;
+    if (naam === 'kimi' && !uit) throw new Error(`${tool} (denk) exit ${r.code}: ${r.out.slice(-400)}`);
     if (uitPad) uit = (await readFile(uitPad, 'utf8').catch(() => '')).trim() || r.out;
     noteerLimiet(seat, uit, { geslaagd: r.code === 0 });
     if (r.code !== 0) throw new Error(`${tool} (denk) exit ${r.code}: ${r.out.slice(-400)}`);

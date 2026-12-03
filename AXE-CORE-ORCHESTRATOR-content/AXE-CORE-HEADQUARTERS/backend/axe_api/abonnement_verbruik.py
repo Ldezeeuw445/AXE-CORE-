@@ -299,18 +299,45 @@ def _kimi_token(thuis: Optional[str] = None) -> Optional[str]:
     return None
 
 
+_KIMI_LAATST: dict[str, Any] = {}
+KIMI_GEEN_PLAN = ("Logged in, but this Kimi account has no Kimi Code plan (kimi.com/code). "
+                  "Every run returns 403.")
+
+
+def kimi_zonder_plan(body: Any) -> bool:
+    """Ingelogd zonder plan: /usages geeft 200 met een leeg object (gemeten 29 nov 2026
+    op Luka's account); een account mét plan stuurt altijd `usage`."""
+    if not isinstance(body, dict):
+        return False
+    return body.get("usage") is None and not body.get("limits") and not body.get("user")
+
+
 def _kimi(get: Callable = _get, thuis: Optional[str] = None) -> dict:
     token = _kimi_token(thuis)
     if not token:
         return {"status": "not_logged_in", "reden": "No Kimi Code login found. Run: kimi login"}
     code, body = get(KIMI_URL, {"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    if code == 401:
+        # Kimi's toegangstoken leeft 15 minuten en de CLI ververst het pas bij zijn
+        # volgende run. Een 401 is dus meestal geen uitlog: laat de laatste meting staan.
+        if _KIMI_LAATST:
+            uitleg = "Last measurement; Kimi's token lives 15 min and refreshes on the next Kimi run."
+            return {**_KIMI_LAATST, "reden": " ".join(filter(None, (_KIMI_LAATST.get("reden"), uitleg)))}
+        return {"status": "ok", "reden": "Kimi's token lives 15 min; usage shows again after the next Kimi run."}
     if code != 200 or not isinstance(body, dict):
         status, reden = status_uit_fout(code, str(body))
         return {"status": status, "reden": reden}
-    uit = vertaal_kimi(body)
-    if not uit.get("sessie") and not uit.get("week"):
-        return {"status": "ok", "plan": uit.get("plan"), "reden": "Kimi gave no usage numbers for this account (not measured)."}
-    return {"status": "ok", **uit}
+    if kimi_zonder_plan(body):
+        uit = {"status": "blocked", "reden": KIMI_GEEN_PLAN}
+    else:
+        uit = vertaal_kimi(body)
+        if not uit.get("sessie") and not uit.get("week"):
+            uit = {"status": "ok", "plan": uit.get("plan"), "reden": "Kimi gave no usage numbers for this account (not measured)."}
+        else:
+            uit = {"status": "ok", **uit}
+    _KIMI_LAATST.clear()
+    _KIMI_LAATST.update(uit)
+    return uit
 
 
 def _cursor(binary: Optional[str]) -> dict:

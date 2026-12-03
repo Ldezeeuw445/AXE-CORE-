@@ -354,3 +354,12 @@ describe('Settings toont Accounts', () => {
     expect(uitgelogd.find((g) => g.stoel.id === 'claude3')?.stoel.actie).toMatch(/Claude login 3/);
   });
 });
+
+describe('kimiZonderPlan', () => {
+  it('herkent de heartbeat-zin van een Kimi-account zonder plan', async () => {
+    const { kimiZonderPlan } = await import('./codingSeats');
+    expect(kimiZonderPlan({ id: 'kimi', last_limit_message: 'Logged in, but this Kimi account has no Kimi Code plan (kimi.com/code).' })).toBe(true);
+    expect(kimiZonderPlan({ id: 'kimi', last_limit_message: 'usage limit reached, resets 5pm' })).toBe(false);
+    expect(kimiZonderPlan({ id: 'claude', last_limit_message: 'no Kimi Code plan' })).toBe(false);
+  });
+});

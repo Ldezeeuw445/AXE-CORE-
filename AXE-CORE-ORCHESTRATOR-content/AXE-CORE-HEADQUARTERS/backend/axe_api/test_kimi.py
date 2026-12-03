@@ -91,8 +91,10 @@ def test_kimi_verbruik_zonder_login_en_met(tmp_path):
     assert gezien["url"] == av.KIMI_URL
     assert uit["status"] == "ok" and uit["sessie"]["procent"] == 88.0
     assert "geheim" not in json.dumps(uit)  # het token komt nooit in het antwoord
-    assert av._kimi(get=lambda u, h: (200, {}), thuis=str(tmp_path))["reden"].endswith("(not measured).")
-    assert av._kimi(get=lambda u, h: (401, "nope"), thuis=str(tmp_path))["status"] == "expired"
+    # Leeg antwoord = ingelogd zonder Kimi Code-plan (gemeten 29 nov); een 401 is het
+    # 15-minutentoken, geen uitlog (zie de tests onderaan).
+    assert av._kimi(get=lambda u, h: (200, {}), thuis=str(tmp_path))["status"] == "blocked"
+    assert av._kimi(get=lambda u, h: (200, {"user": {"membership": {}}}), thuis=str(tmp_path))["reden"].endswith("(not measured).")
 
 
 def test_usage_credits_kent_kimi():
@@ -138,3 +140,37 @@ def test_agent_loop_probeert_kimi_eerst_voor_gekozen_manager(monkeypatch):
     except Exception:  # noqa: BLE001 -- de vorm van het antwoord doet hier niet toe
         pass
     assert gezien and gezien[0] == al._KIMI_URL
+
+
+# ── Aanvulling: account zonder Kimi Code-plan en het 15-minutentoken ──────────
+
+def test_kimi_zonder_plan_is_blocked(tmp_path, monkeypatch):
+    import abonnement_verbruik as av
+    import agent_runner
+    monkeypatch.setattr(av, "_kimi_token", lambda thuis=None: "tok")
+    av._KIMI_LAATST.clear()
+    uit = av._kimi(get=lambda url, h: (200, {}))
+    assert uit["status"] == "blocked"
+    assert "no Kimi Code plan" in uit["reden"]
+    # De 403 van een run telt als accountfout: de runner valt door naar de volgende stoel.
+    assert agent_runner._auth_fout(
+        "Error: Your current subscription does not have access to Kimi Code right now. Upgrade your plan")
+
+
+def test_kimi_401_houdt_laatste_meting(monkeypatch):
+    import abonnement_verbruik as av
+    monkeypatch.setattr(av, "_kimi_token", lambda thuis=None: "tok")
+    av._KIMI_LAATST.clear()
+    body = {"usage": {"limit": "100", "used": "40"}, "limits": []}
+    eerst = av._kimi(get=lambda url, h: (200, body))
+    assert eerst["status"] == "ok" and eerst["week"]["procent"] == 40
+    later = av._kimi(get=lambda url, h: (401, "token expired"))
+    assert later["status"] == "ok" and later["week"]["procent"] == 40
+    assert "15 min" in later["reden"]
+
+
+def test_kimi_401_zonder_eerdere_meting_is_geen_uitlog(monkeypatch):
+    import abonnement_verbruik as av
+    monkeypatch.setattr(av, "_kimi_token", lambda thuis=None: "tok")
+    av._KIMI_LAATST.clear()
+    assert av._kimi(get=lambda url, h: (401, "unauthorized"))["status"] == "ok"

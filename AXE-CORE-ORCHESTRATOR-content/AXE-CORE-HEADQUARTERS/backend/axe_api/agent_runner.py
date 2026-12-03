@@ -654,6 +654,9 @@ _AUTH_FOUT = re.compile(
     r"not logged in|please (log|sign) in|login required|"
     r"failed to authenticate|authentication (failed|required)|"
     r"oauth session expired|could not be refreshed|invalid_grant|"
+    # Kimi zonder Kimi Code-plan (403, gemeten 29 nov 2026): ingelogd, maar dit account
+    # mag niets; de volgende stoel, net als bij een verlopen login.
+    r"does not have access to kimi code|"
     + _SLEUTEL_GEWEIGERD.pattern,
     re.I,
 )

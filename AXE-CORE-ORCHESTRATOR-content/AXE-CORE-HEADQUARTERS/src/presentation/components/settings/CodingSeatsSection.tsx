@@ -28,6 +28,7 @@ import {
   verspildeStoelen,
   watMoetLukaDoen,
   moetAccountVerifieren,
+  kimiZonderPlan,
   type AbonnementGroep,
   type CodingSeat,
 } from '@/domain/codingSeats';
@@ -172,6 +173,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       lastRunFout: v?.status === 'ok' || v?.status === 'idle' ? (g?.last_limit_message ?? null) : (v?.reden ?? g?.last_limit_message ?? null),
     });
     const verifieer = !groep.loginOp && moetAccountVerifieren(getoond);
+    const geenPlan = kimiZonderPlan(stoel);
     const label = groep.vast?.naam
       || MOTOR_LABEL[stoel.id as keyof typeof MOTOR_LABEL]
       || ({ agy: 'Google Antigravity', kilo: 'Kilo Auto Free', opencode: 'OpenCode Free' } as Record<string, string>)[stoel.id]
@@ -182,6 +184,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       ? { toon: 'muted', tekst: 'Checking' }
       : !heartbeatOk ? { toon: 'muted', tekst: 'No heartbeat' }
       : groep.loginOp ? { toon: 'bad', tekst: /same account/i.test(groep.reden || '') ? 'Same account' : 'Needs login' }
+        : geenPlan ? { toon: 'warn', tekst: 'Needs plan' }
         : verifieer ? { toon: 'warn', tekst: 'Verify account' }
           : kaart.stand.tekst === 'Logged out' ? { toon: 'bad', tekst: 'Logged out' }
             : kaart.stand;
@@ -190,6 +193,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
     const reset = vensterReset(v?.sessie?.reset || v?.week?.reset) || resetTekst(getoond);
     const actie = !heartbeatOk ? null
       : groep.loginOp ? loginPad(groep.loginOp)
+      : geenPlan ? 'Turn on a Kimi Code plan (Plus or higher) at kimi.com/code; until then Kimi gets no work.'
       : verifieer ? 'Open the provider app and confirm the account.'
         : !groep.bruikbaarOp.length ? watMoetLukaDoen(getoond) : null;
     const geschiedenis = kaartMelding(kaart.geschiedenis ?? g?.last_limit_message);
@@ -209,6 +213,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
     const sub = [m.gratis ? 'Free CLI' : m.v?.plan ? `${m.v.plan} plan` : null, door.length ? `used by ${door.join(', ')}` : null].filter(Boolean).join(' · ');
     const nu = m.stoel.current_task
       ? { tekst: m.stoel.current_task, kleur: 'var(--accent-cyan)' }
+      : m.stand.tekst === 'Needs plan' ? { tekst: 'No work: this account has no Kimi Code plan', kleur: 'var(--warning)' }
       : m.stoel.rate_limited ? { tekst: `Limit${m.reset ? ` · ${m.reset}` : ''}`, kleur: 'var(--error)' }
         : { tekst: m.stand.toon === 'ok' ? 'Idle, ready for work' : '—', kleur: 'var(--text-secondary)' };
     return (
@@ -260,7 +265,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
               style={{ color: 'var(--error)' }}
             >Log in → {m.actie}</Link>
           ) : m.actie ? (
-            <span style={{ color: m.verifieer ? 'var(--warning)' : 'var(--error)' }} title={m.actie}>{m.actie}</span>
+            <span style={{ color: m.verifieer || m.stand.tekst === 'Needs plan' ? 'var(--warning)' : 'var(--error)' }} title={m.actie}>{m.actie}</span>
           ) : m.geschiedenis && !(groep.bruikbaarOp.length && /login|logged out|not logged/i.test(m.geschiedenis)) ? (
             <span style={{ color: 'var(--text-muted)' }} title={m.geschiedenis}>{m.geschiedenis}</span>
           ) : (
@@ -287,7 +292,7 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
       <div className="axe-acc-plaat">
         <PaginaKop
           titel="Accounts"
-          uitleg="Every subscription in a fixed place: which account (mail), on which machine it is signed in, and what it is doing now."
+          uitleg="Which subscription runs on which account (mail), on which machine it is signed in, and which agents use it. Details per account in the cards below."
           pillen={stoelen == null ? [] : [
             { tekst: `${werkend} work`, toon: 'ok' },
             ...(nodig ? [{ tekst: `${nodig} need${nodig === 1 ? 's' : ''} you`, toon: 'bad' as const }] : []),
@@ -295,6 +300,41 @@ export function CodingSeatsSection({ compact = false }: { compact?: boolean } = 
         />
         {fout && <p className="axe-acc-fout">{fout}</p>}
         {heartbeatOk && stoelen?.length === 0 && <p className="axe-acc-leeg">No seats reported yet — the Mac mini and the VPS have not sent a heartbeat.</p>}
+        {abonnementen.length > 0 && (
+          <table className="axe-acc-overzicht" data-axe-seats-overzicht>
+            <caption>At a glance: one line per subscription</caption>
+            <thead>
+              <tr><th>Subscription</th><th>Account</th><th>Signed in on</th><th>Runs</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {abonnementen.map((groep) => {
+                const m = model(groep);
+                const door = gebruiktDoor(groep.seatIds);
+                const machines = accountMachines(groep).map((x) => (heartbeatOk ? x : { ...x, tekst: 'unknown', toon: 'muted' as const }));
+                return (
+                  <tr key={groep.key}>
+                    <th scope="row">
+                      <span className="axe-acc-stip" style={{ background: ACCENT[groep.provider] || 'var(--text-secondary)' }} />
+                      {m.label}{m.v?.plan ? <small>{m.v.plan}</small> : null}
+                    </th>
+                    <td className="axe-acc-overzicht-mail" title={m.email || undefined}>
+                      {m.email || <span style={{ color: 'var(--text-muted)' }}>{m.stoel.logged_in === true && !groep.loginOp ? 'signed in, mail unknown' : 'no account'}</span>}
+                    </td>
+                    <td>
+                      {machines.map((x) => (
+                        <span key={x.machine} className="axe-acc-overzicht-machine" style={{ color: TOON[x.toon] }}>
+                          {x.toon === 'ok' ? '✓' : x.toon === 'bad' ? '✕' : '·'} {x.machine}
+                        </span>
+                      ))}
+                    </td>
+                    <td>{door.length ? door.join(', ') : <span style={{ color: 'var(--text-muted)' }}>shared pool</span>}</td>
+                    <td style={{ color: TOON[m.stand.toon] }} title={m.actie || undefined}>{m.stand.tekst}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
         <div className="axe-acc-raster" data-axe-seats-raster>
           {abonnementen.map(kaartVoor)}
         </div>
