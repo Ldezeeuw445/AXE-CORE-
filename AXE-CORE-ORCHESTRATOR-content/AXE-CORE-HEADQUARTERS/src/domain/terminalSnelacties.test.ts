@@ -119,7 +119,7 @@ describe('elk account onder zijn eigen machine', () => {
 
   it('zet bij elke inlogknop welk account erbij hoort', () => {
     for (const id of ['vps-strato', 'mac-agents', 'imac']) {
-      // Claude 4 = hotmail (3 dec gemeten: de VPS-stoel claude4 staat op dat account).
+      // 3 dec (Luka): Claude 3 = hotmail, Claude 4 = support@.
       for (const a of snelactiesVoor(id).filter(a => /login \d|Cursor 2/.test(a.label))) {
         expect(a.uitleg, a.label).toMatch(/\((lukadezeeuw\d+@gmail|support@axeheadquarters|hotmail)\)/);
       }

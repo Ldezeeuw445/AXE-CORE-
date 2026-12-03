@@ -140,7 +140,7 @@ const IMAC_LOGINS = (repo: string): Snelactie[] => [
   {
     label: 'Claude login 3',
     cmd: alleenImac(`${repo}/scripts/prive-login.sh claude ~/.claude-derde`),
-    uitleg: 'Claude account 3 (support@axeheadquarters), on the iMac -- private window, pick that account',
+    uitleg: 'Claude account 3 (hotmail), on the iMac -- private window, pick that account',
     groep: 'agents',
   },
   {
@@ -195,7 +195,7 @@ const VPS_LOGINS = (repo: string): Snelactie[] => [
     // geen knop voor. Eigen map op de VPS, zodat het een eigen quotum is.
     label: 'Claude login 4',
     cmd: 'CLAUDE_CONFIG_DIR=~/.claude-vierde claude auth login',
-    uitleg: 'Claude account 4 (hotmail) -- open the link on your Mac in a private window, pick that account, paste the code here',
+    uitleg: 'Claude account 4 (support@axeheadquarters) -- open the link on your Mac in a private window, pick that account, paste the code here',
     groep: 'agents',
   },
   {
