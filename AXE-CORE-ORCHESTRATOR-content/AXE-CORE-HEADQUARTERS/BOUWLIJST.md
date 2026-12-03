@@ -1141,6 +1141,20 @@ uitgewerkt; ze staan hier zodat de lijst compleet is.
   die zeven zijn precies de zeven die iemand met de app open moet doen. Er
   is in deze poort niets meer te halen zonder te kijken.
 
+  **3 dec: 11 nieuw -> 3 nieuw / 462 bekend.** Tussendoor waren er drie bij
+  gekomen (FloatPaneel, KeysPerAppSection-deps, en mijn eigen DealsTab van
+  de deal-link). Opgelost zonder dat het scherm verandert -- de laadstand
+  onthoudt nu voor wélke sleutel hij klaar is en "bezig" volgt daaruit, in
+  plaats van `setBezig(true)` bovenaan het effect: DealsTab (antwoord per
+  deal-id), BureauPage (per verversteller; bewaren/weghalen houdt een eigen
+  vlag), ChatsPage (per zoekterm+ververs), FloatPaneel (git-stand afgeleid
+  van of er een map is). SphereStage 126 was overbodig (de render rekent al
+  met `Math.max(nuTik, Date.now())`); 173/179 reageren nu tijdens de render
+  op een verandering (React-docs "adjusting state when a prop changes").
+  KeysPerAppSection: `compact` in de deps. Over: `algoLoopService.test.ts`
+  (trading -- niet aangeraakt), `SphereStage` purity (klok per render is daar
+  bewust) en `KeysPerAppSection` immutability (vraagt een store).
+
   **Af is:** `npm run lint` zegt `0 new`. Niet door de baseline te laten
   groeien — dat staat er in het script zelf bij, en het is precies hoe je een
   poort stilletjes uitzet.

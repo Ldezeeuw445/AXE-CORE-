@@ -17,20 +17,23 @@ const invoer = 'min-w-0 rounded-button bg-transparent px-2.5 py-1.5 text-[13px] 
 export default function BureauPage() {
   const [links, setLinks] = useState<BureauLink[] | null>(null);
   const [fout, setFout] = useState<string | null>(null);
-  const [bezig, setBezig] = useState(false);
+  const [bewaren, setBezig] = useState(false);
   const [zoek, setZoek] = useState('');
   const [url, setUrl] = useState('');
   const [map, setMap] = useState('');
   const [waarom, setWaarom] = useState('');
   const [ververst, setVerverst] = useState(0);
+  /* Laden afgeleid van de verversteller; bewaren/weghalen houdt zijn eigen vlag. */
+  const [geladenVoor, setGeladenVoor] = useState<number | null>(null);
+  const bezig = bewaren || geladenVoor !== ververst;
 
   useEffect(() => {
     let actief = true;
-    setBezig(true);
+    const n = ververst;
     haalBureau(true)
       .then((l) => { if (actief) { setLinks([...l]); setFout(null); } })
       .catch((e) => { if (actief) setFout(String(e?.message ?? e)); })
-      .finally(() => { if (actief) setBezig(false); });
+      .finally(() => { if (actief) setGeladenVoor(n); });
     return () => { actief = false; };
   }, [ververst]);
 

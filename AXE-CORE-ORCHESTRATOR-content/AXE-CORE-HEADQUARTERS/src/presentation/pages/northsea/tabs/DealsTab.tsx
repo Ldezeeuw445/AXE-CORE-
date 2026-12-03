@@ -189,19 +189,21 @@ export function DealsTab({ startId, openComms }: { startId?: string | null; open
   );
   /* Gelinkte deal die niet in de actieve lijst staat (bv. 'lost'): los ophalen,
      nooit stil de eerste deal tonen. undefined = nog niet opgehaald. */
-  const [extern, setExtern] = useState<DealDetail | null | undefined>(undefined);
-  const [externFout, setExternFout] = useState(false);
+  /* Het antwoord onthoudt voor welke id het is: een antwoord voor een vorige
+     id telt als "nog niet opgehaald", zonder de stand in het effect leeg te zetten. */
+  const [opgehaald, setOpgehaald] = useState<{ id: string; deal: DealDetail | null; fout: boolean } | null>(null);
   const losOphalen = moetLosOphalen(gekozen, !!data, alle);
   useEffect(() => {
     if (!losOphalen || !gekozen) return;
     let weg = false;
-    setExtern(undefined);
-    setExternFout(false);
     northseaDeal(gekozen)
-      .then(r => { if (!weg) setExtern(r.deal ?? null); })
-      .catch(() => { if (!weg) { setExtern(null); setExternFout(true); } });
+      .then(r => { if (!weg) setOpgehaald({ id: gekozen, deal: r.deal ?? null, fout: false }); })
+      .catch(() => { if (!weg) setOpgehaald({ id: gekozen, deal: null, fout: true }); });
     return () => { weg = true; };
   }, [losOphalen, gekozen]);
+  const actueel = opgehaald && opgehaald.id === gekozen ? opgehaald : null;
+  const extern = actueel ? actueel.deal : undefined;
+  const externFout = !!actueel?.fout;
   const { deal, status: dealStatus } = kiesDeal(gekozen, alle, rijen, losOphalen ? extern : undefined);
   const geblokkeerd = alle.filter(d => (d.blokkade ?? '').trim()).length;
   const akkoord = alle.filter(d => d.akkoord_nodig).length;

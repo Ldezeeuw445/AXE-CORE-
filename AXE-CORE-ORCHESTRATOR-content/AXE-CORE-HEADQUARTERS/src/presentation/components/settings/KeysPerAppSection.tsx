@@ -230,7 +230,7 @@ export function ServerProviderSlots({ compact = false }: { compact?: boolean } =
       active = false;
       window.removeEventListener(SERVER_SLOT_TEST_EVENT, sync);
     };
-  }, []);
+  }, [compact]);
   async function test(key: string) {
     setStatus(previous => ({ ...previous, [key]: 'Testing…' }));
     const result = await testServerProviderKey(key).catch(() => ({ status: 'Test unavailable' }));

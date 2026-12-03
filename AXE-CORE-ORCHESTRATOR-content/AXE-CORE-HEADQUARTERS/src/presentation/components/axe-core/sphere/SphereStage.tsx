@@ -123,7 +123,8 @@ export function SphereStage({
   useEffect(() => {
     if (voiceStatus !== 'idle' || laatsteAxeTs == null) return;
     const over = laatsteAxeTs + ANTWOORD_RUST_MS - Date.now();
-    if (over <= 0) { setNuTik(Date.now()); return; }
+    /* Al voorbij: de render rekent al met Math.max(nuTik, Date.now()). */
+    if (over <= 0) return;
     const t = window.setTimeout(() => setNuTik(Date.now()), over + 50);
     return () => window.clearTimeout(t);
   }, [voiceStatus, laatsteAxeTs]);
@@ -170,15 +171,22 @@ export function SphereStage({
     : null;
   /* Een antwoord sluit de uitgegroeide tegel; daarna begin je weer in rust. */
   const heeftHoofd = !!hoofd;
-  useEffect(() => { if (heeftHoofd) setOpenId(null); }, [heeftHoofd]);
+  /* Reageren op een verandering tijdens de render (React-docs: "adjusting
+     state when a prop changes"), niet in een effect. */
+  const [vorigHoofd, setVorigHoofd] = useState(heeftHoofd);
+  if (vorigHoofd !== heeftHoofd) {
+    setVorigHoofd(heeftHoofd);
+    if (heeftHoofd) setOpenId(null);
+  }
   /* Fase 3: "wat wacht er" / "laat trading zien" haalt een tegel naar voren.
      Het korte AXE-antwoord in de chat hoort niet als kaart op het toneel:
      die leggen we meteen weg, zodat de tegel zelf het antwoord is. */
-  useEffect(() => {
-    if (!voren) return;
+  const [vorigVoren, setVorigVoren] = useState<typeof voren | null>(null);
+  if (voren && voren !== vorigVoren) {
+    setVorigVoren(voren);
     setWeggelegdTs(voren.ts);
     setOpenId(voren.id);
-  }, [voren]);
+  }
   const agentKaart = aandacht.length ? null : kaarten.find(k => k.soort === 'agenten') ?? null;
 
   const projecting = phase === 'opening' || phase === 'projecting' || phase === 'closing';

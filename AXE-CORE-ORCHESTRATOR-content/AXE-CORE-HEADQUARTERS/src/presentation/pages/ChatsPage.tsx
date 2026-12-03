@@ -30,8 +30,11 @@ export default function ChatsPage() {
   const [treffers, setTreffers] = useState<ChatTreffer[] | null>(null);
   const [gesprekken, setGesprekken] = useState<ChatGesprek[] | null>(null);
   const [fout, setFout] = useState<string | null>(null);
-  const [bezig, setBezig] = useState(false);
+  /* Laadstand afgeleid: bezig zolang de laatste klare lading niet bij deze zoekterm+ververs hoort. */
+  const [klaarVoor, setKlaarVoor] = useState<string | null>(null);
   const [ververst, setVerverst] = useState(0);
+  const laadSleutel = `${zoek}|${ververst}`;
+  const bezig = klaarVoor !== laadSleutel;
   type Antwoord = Awaited<ReturnType<typeof askChats>>;
   const [antwoord, setAntwoord] = useState<Antwoord | null>(null);
   const [vraagBezig, setVraagBezig] = useState(false);
@@ -63,16 +66,14 @@ export default function ChatsPage() {
 
   useEffect(() => {
     let actief = true;
-    const klaar = () => { if (actief) setBezig(false); };
+    const sleutel = `${zoek}|${ververst}`;
+    const klaar = () => { if (actief) setKlaarVoor(sleutel); };
     if (zoek.length >= 2) {
-      setBezig(true);
       searchChats(zoek)
         .then(r => { if (actief) { setTreffers(r.treffers); setFout(null); } })
         .catch(e => { if (actief) setFout(String(e?.message ?? e)); })
         .finally(klaar);
     } else {
-      setTreffers(null);
-      setBezig(true);
       chatsOverview()
         .then(r => { if (actief) { setGesprekken(r.gesprekken); setFout(null); } })
         .catch(e => { if (actief) setFout(String(e?.message ?? e)); })

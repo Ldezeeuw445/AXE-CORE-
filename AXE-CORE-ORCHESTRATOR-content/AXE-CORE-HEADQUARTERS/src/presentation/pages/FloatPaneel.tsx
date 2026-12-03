@@ -26,7 +26,7 @@ import './FloatPaneel.css';
 export default function FloatPaneel() {
   const [open, setOpen] = useState(false);
   const [live, setLive] = useState<ClaudeLive | null>(null);
-  const [git, setGit] = useState<GitStand | null>(null);
+  const [gitRuw, setGit] = useState<GitStand | null>(null);
   const [tekst, setTekst] = useState('');
   const [note, setNote] = useState('');
   const vorigeSessie = useRef<string | null>(null);
@@ -78,10 +78,13 @@ export default function FloatPaneel() {
     return () => { weg = true; window.clearInterval(id); };
   }, []);
 
+  /* Zonder map (of buiten Tauri) geen git-stand; afgeleid, niet in het effect leeggezet. */
+  const git = isTauriRuntime() && live?.cwd ? gitRuw : null;
+
   /* De git-stand van de map waar Claude werkt; 5 s is genoeg voor cijfers. */
   useEffect(() => {
     const cwd = live?.cwd;
-    if (!isTauriRuntime() || !cwd) { setGit(null); return; }
+    if (!isTauriRuntime() || !cwd) return;
     let weg = false;
     const tik = async () => {
       if (bezig.current) return;
