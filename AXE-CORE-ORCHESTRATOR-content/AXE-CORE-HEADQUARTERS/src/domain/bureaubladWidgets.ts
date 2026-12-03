@@ -26,7 +26,7 @@ export const WIDGETS: readonly WidgetDef[] = [
   { id: 'status', app: 'AXE Core', titel: 'System', wat: 'Mac mini, iMac, VPS and MT5 bridge: CPU, memory, disk; and every service light.', bron: 'VPS GET /lockscreen/snapshot' },
   { id: 'aandacht', app: 'AXE Core', titel: 'Needs you', wat: 'Open approvals, failed planner tasks and the newest alerts, most urgent first.', bron: 'VPS GET /lockscreen/snapshot (attention)' },
   { id: 'abonnementen', app: 'AXE Core', titel: 'Subscriptions', wat: 'Per Claude / Codex account: session and week used, as the provider measures it.', bron: 'Agent host GET /claude/subscriptions/usage' },
-  { id: 'trading', app: 'AXE Companion', titel: 'Trading accounts', wat: 'Balance, equity, floating P&L and open positions per MetaApi account; Companion broker links.', bron: 'MetaApi account-information + positions; VPS GET /home/trading-accounts' },
+  { id: 'trading', app: 'AXE Companion', titel: 'Trading accounts', wat: 'Your own accounts: balance, equity, floating P&L and open positions.', bron: 'AXE Core account list (cfg:trading_accounts) → MetaApi account-information + positions' },
   { id: 'markten', app: 'AXE Companion', titel: 'Markets', wat: 'BTC, gold, SPY, QQQ with day change; marked stale when the source is old.', bron: 'VPS GET /lockscreen/snapshot (markets)' },
   { id: 'axon', app: 'AXON Memory', titel: 'AXON Memory', wat: 'What AXON knows right now, and a box to save a new memory.', bron: 'VPS POST /proxy/axon (context-pack, remember)' },
 ] as const;
@@ -38,8 +38,37 @@ export const ZONDER_BRON: readonly { titel: string; waarom: string }[] = [
   { titel: 'Bank balances / bills', waarom: 'No bank or invoice source anywhere in the three apps. Only broker accounts (MetaApi) have real money figures.' },
   { titel: 'Apple Notes', waarom: 'AXE Core has its own notes (Notities tab), but no API outside the app window to read them from.' },
   { titel: 'AXON recent list', waarom: 'AXON exposes only context-pack and remember through /proxy/axon: no "newest N" list. The widget shows the context pack instead.' },
-  { titel: 'Companion account balances', waarom: 'user_broker_accounts holds links and status, no balance. mt5_account_snapshots is stale (last row April 2026).' },
+  { titel: 'Upcomers 1-Step 10K Perpetuals', waarom: 'Not in the AXE Core account list, not in the broker hub (user_broker_accounts), no MT5 snapshot. Add it in AXE Core › Trading accounts and it shows up with real numbers.' },
 ];
+
+/**
+ * Accounts die Luka heeft maar die nergens als bron bestaan (3 dec, Luka: "de
+ * enige die ik heb is upcomers 50k instant en 5k instant en 1step 10k
+ * perpetuals"). De widget toont ze als regel zonder cijfers, in plaats van ze
+ * weg te laten alsof ze niet bestaan. Komt er een bron, dan staat hij in de
+ * AXE Core-lijst en valt hij hier vanzelf weg (zelfde naam, `accountZonderBron`).
+ */
+export const ACCOUNTS_ZONDER_BRON: readonly string[] = ['Upcomers 1-Step 10K Perpetuals'];
+
+/** Welke van die accounts nog niet in de echte lijst staan. Naam los van hoofdletters, spaties en streepjes. */
+export function accountZonderBron(echteLabels: readonly string[]): string[] {
+  const vorm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const echt = echteLabels.map(vorm);
+  return ACCOUNTS_ZONDER_BRON.filter((naam) => !echt.some((e) => e.includes(vorm(naam).replace(/^upcomers/, ''))));
+}
+
+/**
+ * Wat een mislukte AXON-aanroep betekent, in Luka's woorden. 401 is geen
+ * storing maar een sleutel die AXON niet (meer) kent: dat is iets wat alleen
+ * hij kan oplossen, dus zeg precies waar.
+ */
+export function axonFoutUitleg(fout: string | undefined): string {
+  const f = (fout ?? '').trim();
+  if (/unauthori[sz]ed|\b401\b|invalid.*key/i.test(f)) {
+    return 'AXON rejects the saved key. Make a new key at app.axon-memory.com (Settings › API keys) and paste it in AXE Core › Settings › Providers › AXON Memory.';
+  }
+  return f || 'AXON did not answer';
+}
 
 export function widgetDef(id: string): WidgetDef | undefined {
   return WIDGETS.find((w) => w.id === id);

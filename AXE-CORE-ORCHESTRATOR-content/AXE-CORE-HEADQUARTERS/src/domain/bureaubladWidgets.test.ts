@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WIDGETS, geld, lastKleur, metTeken, ouderdom, plKleur, positieSamenvatting } from './bureaubladWidgets';
+import { WIDGETS, accountZonderBron, axonFoutUitleg, geld, lastKleur, metTeken, ouderdom, plKleur, positieSamenvatting } from './bureaubladWidgets';
 
 describe('bureaubladWidgets', () => {
   it('heeft dezelfde ids als CATALOGUS in widgets.rs', () => {
@@ -52,5 +52,26 @@ describe('bureaubladWidgets', () => {
     expect(s.totaal).toBe(-11);
     expect(s.slechtste.map((r) => r.symbol)).toEqual(['BTCUSD', 'EURUSD', 'US500']);
     expect(positieSamenvatting([]).totaal).toBe(0);
+  });
+});
+
+describe('accounts zonder bron', () => {
+  it('toont 1-Step 10K Perpetuals zolang hij niet in de echte lijst staat', () => {
+    expect(accountZonderBron(['Upcomers 50K Instant (Apex 4%)', 'Upcomers 5K Instant (Apex 3%)'])).toEqual(['Upcomers 1-Step 10K Perpetuals']);
+  });
+  it('valt weg zodra hij er wel staat, ook met andere schrijfwijze', () => {
+    expect(accountZonderBron(['1STEP 10K PERPETUALS UPCOMERS'.replace(' UPCOMERS', '')])).toEqual([]);
+    expect(accountZonderBron(['Upcomers 1-Step 10K Perpetuals'])).toEqual([]);
+  });
+});
+
+describe('axonFoutUitleg', () => {
+  it('maakt van 401 een opdracht die alleen Luka kan uitvoeren', () => {
+    expect(axonFoutUitleg('Unauthorized')).toMatch(/app\.axon-memory\.com/);
+    expect(axonFoutUitleg('HTTP 401')).toMatch(/Settings › Providers › AXON Memory/);
+  });
+  it('laat andere fouten staan', () => {
+    expect(axonFoutUitleg('AXON did not answer within 20s.')).toBe('AXON did not answer within 20s.');
+    expect(axonFoutUitleg(undefined)).toBe('AXON did not answer');
   });
 });

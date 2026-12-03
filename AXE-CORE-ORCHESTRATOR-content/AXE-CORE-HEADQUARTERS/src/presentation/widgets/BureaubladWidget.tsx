@@ -8,11 +8,11 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  geld, lastKleur, metTeken, ouderdom, plKleur, positieSamenvatting, widgetDef, type Betekenis,
+  accountZonderBron, axonFoutUitleg, geld, lastKleur, metTeken, ouderdom, plKleur, positieSamenvatting, widgetDef, type Betekenis,
 } from '@/domain/bureaubladWidgets';
 import { verbruikStand, resetTekst, type AbonnementVerbruik } from '@/domain/abonnementVerbruik';
 import {
-  abonnementVerbruik, lockscreenSnapshot, tradingAccountsPerApp, type LockscreenSnapshot,
+  abonnementVerbruik, lockscreenSnapshot, type LockscreenSnapshot,
 } from '@/infrastructure/gateways/axeCoreApiService';
 import { axonContextPack, axonRemember } from '@/infrastructure/gateways/axonMemoryService';
 import { leesProviderOpslag } from '@/domain/providers';
@@ -250,11 +250,17 @@ interface AccountRij {
   posities?: ReturnType<typeof positieSamenvatting>;
 }
 
-async function leesAccounts(): Promise<{ desk: AccountRij[]; companion: { label: string; verbonden: boolean; status: string | null }[] }> {
-  const [state, perApp] = await Promise.all([
-    getAccounts().catch((e: unknown) => { throw new Error(`Accounts list: ${e instanceof Error ? e.message : String(e)}`); }),
-    tradingAccountsPerApp().catch(() => null),
-  ]);
+/**
+ * Alleen Luka's eigen accounts: de AXE Core-lijst (cfg:trading_accounts).
+ *
+ * Tot 3 dec las deze widget ook GET /home/trading-accounts. Die leest
+ * user_broker_accounts zonder filter op gebruiker, dus de gedeelde database gaf
+ * de broker-koppelingen van álle Companion-klanten terug: Vantage, Goat Funded,
+ * Funded Elite, ~39× AXE Alpaca Paper, en Luka's eigen twee nog een keer. Niets
+ * daarvan was van hem, behalve die dubbele. Die bron is dus weg uit de widget.
+ */
+async function leesAccounts(): Promise<{ desk: AccountRij[]; zonderBron: string[] }> {
+  const state = await getAccounts().catch((e: unknown) => { throw new Error(`Accounts list: ${e instanceof Error ? e.message : String(e)}`); });
   const gezien = new Set<string>();
   const desk = await Promise.all(state.accounts
     .filter((a) => a.token && a.accountId && !gezien.has(a.accountId) && gezien.add(a.accountId))
@@ -270,8 +276,7 @@ async function leesAccounts(): Promise<{ desk: AccountRij[]; companion: { label:
         posities: pos.ok ? positieSamenvatting(pos.positions as { symbol?: string; profit?: number; type?: string }[]) : undefined,
       };
     }));
-  const comp = (perApp?.companion.accounts ?? []).map((c) => ({ label: c.label, verbonden: c.verbonden, status: c.status }));
-  return { desk, companion: comp };
+  return { desk, zonderBron: accountZonderBron(state.accounts.map((a) => a.label)) };
 }
 
 function TradingWidget() {
@@ -309,13 +314,17 @@ function TradingWidget() {
               );
             })}
           </ul>
-          {d.companion.length > 0 && (
-            <div className="axw-voet">
-              <span className="axw-app">Companion</span>{' '}
-              {d.companion.map((c) => (
-                <span key={c.label} className="axw-lamp" style={{ color: kleur(c.verbonden ? 'happened' : 'idle') }} title={c.status ?? ''}>● <span>{c.label}</span></span>
+          {d.zonderBron.length > 0 && (
+            <ul className="axw-accounts">
+              {d.zonderBron.map((naam) => (
+                <li key={naam} title="Not in the AXE Core account list, the broker hub or an MT5 snapshot">
+                  <div className="axw-abo-kop">
+                    <span className="axw-rij-tekst axw-zacht">{naam}</span>
+                    <span className="axw-klein" style={{ color: kleur('idle') }}>no source</span>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </>
       )}
@@ -379,7 +388,7 @@ function AxonWidget() {
   const lees = useLees(async () => {
     if (!sleutel) throw new Error('No AXON key saved. Settings → Providers → AXON Memory.');
     const r = await axonContextPack({ key: sleutel, limitTokens: 600 });
-    if (!r.ok) throw new Error(r.error ?? 'AXON did not answer');
+    if (!r.ok) throw new Error(axonFoutUitleg(r.error));
     return packRegels(r.data);
   }, 300_000);
   const [tekst, setTekst] = useState('');
@@ -391,7 +400,7 @@ function AxonWidget() {
     setBezig(true);
     const r = await axonRemember({ key: sleutel, content: t, title: t.slice(0, 60) });
     setBezig(false);
-    setGemeld(r.ok ? { ok: true, tekst: 'Saved to AXON.' } : { ok: false, tekst: r.error ?? 'Not saved' });
+    setGemeld(r.ok ? { ok: true, tekst: 'Saved to AXON.' } : { ok: false, tekst: axonFoutUitleg(r.error) });
     if (r.ok) { setTekst(''); lees.ververs(); }
   };
   return (

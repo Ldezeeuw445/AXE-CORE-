@@ -21,6 +21,9 @@
   --axw-kaart: linear-gradient(180deg, rgba(23, 23, 23, .94), rgba(12, 12, 12, .96));
   --axw-kaart-lijn: rgba(255, 255, 255, 0.07);
   --axw-scheiding: rgba(255, 255, 255, 0.055);
+  /* Lijnen tussen rijen binnen een kaart. Werd gebruikt zonder definitie, dus
+   * de hele border-declaratie viel weg en rijen liepen in elkaar over. */
+  --axw-lijn: rgba(255, 255, 255, 0.055);
   --axw-hoek: 18px;
   --axw-binnen: 14px;
   color-scheme: dark;
