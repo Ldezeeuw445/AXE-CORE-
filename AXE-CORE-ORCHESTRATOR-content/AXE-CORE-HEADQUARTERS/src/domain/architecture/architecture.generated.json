@@ -442,6 +442,10 @@
       "kind": "migration"
     },
     {
+      "path": "supabase/migrations/20261203120000_intelmgr_dax.sql",
+      "kind": "migration"
+    },
+    {
       "path": "supabase/northsea/migrations/20260916150000_p0_a_columns.sql",
       "kind": "migration"
     },
@@ -748,6 +752,22 @@
         "tier": "tier3",
         "runtime": "paid API key (OpenAI/Anthropic)",
         "route": "organization"
+      },
+      "sources": [
+        "src/domain/agents/roster.ts"
+      ]
+    },
+    {
+      "id": "agent:intelmgr",
+      "kind": "agent",
+      "label": "AXE INTEL Manager",
+      "appId": "app:axe_core",
+      "description": "Owns AXE INTEL, the product agent in Trading OS: keeps it healthy, improves it, teaches it new things. The market feeds stay with Trading OS Manager. No sends, no orders, no money.",
+      "details": {
+        "role": "Owns AXE INTEL · the product agent, not the market feeds",
+        "tier": "managers",
+        "runtime": "subscription CLI · standing pulse",
+        "route": "trading"
       },
       "sources": [
         "src/domain/agents/roster.ts"
@@ -2549,7 +2569,8 @@
         "supabase/migrations/20261125230000_job_runs_per_uur.sql",
         "supabase/migrations/20261126180000_http_outcome_alleen_top_ok.sql",
         "supabase/migrations/20261126210000_managers_zijn_dax.sql",
-        "supabase/migrations/20261202140000_job_run_no_output.sql"
+        "supabase/migrations/20261202140000_job_run_no_output.sql",
+        "supabase/migrations/20261203120000_intelmgr_dax.sql"
       ]
     },
     {
@@ -4037,6 +4058,16 @@
       "id": "has-agent:app:axe_core:agent:finance",
       "source": "app:axe_core",
       "target": "agent:finance",
+      "relation": "has-agent",
+      "label": "has-agent",
+      "sources": [
+        "src/domain/agents/roster.ts"
+      ]
+    },
+    {
+      "id": "has-agent:app:axe_core:agent:intelmgr",
+      "source": "app:axe_core",
+      "target": "agent:intelmgr",
       "relation": "has-agent",
       "label": "has-agent",
       "sources": [
@@ -5725,6 +5756,16 @@
       ]
     },
     {
+      "id": "orchestrates:app:axe_core:agent:intelmgr",
+      "source": "app:axe_core",
+      "target": "agent:intelmgr",
+      "relation": "orchestrates",
+      "label": "orchestrates",
+      "sources": [
+        "src/domain/agents/roster.ts"
+      ]
+    },
+    {
       "id": "orchestrates:app:axe_core:agent:memory",
       "source": "app:axe_core",
       "target": "agent:memory",
@@ -6551,7 +6592,8 @@
         "supabase/migrations/20261125230000_job_runs_per_uur.sql",
         "supabase/migrations/20261126180000_http_outcome_alleen_top_ok.sql",
         "supabase/migrations/20261126210000_managers_zijn_dax.sql",
-        "supabase/migrations/20261202140000_job_run_no_output.sql"
+        "supabase/migrations/20261202140000_job_run_no_output.sql",
+        "supabase/migrations/20261203120000_intelmgr_dax.sql"
       ]
     },
     {

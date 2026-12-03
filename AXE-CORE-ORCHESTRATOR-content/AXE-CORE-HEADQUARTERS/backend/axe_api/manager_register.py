@@ -1,4 +1,4 @@
-"""Register van voorgestelde managers naast de zes canonieke.
+"""Register van voorgestelde managers naast de canonieke (zeven sinds 3 dec).
 
 Luka, 3 dec 2026: elk terrein krijgt een volwaardige always-on manager.
 
@@ -65,8 +65,8 @@ VOORGESTELD: Final[tuple[Voorgesteld, ...]] = (
     Voorgesteld("memory", "Memory Manager", "Geheugen binnen AXE CORE, los van AXON Memory", werkplek=True),
     Voorgesteld("finance", "Finance Manager", "Kosten, abonnementen en credits", raakt="geld", werkplek=True),
     Voorgesteld("apps", "App Manager", "Alle apps: status, uitrol, gezondheid", werkplek=True),
-    # Nieuwe id's. intelmgr en algomgr beheren de product-agents AXE INTEL en AXE ALGO.
-    Voorgesteld("intelmgr", "AXE INTEL Manager", "AXE INTEL per gebruiker en de intel-pijplijn"),
+    # Nieuw id. algomgr beheert de product-agent AXE ALGO. intelmgr (AXE INTEL) is sinds
+    # 3 dec canoniek (manager_identiteit) en staat daarom niet meer in dit register.
     Voorgesteld("algomgr", "AXE ALGO Manager", "AXE ALGO: strategieen, backtests, paper trading", raakt="geld"),
     Voorgesteld("browsermgr", "Browser Manager", "Internettoegang binnen autorisaties; beheert de gedeelde computer",
                 raakt="buitenwereld", computer=GEDEELDE_COMPUTERS["browser"]),

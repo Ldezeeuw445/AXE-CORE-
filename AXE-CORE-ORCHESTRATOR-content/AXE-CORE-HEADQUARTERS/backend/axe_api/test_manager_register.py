@@ -14,8 +14,10 @@ def test_geen_voorgestelde_manager_is_al_canoniek_of_alias():
         assert v.id not in mi.ALIAS_NAAR_CANONIEK, v.id
 
 
-def test_canonieke_lijst_blijft_zes():
-    assert len(mi.CANONIEKE_MANAGERS) == 6
+def test_canonieke_lijst_is_zeven_met_intelmgr():
+    assert len(mi.CANONIEKE_MANAGERS) == 7
+    assert "intelmgr" in mi.CANONIEKE_MANAGERS
+    assert not any(v.id == "intelmgr" for v in mr.VOORGESTELD)
 
 
 def test_werkplek_vlag_klopt_met_agent_workspace():
@@ -33,7 +35,7 @@ def test_bestaande_agents_krijgen_geen_tweede_naam():
 
 def test_product_agents_hebben_een_eigen_manager():
     assert mr.PRODUCT_AGENTS == {"AXE Companion": "companionmgr", "AXE INTEL": "intelmgr", "AXE ALGO": "algomgr"}
-    assert "companionmgr" in mi.CANONIEKE_MANAGERS
+    assert "companionmgr" in mi.CANONIEKE_MANAGERS and "intelmgr" in mi.CANONIEKE_MANAGERS
 
 
 def test_browser_gebruikt_de_gedeelde_computer():

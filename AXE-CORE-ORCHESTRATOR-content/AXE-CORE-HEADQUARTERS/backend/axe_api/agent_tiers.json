@@ -234,6 +234,13 @@
       "model": "groq + claude-sonnet seat",
       "seat_family": "claude",
       "cadence": "24/7 pulse elke 15 min; NorthSea desk, sends alleen na Luka"
+    },
+    "intelmgr": {
+      "kind": "main",
+      "tier": 2,
+      "model": "groq + ollama",
+      "seat_family": null,
+      "cadence": "24/7 pulse elke 20 min; AXE INTEL product-agent, niet de marktfeeds"
     }
   },
   "crews": {

@@ -37,6 +37,7 @@ KLUIS_NAAM: dict[str, str] = {
     "axon": "AXON Memory Manager",
     "tradingos": "Trading OS Manager",
     "northseamgr": "Northsea Desk Manager",
+    "intelmgr": "AXE INTEL Manager",
 }
 
 # Zelfde brieven als voorheen in agent_loop.AGENT_BRIEFS. Niet herschrijven:
@@ -168,6 +169,13 @@ _BRIEVEN: dict[str, str] = {
         "yes. No deal go/no-go, stage move, close or identity disclosure "
         "without Luka. You are not is_human."
     ),
+    "intelmgr": (
+        "You are AXE INTEL Manager. You own AXE INTEL, the product agent "
+        "users get inside Trading OS: you keep it healthy, improve it and "
+        "teach it new things. The market feeds themselves belong to Trading "
+        "OS Manager, not to you.\n"
+        "HARD LIMIT: no sends, no live orders, no money. You are not is_human."
+    ),
 }
 
 _LEES = ("run_shell", "read_file", "list_devices", "run_on_device", "system_status", "finish")
@@ -296,6 +304,16 @@ AGENT_WORKSPACES: dict[str, dict[str, Any]] = {
         "tools": _NORTHSEA, "preferred_device": None, "memory_scope": "agent",
         "crew": [],
         "dax_computer": "dax-northsea-01", "computer_mode": "persistent",
+    },
+    # 3 dec (Luka): de zevende manager, eigenaar van de product-agent AXE INTEL.
+    # Niet te verwarren met de agent `intel` hierboven (die IS de product-agent).
+    # _VOL, geen _CREW: geen CrewAI-ronde, en de feeds blijven bij tradingos.
+    "intelmgr": {
+        "role": "Owns AXE INTEL · the product agent, not the market feeds",
+        "system_prompt": _BRIEVEN["intelmgr"],
+        "tools": _VOL, "preferred_device": None, "memory_scope": "agent",
+        "crew": [],
+        "dax_computer": "dax-intel-01", "computer_mode": "persistent",
     },
 }
 

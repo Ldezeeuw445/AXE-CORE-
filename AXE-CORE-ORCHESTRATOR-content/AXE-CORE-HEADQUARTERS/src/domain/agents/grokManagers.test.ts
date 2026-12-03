@@ -8,8 +8,9 @@ import {
 } from './grokManagers';
 
 describe('Grok Bot-managers', () => {
-  it('zijn zes nieuwe rijen, naast de bestaande, met eigen pulse en repo', () => {
-    expect(GROK_MANAGER_IDS).toHaveLength(6);
+  it('zijn zeven rijen (intelmgr sinds 3 dec), naast de bestaande, met eigen pulse en repo', () => {
+    expect(GROK_MANAGER_IDS).toHaveLength(7);
+    expect(GROK_REPO_SCOPE.intelmgr.tools).not.toContain('run_crew');
     expect(grokManagers().map((a) => a.id)).toEqual([...GROK_MANAGER_IDS]);
     expect(grokManagers().every((a) => a.tier === 'managers')).toBe(true);
     for (const id of GROK_MANAGER_IDS) {

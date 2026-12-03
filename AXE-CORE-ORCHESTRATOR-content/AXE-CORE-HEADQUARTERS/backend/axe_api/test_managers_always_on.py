@@ -18,7 +18,7 @@ from test_dax_wacht import NU, NepDB, NepRuntime, computer, gezond_hart
 LIVE_COMPUTERS = {  # core_dax_computers, 28 nov
     "dax-thinktank-01": "axemanager", "dax-developer-01": "projectsmgr", "dax-companion-01": "companionmgr",
     "dax-axon-01": "axon", "dax-trading-01": "tradingos", "dax-northsea-01": "northseamgr",
-    "dax-browser-01": "browser",
+    "dax-intel-01": "intelmgr", "dax-browser-01": "browser",
 }
 
 
@@ -44,7 +44,7 @@ def test_alleen_lezen_managers_schrijven_geen_bestand():
         assert r.verslag == ("write_file" in tools), agent
 
 
-def test_een_ronde_geeft_alle_zes_managers_hun_missie_op_hun_eigen_naam():
+def test_een_ronde_geeft_alle_zeven_managers_hun_missie_op_hun_eigen_naam():
     db = _live_db()
     rt = NepRuntime(gezond_hart(), status="running")
     uit = dax_wacht.ronde(lambda: db, runtime_factory=lambda c: rt, model_check=lambda: None, nu=NU)
@@ -55,6 +55,7 @@ def test_een_ronde_geeft_alle_zes_managers_hun_missie_op_hun_eigen_naam():
     assert all(m["status"] == "active" for m in missies)
     titels = {m["owner_agent"]: m["title"] for m in missies}
     assert titels["companionmgr"] == f"Site watch ({manager_naam('companionmgr')})"
+    assert titels["intelmgr"] == f"App watch ({manager_naam('intelmgr')})" == "App watch (AXE INTEL Manager)"
     # Browser blijft wakker en gemeten, maar is geen agent met eigen werk.
     assert uit["bots"]["browser"].get("shared") is True and "mission" not in uit["bots"]["browser"]
     browser = next(r for r in db.tabellen["core_dax_computers"] if r["id"] == "dax-browser-01")
@@ -111,7 +112,7 @@ def test_browser_missie_wordt_beeindigd_niet_verwijderd():
     m = next(x for x in db.tabellen["core_missions"] if x["id"] == oud["id"])
     assert m["status"] == "cancelled" and "shared computer" in m["last_stop_reason"]
     assert uit["bots"]["browser"]["retired"] == [{"mission": oud["id"], "action": "retired"}]
-    assert len(db.tabellen["core_missions"]) == 7              # zes nieuwe + de oude, niets weg
+    assert len(db.tabellen["core_missions"]) == 8              # zeven nieuwe + de oude, niets weg
 
 
 def test_browser_missie_met_lopende_taak_wacht():

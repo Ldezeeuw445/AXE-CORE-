@@ -5,8 +5,8 @@ Luka, 26 nov 2026 (ADR-2026-11-26-managers-zijn-dax, op zijn akkoord live gezet 
 een DAX-bot met een eigen computer; er blijft per terrein één manager over, en er
 mag niets verloren gaan.
 
-Richting (Luka's keuze, 27 nov, na de vraag welke naam overblijft): de zes
-managers zijn canoniek; de oude DAX-botnamen zijn aliassen van hun manager. Zo
+Richting (Luka's keuze, 27 nov, na de vraag welke naam overblijft): de
+managers zijn canoniek (zes sinds 27 nov, zeven sinds 3 dec met intelmgr); de oude DAX-botnamen zijn aliassen van hun manager. Zo
 klopt het met wat al live staat: core_dax_computers.owner_agent (migratie
 20261126210000_managers_zijn_dax.sql), Home met zes managers, agent_workspace.
 
@@ -30,6 +30,7 @@ CANONIEKE_MANAGERS: Final[tuple[str, ...]] = (
     "axon",
     "tradingos",
     "northseamgr",
+    "intelmgr",
 )
 
 # De oude DAX-bots en de manager die hun computer kreeg (ADR 26 nov). Ook
@@ -58,6 +59,7 @@ MANAGER_NAAM: Final[dict[str, str]] = {
     "axon": "AXON Memory Manager",
     "tradingos": "Trading OS Manager",
     "northseamgr": "NorthSea Desk Manager",
+    "intelmgr": "AXE INTEL Manager",
 }
 
 MANAGER_TERREIN: Final[dict[str, str]] = {
@@ -67,6 +69,8 @@ MANAGER_TERREIN: Final[dict[str, str]] = {
     "axon": "AXON Memory en het geheugen",
     "tradingos": "Trading OS, de marktfeeds en de Trading-computer (geen live orders zonder Luka)",
     "northseamgr": "NorthSea Desk, deals en mail (met de NorthSea-computer)",
+    # 3 dec (Luka): de product-agent AXE INTEL zelf; de marktfeed-bewaking blijft bij tradingos.
+    "intelmgr": "AXE INTEL, de product-agent in Trading OS (zonder de marktfeed-bewaking: die is van tradingos)",
 }
 
 

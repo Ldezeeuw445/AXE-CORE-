@@ -112,9 +112,9 @@ describe('tellersVoor', () => {
 });
 
 describe('grokManagerLeden', () => {
-  it('zijn de zes Grok-managers, in roster-volgorde, buiten de drie kolommen', () => {
+  it('zijn de zeven Grok-managers, in roster-volgorde, buiten de drie kolommen', () => {
     expect(grokManagerLeden().map((a) => a.id)).toEqual([
-      'axemanager', 'projectsmgr', 'companionmgr', 'axon', 'tradingos', 'northseamgr',
+      'axemanager', 'projectsmgr', 'companionmgr', 'axon', 'tradingos', 'northseamgr', 'intelmgr',
     ]);
     expect(grokManagerLeden().every((a) => a.tier === 'managers')).toBe(true);
     const kolomIds = tierKolommen().flatMap((k) => k.leden.map((a) => a.id));

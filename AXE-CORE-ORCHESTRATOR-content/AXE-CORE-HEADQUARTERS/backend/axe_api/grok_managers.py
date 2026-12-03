@@ -1,4 +1,4 @@
-"""De zes Grok Bot-managers: identiteit, pulse, peer-berichten, harde grenzen.
+"""De Grok Bot-managers (zes sinds 27 okt, zeven sinds 3 dec met intelmgr): identiteit, pulse, peer-berichten, harde grenzen.
 
 Luka, 27 okt 2026: dezelfde bots als in Grok Bot, naast de bestaande
 24/7-agents, niet in plaats van. staande_diensten.py plant de pulses;
@@ -22,6 +22,7 @@ GROK_IDS: tuple[str, ...] = (
     "axon",
     "tradingos",
     "northseamgr",
+    "intelmgr",
 )
 
 BAAS = "axemanager"
@@ -39,6 +40,7 @@ REPO_SCOPE: dict[str, dict[str, Any]] = {
     "axon": {"repos": ["axon-memory"], "supabase": "ktaditgtbubonrahyiig", "tools": "write"},
     "tradingos": {"repos": ["trading-os-app", "axe-trading-core", "TRADING-OS"], "tools": "write"},
     "northseamgr": {"repos": ["AXE-CORE-"], "tools": "read"},
+    "intelmgr": {"repos": ["trading-os-app"], "tools": "write"},
 }
 
 PULSE_CRON: dict[str, str] = {
@@ -48,6 +50,7 @@ PULSE_CRON: dict[str, str] = {
     "axon": "*/20 * * * *",
     "tradingos": "*/15 * * * *",
     "northseamgr": "*/15 * * * *",
+    "intelmgr": "*/20 * * * *",
 }
 
 _SEND_RE = re.compile(
@@ -1110,6 +1113,71 @@ def run_northseamgr(db: Any, nu: datetime, ophaler: Any = None) -> dict[str, Any
     }
 
 
+# ── AXE INTEL Manager (3 dec) ─────────────────────────────────────────────
+# Eigenaar van de product-agent AXE INTEL (agent-id `intel`), niet van de
+# marktfeeds: die leest run_tradingos via intel_bewaker. Hier alleen: wat deed
+# de product-agent zelf het laatste etmaal, en loopt er iets vast of mis.
+PRODUCT_AGENT_INTEL = "intel"
+INTEL_FAALT_VANAF = 3
+
+
+def _intel_taken(db: Any, nu: datetime) -> list[dict[str, Any]]:
+    grens = (nu - timedelta(hours=24)).isoformat()
+    try:
+        return (db.table("core_tasks").select("id,status,title,created_at,updated_at")
+                .eq("assignee", PRODUCT_AGENT_INTEL).gte("created_at", grens)
+                .limit(500).execute().data) or []
+    except Exception as exc:  # noqa: BLE001
+        log.warning("intelmgr: taken van %s onleesbaar (%s)", PRODUCT_AGENT_INTEL, exc)
+        return []
+
+
+def beoordeel_intel(taken: list[dict[str, Any]]) -> list[Any]:
+    """Bevindingen over de product-agent zelf. Alleen tellen, niets verzinnen."""
+    import roosters_bewaker as rb
+    mislukt = [t for t in taken if t.get("status") == "failed"]
+    uit: list[Any] = []
+    if len(mislukt) >= INTEL_FAALT_VANAF:
+        uit.append(rb.Bevinding(
+            code="manager_faalt", voor="luka",
+            titel=f"AXE INTEL: {len(mislukt)} taken mislukt in 24 uur",
+            detail="Laatste: " + "; ".join(str(t.get("title") or t.get("id"))[:60] for t in mislukt[:3])))
+    elif mislukt:
+        uit.append(rb.Bevinding(code="intel_mislukt", voor="info",
+                                titel=f"AXE INTEL: {len(mislukt)} taak mislukt in 24 uur", detail=""))
+    return uit
+
+
+def run_intelmgr(db: Any, nu: datetime) -> dict[str, Any]:
+    """Eigenaar van de product-agent AXE INTEL: kijkt wat die het laatste etmaal
+    deed en of er iets misloopt. Geen feeds (tradingos), geen orders, niets verstuurd."""
+    taken = _intel_taken(db, nu)
+    bevindingen = beoordeel_intel(taken)
+    voor_luka = [b for b in bevindingen if b.voor == "luka"]
+    for b in voor_luka:
+        _eerst_zelf(db, "intelmgr", b, nu)
+    overzicht = _dagoverzicht(db, nu, "AXE INTEL", bevindingen)
+    open_n = sum(1 for t in taken if t.get("status") in OPEN_TAAK)
+    klaar_n = sum(1 for t in taken if t.get("status") == "completed")
+    kop = f"24 uur: {len(taken)} taken van de product-agent, {klaar_n} klaar, {open_n} open"
+    gerapporteerd = _rapporteer_bij_verandering(
+        db, "intelmgr", f"AXE INTEL: {kop}; " + ("; ".join(b.titel for b in bevindingen) or "niets mis") + ".")
+    chat = _chat_met_luka(db, "intelmgr", bevindingen, rustig="AXE INTEL loopt, er wacht niets op jou.")
+    return {
+        "job": "axe intel owner",
+        "repos": list(REPO_SCOPE["intelmgr"]["repos"]),
+        "product_agent": PRODUCT_AGENT_INTEL,
+        "taken_24u": len(taken),
+        "voor_luka": [b.code for b in voor_luka],
+        "bevindingen": [b.code for b in bevindingen],
+        "dagoverzicht": overzicht,
+        "gerapporteerd": gerapporteerd,
+        "orders": 0,
+        "sent": 0,
+        "chat": chat,
+    }
+
+
 RUNNERS: dict[str, Any] = {
     "axemanager": run_axemanager,
     "projectsmgr": run_projectsmgr,
@@ -1117,6 +1185,7 @@ RUNNERS: dict[str, Any] = {
     "axon": run_axon,
     "tradingos": run_tradingos,
     "northseamgr": run_northseamgr,
+    "intelmgr": run_intelmgr,
 }
 
 
@@ -1160,6 +1229,7 @@ def diensten() -> tuple[dict[str, Any], ...]:
         "axon": "AXON Memory Manager pulse",
         "tradingos": "Trading OS Manager pulse",
         "northseamgr": "Northsea Desk Manager pulse",
+        "intelmgr": "AXE INTEL Manager pulse",
     }
     wat = {
         "axemanager": "Direct other managers; Dutch recommendation first; ask Luka only out-of-plan.",
@@ -1168,6 +1238,7 @@ def diensten() -> tuple[dict[str, Any], ...]:
         "axon": "AXON Memory owner. Real lessons only, cap respected.",
         "tradingos": "Trading OS owner. Never live orders.",
         "northseamgr": "NorthSea desk. Sends only after Luka; never flip auto_send_*.",
+        "intelmgr": "AXE INTEL product agent owner. Not the market feeds (Trading OS). No sends, no orders.",
     }
     return tuple(
         {

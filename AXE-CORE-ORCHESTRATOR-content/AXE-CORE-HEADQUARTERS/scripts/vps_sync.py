@@ -186,7 +186,7 @@ MANIFEST = {
     "/opt/axe-core-api/intel_jets_registry.json": ("backend/axe_api/intel_jets_registry.json", "axe-core-api"),
     # Android-poller (#245): main.py mount device_notify (GET /device/notifications).
     "/opt/axe-core-api/device_notify.py": ("backend/axe_api/device_notify.py", "axe-core-api"),
-    # Master-prompts van de zes Grok-managers. agent_workspace.master_prompt_voor
+    # Master-prompts van de Grok-managers (zeven sinds 3 dec). agent_workspace.master_prompt_voor
     # leest ze als bestand, dus zonder deze regels blijft de identiteit op de box
     # bij de korte _BRIEVEN-zin.
     "/opt/axe-core-api/prompts/axemanager.md": ("backend/axe_api/prompts/axemanager.md", "axe-core-api"),
@@ -195,6 +195,7 @@ MANIFEST = {
     "/opt/axe-core-api/prompts/axon.md": ("backend/axe_api/prompts/axon.md", "axe-core-api"),
     "/opt/axe-core-api/prompts/tradingos.md": ("backend/axe_api/prompts/tradingos.md", "axe-core-api"),
     "/opt/axe-core-api/prompts/northseamgr.md": ("backend/axe_api/prompts/northseamgr.md", "axe-core-api"),
+    "/opt/axe-core-api/prompts/intelmgr.md": ("backend/axe_api/prompts/intelmgr.md", "axe-core-api"),
     # main.py importeert lockscreen voor /lockscreen/snapshot. Zonder deze regel
     # bleef een koersfix in de repo terwijl de box de oude module bleef laden.
     "/opt/axe-core-api/lockscreen.py": ("backend/axe_api/lockscreen.py", "axe-core-api"),

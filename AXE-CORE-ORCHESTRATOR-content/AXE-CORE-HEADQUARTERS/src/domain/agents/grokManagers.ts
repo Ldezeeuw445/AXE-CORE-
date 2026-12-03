@@ -1,5 +1,5 @@
 /**
- * De zes Grok Bot-managers die Luka 27 okt 2026 in AXE Core wil: dezelfde
+ * De Grok Bot-managers die Luka 27 okt 2026 in AXE Core wil (zeven sinds 3 dec): dezelfde
  * bots, naast de bestaande roster, niet in plaats van.
  * AXE Core zelf (id `axe`) is de Boss — geen manager. Hij staat apart
  * boven deze lijst in de Managers-chat en stuurt door.
@@ -17,6 +17,7 @@ export const GROK_MANAGER_IDS = [
   'axon',
   'tradingos',
   'northseamgr',
+  'intelmgr',
 ] as const;
 
 export type GrokManagerId = (typeof GROK_MANAGER_IDS)[number];
@@ -74,6 +75,10 @@ export const GROK_REPO_SCOPE: Record<GrokManagerId, {
     repos: ['AXE-CORE-'],
     tools: ['run_shell', 'read_file', 'list_devices', 'run_on_device', 'finish'],
   },
+  intelmgr: {
+    repos: ['trading-os-app'],
+    tools: ['run_shell', 'read_file', 'write_file', 'list_devices', 'run_on_device', 'finish'],
+  },
 };
 
 /** Cron van de 24/7-pulse, gelijk aan staande_diensten.py. */
@@ -84,6 +89,7 @@ export const GROK_PULSE: Record<GrokManagerId, string> = {
   axon: '*/20 * * * *',
   tradingos: '*/15 * * * *',
   northseamgr: '*/15 * * * *',
+  intelmgr: '*/20 * * * *',
 };
 
 export interface ManagerActie {

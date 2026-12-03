@@ -13,7 +13,7 @@ schrijft er een verslag over; `dax-routine verify` controleert dat het
 artefact vers is en dat het verslag naar dát bonnetje verwijst. Een verzonnen
 verslag zonder echt artefact komt daar niet door.
 
-    dax-routine sites|sites-companion|sites-axon|markets|energy|ideas|ci
+    dax-routine sites|sites-companion|sites-axon|intel-watch|markets|energy|ideas|ci
                                                   doe het werk, print het bonnetje (JSON)
     dax-routine verify NAAM [--report PAD]        exit 0 + "VERIFIED <id>" als het klopt
     dax-routine last-error NAAM                   exit 0 + "ERROR ..." als de laatste run faalde (< 2 u)
@@ -52,6 +52,9 @@ SITES_PER = {
     "sites": SITES,
     "sites-companion": ["https://axecompanion.com", "https://axeheadquarters.com", "https://api.axecompanion.com/health"],
     "sites-axon": ["https://axon-memory.com", "https://app.axon-memory.com"],
+    # 3 dec: AXE INTEL Manager meet de app waarin de product-agent AXE INTEL leeft
+    # (Trading OS). Niet de marktfeeds: die bewaakt tradingos (intel_bewaker.py).
+    "intel-watch": ["https://tradingosapp.com", "https://tradingosapp.com/health.json"],
 }
 MARKTEN = {"GC=F": "Gold futures", "EURUSD=X": "EUR/USD", "^GSPC": "S&P 500"}
 ENERGIE = {"BZ=F": "Brent crude", "CL=F": "WTI crude", "NG=F": "Henry Hub natural gas", "HO=F": "Heating oil (ULSD)"}
@@ -279,6 +282,7 @@ def werk_ci() -> dict:
 WERK = {"sites": werk_sites,
         "sites-companion": lambda: werk_sites("sites-companion"),
         "sites-axon": lambda: werk_sites("sites-axon"),
+        "intel-watch": lambda: werk_sites("intel-watch"),
         "markets": werk_markets, "energy": werk_energy, "ideas": werk_ideas, "ci": werk_ci}
 
 

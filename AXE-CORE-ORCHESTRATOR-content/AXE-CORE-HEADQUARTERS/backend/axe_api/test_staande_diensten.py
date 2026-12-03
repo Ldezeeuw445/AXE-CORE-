@@ -83,7 +83,7 @@ def test_catalogus_dekt_de_slapende_home_agents():
         "wingman", "memory", "task", "cron", "finance", "apps", "intel", "companion",
     }
     grok = {
-        "axemanager", "projectsmgr", "companionmgr", "axon", "tradingos", "northseamgr",
+        "axemanager", "projectsmgr", "companionmgr", "axon", "tradingos", "northseamgr", "intelmgr",
     }
     assert oorspronkelijk <= sd.STAANDE_AGENTS
     assert grok <= sd.STAANDE_AGENTS

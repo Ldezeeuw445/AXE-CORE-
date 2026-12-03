@@ -1,6 +1,6 @@
 # Handoff: intelmgr canoniek maken
 
-Status: NIET uitgevoerd. Dit is de opdracht voor een uitvoerder die de repo lokaal heeft en de tests kan draaien (Claude Code op de Mac). Besluit van Luka (3 dec 2026): akkoord; de feedcontrole (`intel_bewaker.py`) blijft bij `tradingos`.
+Status (3 dec, na uitvoering): stappen 1-5, 7 en 8 staan in code op `manager-skelet` (één commit); de migratie (5) is geschreven maar NIET uitgevoerd, en stap 6 (container op de VPS) is NIET gedaan. Beide wachten op Luka. Oorspronkelijke status: NIET uitgevoerd. Dit was de opdracht voor een uitvoerder die de repo lokaal heeft en de tests kan draaien (Claude Code op de Mac). Besluit van Luka (3 dec 2026): akkoord; de feedcontrole (`intel_bewaker.py`) blijft bij `tradingos`.
 
 ## Scope
 
