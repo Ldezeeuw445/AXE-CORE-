@@ -1,0 +1,210 @@
+/* Bureaubladwidget (widget.html). Eigen, klein stijlblad: de app-CSS is
+ * 5 MB aan tabs die een widget niet nodig heeft.
+ *
+ * Dezelfde wetten als de app:
+ *  - De plaat is het glas. Het venster zelf is NSVisualEffectView (widgets.rs);
+ *    hier alleen een donkere tint erover, zodat het bureaublad erdoor blijft.
+ *  - Kleur zit in de letters: --m-* op cijfers en woorden, geen gekleurde vlakken.
+ *  - Tint mag variëren, kleur nooit: dezelfde --m-* waarden als src/app/index.css. */
+
+:root {
+  --m-happened: #10B981;
+  --m-broken: #F87171;
+  --m-budget: #F59E0B;
+  --m-structure: #22D3EE;
+  --m-idle: #8B919A;
+  --axw-tekst: #E8EAED;
+  --axw-zacht: #9BA1AB;
+  --axw-dof: #6F757E;
+  /* Exact het materiaal van .axe-kaart (axe-surface.css / axe-look.css):
+   * matzwart, dicht (0.94-0.96), dunne lijn, binnenlicht aan de bovenrand. */
+  --axw-kaart: linear-gradient(180deg, rgba(23, 23, 23, .94), rgba(12, 12, 12, .96));
+  --axw-kaart-lijn: rgba(255, 255, 255, 0.07);
+  --axw-scheiding: rgba(255, 255, 255, 0.055);
+  /* Lijnen tussen rijen binnen een kaart. Werd gebruikt zonder definitie, dus
+   * de hele border-declaratie viel weg en rijen liepen in elkaar over. */
+  --axw-lijn: rgba(255, 255, 255, 0.055);
+  --axw-hoek: 18px;
+  --axw-binnen: 14px;
+  color-scheme: dark;
+}
+
+html, body.axw-body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 12px;
+  color: var(--axw-tekst);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* Hoogte volgt de inhoud (widget_hoogte in widgets.rs); niets rekt uit. */
+.axw {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: 640px;
+  border-radius: var(--axw-hoek);
+  border: 1px solid var(--axw-kaart-lijn);
+  background: var(--axw-kaart);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  overflow: hidden;
+}
+
+/* De kop van .axe-dash-kaart-kop: 36px, titel in kapitalen, dof; rechts de
+ * tijd in mono en de knoppen. Alles in deze kop mag slepen. */
+.axw-kop {
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 0 var(--axw-binnen);
+  border-bottom: 1px solid var(--axw-scheiding);
+  min-width: 0;
+}
+.axw-titel { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
+.axw-naam {
+  all: unset;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--axw-zacht);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.axw-naam:hover { color: var(--axw-tekst); }
+.axw-app {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--axw-dof);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.axw-knoppen { flex: 0 0 auto; }
+.axw-knoppen { display: flex; align-items: center; gap: 2px; }
+.axw-tijd {
+  all: unset;
+  padding: 0 6px;
+  height: 22px;
+  line-height: 22px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10.5px;
+  color: var(--axw-dof);
+  cursor: pointer;
+}
+.axw-tijd:hover { color: var(--axw-tekst); background: rgba(255, 255, 255, 0.06); }
+.axw-knop {
+  all: unset;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--axw-dof);
+  cursor: pointer;
+}
+.axw-knop:hover { background: rgba(255, 255, 255, 0.06); color: var(--axw-tekst); }
+.axw-knop.aan { color: var(--m-structure); }
+.axw-teller {
+  font-size: 13px;
+  font-weight: 700;
+  margin-right: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.axw-fout {
+  margin: 8px var(--axw-binnen) 0;
+  font-size: 10.5px;
+  color: var(--m-broken);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.axw-inhoud { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; padding: 8px var(--axw-binnen) 12px; }
+.axw-inhoud::-webkit-scrollbar { display: none; }
+.axw-leeg { margin: 4px 0; color: var(--axw-zacht); }
+.axw-zacht { color: var(--axw-zacht); }
+.axw-klein { font-size: 10.5px; }
+.axw-getal { font-variant-numeric: tabular-nums; font-weight: 600; }
+.axw-rij-tekst { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Systeem */
+.axw-tabel { width: 100%; border-collapse: collapse; }
+.axw-tabel th { font-size: 9.5px; font-weight: 500; letter-spacing: 0.08em; color: var(--axw-zacht); text-align: right; padding: 0 0 4px; }
+.axw-tabel td { padding: 3px 0; border-top: 1px solid var(--axw-lijn); white-space: nowrap; }
+.axw-tabel td.axw-getal { text-align: right; width: 44px; }
+.axw-stip { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.axw-lampen { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; }
+.axw-lamp { font-size: 9px; white-space: nowrap; }
+.axw-lamp > span { font-size: 11px; color: var(--axw-zacht); }
+
+/* Lijsten */
+.axw-lijst { list-style: none; margin: 0; padding: 0; }
+.axw-lijst li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-top: 1px solid var(--axw-lijn); }
+.axw-lijst li:first-child { border-top: 0; }
+.axw-lijst .axw-getal { min-width: 22px; text-align: right; }
+
+/* Abonnementen + accounts */
+.axw-abo, .axw-accounts { list-style: none; margin: 0; padding: 0; }
+.axw-abo li, .axw-accounts li { padding: 5px 0; border-top: 1px solid var(--axw-lijn); }
+.axw-abo li:first-child, .axw-accounts li:first-child { border-top: 0; }
+.axw-abo-kop { display: flex; gap: 8px; align-items: baseline; }
+.axw-abo-balken { display: flex; gap: 12px; margin-top: 3px; font-size: 10px; color: var(--axw-zacht); }
+.axw-abo-balken > span { display: inline-flex; align-items: center; gap: 4px; }
+.axw-abo-balken b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.axw-balk { display: inline-block; width: 46px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
+.axw-balk > span { display: block; height: 100%; }
+.axw-voet { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--axw-lijn); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+
+/* AXON */
+.axw-vastleggen { display: flex; gap: 6px; margin-bottom: 8px; }
+.axw-vastleggen input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--axw-lijn);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--axw-tekst);
+  font: inherit;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.axw-vastleggen input:focus { border-color: rgba(34, 211, 238, 0.45); }
+.axw-vastleggen button {
+  all: unset;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--axw-lijn);
+  color: var(--m-structure);
+  cursor: pointer;
+}
+.axw-vastleggen button:disabled { color: var(--axw-zacht); cursor: default; }
+.axw-herinneringen { margin: 0; padding: 0 0 0 14px; }
+.axw-herinneringen li { padding: 3px 0; line-height: 1.35; color: var(--axw-tekst); user-select: text; -webkit-user-select: text; }
+.axw-herinneringen li::marker { color: var(--m-structure); }
+
+/* Ontwerpmodus (npm run dev, widget.html zonder ?w=): een nep-bureaublad,
+ * zodat de widgets te zien zijn zonder build. Nooit in een widgetvenster. */
+body.axw-ontwerp {
+  overflow: auto;
+  background: radial-gradient(1200px 700px at 30% 20%, #2a3b55, #0d1420 60%, #05070b);
+}
+.axw-ontwerp-raster { display: flex; flex-wrap: wrap; gap: 16px; padding: 24px; align-items: flex-start; }
+.axw-ontwerp-vak { width: 340px; }
+
+.axw-dag { min-width: 56px; text-align: right; }
+.axw-meer { margin: 6px 0 0; font-size: 10.5px; color: var(--axw-dof); }

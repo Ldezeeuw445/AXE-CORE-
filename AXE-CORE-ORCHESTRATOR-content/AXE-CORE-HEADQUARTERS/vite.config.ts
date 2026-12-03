@@ -203,6 +203,13 @@ export default defineConfig(async ({ command }) => ({
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
     rollupOptions: {
+      /* Twee pagina's: de app, en de bureaubladwidget (src-tauri/src/widgets.rs).
+       * Een widget laadt alleen widget.html en wat die importeert -- niet de
+       * hele app van 5 MB per venster. */
+      input: {
+        main: path.resolve(import.meta.dirname, 'index.html'),
+        widget: path.resolve(import.meta.dirname, 'widget.html'),
+      },
       output: {
         /* ── Eén brok van 5,19 MB was het probleem ────────────────────────
          *

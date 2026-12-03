@@ -13,6 +13,8 @@ mod omzetten;
 mod notchknoppen;
 #[cfg(desktop)]
 mod webpagina;
+#[cfg(desktop)]
+mod widgets;
 mod gesture_lock;
 mod scherm_slot;
 mod ontgrendelen;
@@ -1253,6 +1255,13 @@ pub fn run() {
         webpagina::webpagina_rechthoek,
         webpagina::webpagina_verberg,
         webpagina::webpagina_stap,
+        widgets::widgets_stand,
+        widgets::widget_plaats,
+        widgets::widget_weg,
+        widgets::widget_bovenop,
+        widgets::widget_hoogte,
+        widgets::widgets_uitlijnen,
+        widgets::widget_sleept,
     ]);
     #[cfg(not(desktop))]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -1479,6 +1488,10 @@ pub fn run() {
             // je anders zelf open moet houden -- en die je per ongeluk sluit.
             #[cfg(desktop)]
             diensten::start_bij_opstarten();
+
+            // Bureaubladwidgets terugzetten zoals ze stonden (widgets.rs).
+            #[cfg(desktop)]
+            widgets::herstel(app.handle());
 
             // AXE CORE Native is one runtime contract: opening the canonical app
             // also makes sure its registered background workers are actually
