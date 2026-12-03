@@ -166,12 +166,11 @@ Deno.serve(async (req) => {
     }
 
     let autoSent = false, sentId: string | null = null, draftId: string | null = null, draftOutcome = "none";
-    const magZelf = Boolean(d && decision.allowed);
     if (d && blocksHumanSend(blockReason)) {
       draftOutcome = "suppressed_contact_policy";
       await audit(sb, { actor_type: "automation", actor: VERSION, action: "outbound_suppressed", policy_decision: decision, communication_id: comm.id,
         company_id: companyId, contact_id: contactId, opportunity_id: opportunityId, details: { contact_policy: blockReason } });
-    } else if (magZelf) {
+    } else if (d && decision.allowed) {
       const { data: rd, error: de } = await sb.from("reply_drafts").insert({ communication_id: comm.id, company_id: companyId, contact_id: contactId, opportunity_id: opportunityId,
         to_email: d.to, subject: d.subject, body: d.body, purpose: i.action, approval_status: "not_required", lifecycle_state: "policy_allowed",
         policy_decision: decision, sensitive_action: false, generated_by: VERSION }).select("id").single();
