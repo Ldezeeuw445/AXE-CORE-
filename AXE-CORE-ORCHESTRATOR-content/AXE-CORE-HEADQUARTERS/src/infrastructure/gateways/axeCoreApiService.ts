@@ -85,6 +85,17 @@ async function call<T = unknown>(
   path: string,
   body?: unknown,
 ): Promise<T> {
+  // Ontwerpmodus (?ontwerp=1, alleen npm run dev): verzonnen antwoorden zodat
+  // Settings → Accounts te zien is zonder login. In een build is DEV hard false
+  // en verdwijnt deze tak met de import erin.
+  if (import.meta.env.DEV) {
+    const { ontwerpModus } = await import('@/infrastructure/supabase/ontwerpModus');
+    if (ontwerpModus()) {
+      const { ontwerpApi } = await import('@/infrastructure/supabase/ontwerpApi');
+      const nep = ontwerpApi(method, path);
+      if (nep !== undefined) return nep as T;
+    }
+  }
   const basis = await basisVoor(path);
   const url = `${basis}${path}`;
   const opties = (u: string): RequestInit => ({
