@@ -1,0 +1,38 @@
+name: Backend tests
+
+on:
+  pull_request:
+    branches: [orchestrator]
+  push:
+    branches: [orchestrator]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Check for tests
+        id: tests
+        run: |
+          if compgen -G "tests/test_*.py" > /dev/null || compgen -G "tests/**/test_*.py" > /dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Geen pytest-tests gevonden in tests/. Voeg tests toe zodat deze workflow ze draait."
+          fi
+
+      - name: Run pytest
+        if: steps.tests.outputs.run == 'true'
+        run: uv run pytest -q
