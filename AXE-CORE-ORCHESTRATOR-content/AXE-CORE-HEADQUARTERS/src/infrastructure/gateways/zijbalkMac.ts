@@ -76,7 +76,7 @@ async function hostnaam(): Promise<string | null> {
 
 /* ── lokaal doen ─────────────────────────────────────────────────────── */
 
-export type LokaleActie = 'mute' | 'scherm-uit' | 'donker' | 'iconen' | 'wakker' | 'schermafbeelding';
+export type LokaleActie = 'mute' | 'scherm-uit' | 'donker' | 'iconen' | 'wakker' | 'schermafbeelding' | 'helder-op' | 'helder-neer';
 
 /**
  * Voert een lokale Mac-actie uit. Voor de schakelaars is "aan of uit" de
@@ -91,6 +91,10 @@ export async function doeLokaal(actie: LokaleActie, stand?: Schakelaars | null):
     case 'scherm-uit':
       await invoke('mac_knop', { actie });
       return actie === 'mute' ? 'Sound toggled' : 'Screen off';
+    case 'helder-op':
+    case 'helder-neer':
+      await invoke('mac_knop', { actie });
+      return actie === 'helder-op' ? 'Brighter' : 'Dimmer';
     case 'donker':
       await invoke('mac_schakelaars', { woord: stand?.donker ? 'licht' : 'donker' });
       return stand?.donker ? 'Light mode' : 'Dark mode';
@@ -137,6 +141,31 @@ export async function openRoute(route: string): Promise<void> {
 export async function openVenster(v: 'notes' | 'phone'): Promise<void> {
   if (ontwerpModus() || !isTauriRuntime()) return;
   await openZwevend(v);
+}
+
+/* ── notities en geheugen ────────────────────────────────────────────── */
+
+export interface NotitieKort { id: string; titel: string; inhoud: string }
+
+/** Dezelfde notities als het Notities-venster (notitiesService), niets eigens. */
+export async function leesNotities(): Promise<NotitieKort[]> {
+  if (ontwerpModus()) {
+    return [
+      { id: 'n1', titel: 'Boodschappen', inhoud: 'Melk, koffie, <b>batterijen</b> voor de muis' },
+      { id: 'n2', titel: 'NorthSea — offerte', inhoud: 'Marge op diesel EN590 navragen bij Jan' },
+    ];
+  }
+  try {
+    const { laadNotities } = await import('@/infrastructure/persistence/notitiesService');
+    return (await laadNotities()).notities.map((n) => ({ id: n.id, titel: n.titel, inhoud: n.inhoud }));
+  } catch { return []; }
+}
+
+/** Het geheugen doorzoeken zoals de stem dat doet (pgvector, rag_memories). */
+export async function zoekGeheugen(q: string): Promise<string[]> {
+  if (ontwerpModus()) return [`Luka prefers short answers in Dutch (${q})`, 'NorthSea deals close via trade@ inbox'];
+  const { searchRagMemories } = await import('@/infrastructure/persistence/ragMemoryService');
+  return (await searchRagMemories(q, 6)).map((m) => m.content);
 }
 
 /* ── via de computer-worker ──────────────────────────────────────────── */

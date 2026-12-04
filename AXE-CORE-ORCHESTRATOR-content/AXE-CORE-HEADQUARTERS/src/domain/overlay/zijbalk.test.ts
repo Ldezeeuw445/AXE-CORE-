@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOOL_TIERS } from '@/domain/tools/riskTiers';
 import {
-  MAC_ACTIES, OPEN_ITEMS, SECTIES, STANDAARD_INDELING, kiesDezeMac, klembordRegel, leesRecenteBestanden,
+  MAC_ACTIES, MAC_TEGELS, OPEN_ITEMS, SECTIES, STANDAARD_INDELING, gmailZoekUrl, kiesDezeMac, klembordRegel,
+  leesDraaiendeApps, leesJobOpslag, leesRecenteBestanden, managerStand, notitieTekst,
   magInGeschiedenis, moetBevestigen, normaliseerIndeling, verplaats, voegToeAanKlembord, wisselIngeklapt,
   wisselVerborgen, zichtbareSecties, zoek, zoekScore, type ZoekItem,
 } from './zijbalk';
@@ -152,7 +153,74 @@ describe('leesRecenteBestanden', () => {
   });
 });
 
+describe('draaiende apps', () => {
+  it('actieve app bovenaan, AXE CORE zelf en lege namen eruit', () => {
+    const ruw = JSON.stringify([{ name: 'Mail' }, { name: 'AXE CORE' }, { name: 'Safari', active: true }, { name: '' }, { name: 'Finder' }]);
+    expect(leesDraaiendeApps(ruw)).toEqual([
+      { naam: 'Safari', actief: true }, { naam: 'Finder', actief: false }, { naam: 'Mail', actief: false },
+    ]);
+  });
+  it('geen JSON of geen lijst = leeg, nooit een crash', () => {
+    expect(leesDraaiendeApps('worker offline')).toEqual([]);
+    expect(leesDraaiendeApps('{"a":1}')).toEqual([]);
+  });
+});
+
+describe('managerStand — uit de jobs, niet geraden', () => {
+  const nu = 1_000_000_000;
+  const job = (o: Record<string, unknown>) => ({ id: 'j', title: 'Taak', agent: 'axemanager', state: 'done', startedAt: nu - 1000, sourceText: '', ...o }) as never;
+  it('wachten op Luka gaat voor alles', () => {
+    const st = managerStand([job({ state: 'running' }), job({ state: 'waiting', approvalVraag: 'Mag dit?' })], 'axemanager', nu, null);
+    expect(st).toEqual({ staat: 'wacht', tekst: 'Mag dit?' });
+  });
+  it('een lopende job toont zijn laatste stap', () => {
+    expect(managerStand([job({ state: 'running', stappen: ['a', 'tests draaien'] })], 'axemanager', nu, null))
+      .toEqual({ staat: 'bezig', tekst: 'Taak · tests draaien' });
+  });
+  it('een job uit het gesprek van een manager telt voor die manager', () => {
+    expect(managerStand([job({ agent: 'developer', chat: 'tradingos', state: 'failed', summary: 'build brak' })], 'tradingos', nu, null))
+      .toEqual({ staat: 'fout', tekst: 'build brak' });
+  });
+  it('oud werk valt weg; dan het gesprek, dan leeg', () => {
+    const oud = job({ finishedAt: nu - 13 * 3600 * 1000 });
+    expect(managerStand([oud], 'axemanager', nu, 'laatste bericht').staat).toBe('klaar');
+    expect(managerStand([oud], 'axemanager', nu, null).staat).toBe('leeg');
+  });
+  it('leest de bewaarde zustand-vorm, en kapot = leeg', () => {
+    expect(leesJobOpslag(JSON.stringify({ state: { jobs: [{ id: 'x' }] }, version: 1 }))).toHaveLength(1);
+    expect(leesJobOpslag('{kapot')).toEqual([]);
+    expect(leesJobOpslag(null)).toEqual([]);
+  });
+});
+
+describe('helderheid, notities en mail', () => {
+  it('helderheid staat als rij, niet als tegel, en op de ladder', () => {
+    expect(MAC_TEGELS.some((a) => a.id.startsWith('helder'))).toBe(false);
+    expect(MAC_ACTIES.filter((a) => a.rij === 'helderheid').map((a) => a.id)).toEqual(['helder-op', 'helder-neer']);
+  });
+  it('notitie-HTML wordt platte tekst', () => {
+    expect(notitieTekst('<p>Melk &amp; <b>koffie</b></p><p>morgen</p>')).toBe('Melk & koffie morgen');
+  });
+  it('mail zoeken opent Gmail met de zoekopdracht gecodeerd', () => {
+    expect(gmailZoekUrl(' offerte jan ')).toBe('https://mail.google.com/mail/u/0/#search/offerte%20jan');
+  });
+});
+
 describe('bedrading', () => {
+  it('de helderheidsknoppen bestaan in Rust, met dezelfde woorden', () => {
+    const rs = lees('src-tauri/src/notchknoppen.rs');
+    expect(rs).toContain('"helder-op"');
+    expect(rs).toContain('"helder-neer"');
+  });
+  it('helderheid gaat per scherm via DDC (m1ddc zonder nummer pakt de LG en faalt)', () => {
+    const rs = lees('src-tauri/src/notchknoppen.rs');
+    expect(rs).toContain('fn ddc_helderheid');
+    expect(rs).toContain('["display", &n, "chg", "luminance", stap]');
+  });
+  it('apps wisselen loopt via app.focus op de ladder', () => {
+    expect(lees('src/presentation/pages/FloatPaneel.tsx')).toContain("tool = 'app.focus'");
+  });
+
   it('de drie nieuwe Rust-opdrachten bestaan én zijn geregistreerd', () => {
     const lib = lees('src-tauri/src/lib.rs');
     for (const c of ['klembord_lees', 'recente_bestanden', 'schermafbeelding']) {

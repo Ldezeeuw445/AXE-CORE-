@@ -30,9 +30,11 @@ import { PANEEL_B, PANEEL_STRIP_B, leesGitStand, paneelHoogte, type GitStand } f
 import {
   MAC_ACTIES, OPEN_ITEMS, SECTIE_NAAM, macActie, SNELLE_APPS, STANDAARD_INDELING, klembordRegel, leesRecenteBestanden,
   moetBevestigen, normaliseerIndeling, trede, verplaats, voegToeAanKlembord, wisselIngeklapt, wisselVerborgen,
-  zichtbareSecties, zoek, type Aanleiding, type Indeling, type RecentBestand, type SectieId, type ZoekItem,
+  zichtbareSecties, zoek, leesDraaiendeApps, leesJobOpslag, managerStand, notitieTekst, gmailZoekUrl,
+  type Aanleiding, type DraaiendeApp, type Indeling, type ManagerStand, type RecentBestand, type SectieId, type ZoekItem,
 } from '@/domain/overlay/zijbalk';
 import { NAV_ITEMS } from '@/domain/navRegistry';
+import type { AxeJob } from '@/domain/tierRouter/axeJobRegels';
 import { grokManagers } from '@/domain/agents/grokManagers';
 import { isTauriRuntime } from '@/infrastructure/config/apiUrl';
 import { ontwerpModus } from '@/infrastructure/supabase/ontwerpModus';
@@ -42,13 +44,24 @@ import { syncManagerDraad } from '@/infrastructure/persistence/managerDraadSync'
 import { AxeGezicht, CLAUDE_KORAAL } from '@/presentation/components/axe-core/AxeGezicht';
 import {
   doeLokaal, doeViaWorker, kopieer, leesGeluid, leesKlembord, leesRecent, leesSchakelaars, openLink, openRoute,
-  openVenster, toonInFinder, zetVolume, type Geluid, type LokaleActie, type Schakelaars,
+  openVenster, toonInFinder, zetVolume, leesNotities, zoekGeheugen,
+  type Geluid, type LokaleActie, type NotitieKort, type Schakelaars,
 } from '@/infrastructure/gateways/zijbalkMac';
 import { ClaudeSectie, KlembordSectie, MacSectie, ManagersSectie, OpenSectie, type Verzoek } from './zijbalk/ZijbalkSecties';
 import './FloatPaneel.css';
 
 const INDELING_KEY = 'axe_zijbalk_indeling';
 const KLEMBORD_KEY = 'axe_zijbalk_klembord';
+/** De job-store van de tier-router (axeJobStore, zustand persist). Alleen lezen. */
+const JOBS_KEY = 'axe_jobs_v1';
+
+/** De UI is Engels (zoals de rest van AXE CORE); de code-namen blijven Nederlands. */
+const SOORT_LABEL: Record<ZoekItem['soort'], string> = {
+  actie: 'action', app: 'app', tab: 'tab', manager: 'manager', klembord: 'clipboard', bestand: 'file', open: 'open', notitie: 'note',
+};
+
+/** Een lijst uitkomsten onder de zoekresultaten (bestanden, geheugen). */
+interface Uitslag { titel: string; tekst?: boolean; regels: { id: string; tekst: string; doe?: () => void }[] }
 
 const SECTIE_ICOON: Record<SectieId, LucideIcon> = {
   claude: Bot, mac: Laptop, open: LayoutGrid, agents: Users, klembord: Clipboard,
@@ -93,7 +106,10 @@ export default function FloatPaneel() {
   const [geluid, setGeluid] = useState<Geluid | null>(null);
   const [klembord, setKlembord] = useState<string[]>(() => laadJson<string[]>(KLEMBORD_KEY, []));
   const [recent, setRecent] = useState<RecentBestand[]>([]);
-  const [gevonden, setGevonden] = useState<string[] | null>(null);
+  const [uitslag, setUitslag] = useState<Uitslag | null>(null);
+  const [apps, setApps] = useState<DraaiendeApp[] | null>(null);
+  const [jobs, setJobs] = useState<AxeJob[]>([]);
+  const [notities, setNotities] = useState<NotitieKort[]>([]);
   const [uitvoer, setUitvoer] = useState<string | null>(null);
   const [bevestig, setBevestig] = useState<Bevestig | null>(null);
   const [managerVersie, setManagerVersie] = useState(0);
@@ -211,6 +227,68 @@ export default function FloatPaneel() {
     return () => { weg = true; window.clearInterval(id); };
   }, [open]);
 
+  /* Draaiende apps: via de worker (app.list, observe). Trager dan een lokale
+   * opdracht, dus elke 15 s en alleen open. Geen worker = null = geen rij. */
+  useEffect(() => {
+    if (!open) return;
+    let weg = false;
+    const tik = async () => {
+      if (ontwerpModus()) {
+        setApps(leesDraaiendeApps(JSON.stringify([
+          { name: 'Safari', active: true }, { name: 'Finder' }, { name: 'Mail' }, { name: 'Spotify' }, { name: 'Terminal' }, { name: 'AXE CORE' },
+        ])));
+        return;
+      }
+      const r = await doeViaWorker('app.list', {}, true).catch(() => null);
+      if (!weg) setApps(r?.ok ? leesDraaiendeApps(r.text) : null);
+    };
+    void tik();
+    const id = window.setInterval(() => { void tik(); }, 15000);
+    return () => { weg = true; window.clearInterval(id); };
+  }, [open]);
+
+  /* Notities: één keer per openklappen; ze veranderen niet terwijl je hier kijkt. */
+  useEffect(() => {
+    if (!open) return;
+    let weg = false;
+    void leesNotities().then((n) => { if (!weg) setNotities(n); });
+    return () => { weg = true; };
+  }, [open]);
+
+  /* De jobs van de managers: dezelfde opslag als de jobbalk in het
+   * hoofdvenster. localStorage is gedeeld tussen de vensters, de store zelf
+   * niet — dus lezen we de bewaarde vorm, elke 3 s en bij elke wijziging. */
+  useEffect(() => {
+    const lees = () => {
+      if (ontwerpModus()) {
+        const nu = Date.now();
+        setJobs([
+          { id: 'o1', title: 'Fix Home spacing', agent: 'axemanager', chat: 'axemanager', state: 'running', startedAt: nu - 60000, sourceText: '', stappen: ['Running tests'] },
+          { id: 'o2', title: 'Send NorthSea follow-up', agent: 'northseamgr', chat: 'northseamgr', state: 'waiting', startedAt: nu - 90000, sourceText: '', approvalVraag: 'Send the follow-up to Jan?' },
+          { id: 'o3', title: 'Intel sweep', agent: 'intelmgr', chat: 'intelmgr', state: 'done', startedAt: nu - 3600000, finishedAt: nu - 3000000, sourceText: '', summary: '14 feeds fresh, 2 stale' },
+        ] as AxeJob[]);
+        return;
+      }
+      try { setJobs(leesJobOpslag(localStorage.getItem(JOBS_KEY))); } catch { /* geen opslag */ }
+    };
+    lees();
+    const id = window.setInterval(lees, 3000);
+    const opOpslag = (e: StorageEvent) => { if (e.key === JOBS_KEY) lees(); };
+    window.addEventListener('storage', opOpslag);
+    return () => { window.clearInterval(id); window.removeEventListener('storage', opOpslag); };
+  }, [managerVersie]);
+
+  const standen = useMemo<Record<string, ManagerStand>>(() => {
+    const nu = Date.now();
+    const uit: Record<string, ManagerStand> = {};
+    for (const m of grokManagers()) {
+      const chat = laadManagerChat(m.id).filter((x) => x.role !== 'system');
+      const laatste = chat[chat.length - 1];
+      uit[m.id] = managerStand(jobs, m.id, nu, laatste ? klembordRegel(laatste.text, 64) : null);
+    }
+    return uit;
+  }, [jobs, managerVersie]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const beantwoord = async (besluit: 'toestaan' | 'altijd' | 'weigeren') => {
     const id = live?.toestemming?.id;
     if (!id) return;
@@ -281,6 +359,10 @@ export default function FloatPaneel() {
         aanleiding = v.aanleiding;
         doe = () => worker('app.open', { app: v.app }, true, `${v.app} opened`);
         break;
+      case 'wissel':
+        tool = 'app.focus'; titel = `Switch to ${v.app}`; regel = `Brings ${v.app} to the front`;
+        doe = () => worker('app.focus', { app: v.app }, true, `Switched to ${v.app}`);
+        break;
       case 'terminal':
         tool = 'terminal.free'; titel = 'Run in Terminal'; regel = v.opdracht;
         doe = async () => {
@@ -324,13 +406,18 @@ export default function FloatPaneel() {
   /* ── zoeken ── */
   const items = useMemo<ZoekItem[]>(() => [
     ...MAC_ACTIES.map((a) => ({ soort: 'actie' as const, id: a.id, titel: a.label, sub: a.uitleg, woorden: a.woorden })),
+    ...(apps ?? []).map((a) => ({ soort: 'app' as const, id: `wissel:${a.naam}`, titel: `Switch to ${a.naam}`, sub: a.actief ? 'In front now' : 'Running', woorden: [a.naam] })),
     ...SNELLE_APPS.map((a) => ({ soort: 'app' as const, id: a, titel: `Open ${a}`, sub: 'App on this Mac', woorden: [a] })),
+    ...notities.map((n) => {
+      const tekst = notitieTekst(n.inhoud);
+      return { soort: 'notitie' as const, id: n.id, titel: n.titel || klembordRegel(tekst, 40) || 'Untitled note', sub: klembordRegel(tekst, 60), woorden: [tekst] };
+    }),
     ...OPEN_ITEMS.map((o) => ({ soort: 'open' as const, id: o.id, titel: o.label, sub: 'Open', woorden: o.woorden })),
     ...NAV_ITEMS.map((n) => ({ soort: 'tab' as const, id: n.path, titel: n.label, sub: `AXE tab ${n.path}`, woorden: n.keywords })),
     ...grokManagers().map((m) => ({ soort: 'manager' as const, id: m.id, titel: m.name, sub: m.handles, woorden: [m.kort ?? '', m.role] })),
     ...klembord.map((t) => ({ soort: 'klembord' as const, id: t, titel: klembordRegel(t, 60), sub: 'Clipboard — click to copy' })),
     ...recent.map((b) => ({ soort: 'bestand' as const, id: b.pad, titel: b.naam, sub: b.map })),
-  ], [klembord, recent]);
+  ], [klembord, recent, apps, notities]);
 
   const terminalModus = q.trimStart().startsWith('>');
   const treffers = useMemo(() => (q.trim() && !terminalModus ? zoek(items, q, 9) : []), [items, q, terminalModus]);
@@ -344,6 +431,8 @@ export default function FloatPaneel() {
     }
     return [
       { id: 'vind', titel: `Find files named “${t}”`, sub: 'Spotlight on this Mac' },
+      { id: 'geheugen', titel: `Search memory “${t}”`, sub: 'What AXE remembers' },
+      { id: 'mail', titel: `Search mail “${t}”`, sub: 'Opens Gmail search in your browser' },
       { id: 'app', titel: `Open app “${t}”`, sub: 'Asks first — typed, not clicked' },
       { id: 'axe', titel: `Ask AXE “${t}”`, sub: 'Lands in the AXE chat' },
     ];
@@ -356,11 +445,19 @@ export default function FloatPaneel() {
   useEffect(() => {
     rompRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [sel]);
+  /* Uitkomsten (bestanden, geheugen) staan onder de treffers: in beeld halen. */
+  useEffect(() => {
+    if (uitslag) rompRef.current?.querySelector('.axe-rp__gevonden')?.scrollIntoView({ block: 'start' });
+  }, [uitslag]);
 
   const kiesTreffer = (it: ZoekItem, aanleiding: Aanleiding) => {
     switch (it.soort) {
       case 'actie': { const a = macActie(it.id); if (a) vraag({ soort: 'actie', actie: a }, aanleiding); break; }
-      case 'app': vraag({ soort: 'app', app: it.id, aanleiding }); break;
+      case 'app':
+        if (it.id.startsWith('wissel:')) vraag({ soort: 'wissel', app: it.id.slice(7) });
+        else vraag({ soort: 'app', app: it.id, aanleiding });
+        break;
+      case 'notitie': void voer(async () => { await openVenster('notes'); return `Opened Notes — “${it.titel}”`; }); break;
       case 'open': { const o = OPEN_ITEMS.find((x) => x.id === it.id); if (o) vraag({ soort: 'open', item: o }); break; }
       case 'tab': void voer(async () => { await openRoute(it.id); return `${it.titel} opened in AXE`; }); break;
       case 'manager': void voer(async () => { await openRoute('/managers'); return `${it.titel} — opened Managers`; }); break;
@@ -375,14 +472,26 @@ export default function FloatPaneel() {
     if (id === 'terminal') { vraag({ soort: 'terminal', opdracht: t.replace(/^>\s*/, '') }); setQ(''); return; }
     if (id === 'app') { vraag({ soort: 'app', app: t, aanleiding: 'getypt' }); return; }
     if (id === 'axe') { naarAxe(t); setQ(''); setNote('Asked AXE — the answer lands in the notch chat'); return; }
-    if (id === 'vind') {
-      setGevonden(null);
+    if (id === 'mail') { void voer(async () => { await openLink(gmailZoekUrl(t)); return 'Gmail search opened'; }); return; }
+    if (id === 'geheugen') {
+      setUitslag(null);
       void voer(async () => {
-        if (ontwerpModus()) { setGevonden(['/Users/luka/Documents/' + t + '.pdf']); return 'Design mode: sample result'; }
-        const r = await doeViaWorker('files.search', { query: t, path: '~' }, false);
-        if (!r.ok) throw new Error(r.text);
-        const paden = r.text.split('\n').filter((p) => p.startsWith('/')).slice(0, 20);
-        setGevonden(paden);
+        const hits = await zoekGeheugen(t);
+        setUitslag({ titel: `Memory · ${t}`, tekst: true, regels: hits.map((h, i) => ({ id: `m${i}`, tekst: h, doe: () => void voer(async () => { await kopieer(h); return 'Copied'; }) })) });
+        return hits.length ? `${hits.length} memories` : 'Nothing in memory';
+      });
+      return;
+    }
+    if (id === 'vind') {
+      setUitslag(null);
+      void voer(async () => {
+        const paden = ontwerpModus()
+          ? ['/Users/luka/Documents/' + t + '.pdf']
+          : await doeViaWorker('files.search', { query: t, path: '~' }, false).then((r) => {
+            if (!r.ok) throw new Error(r.text);
+            return r.text.split('\n').filter((p) => p.startsWith('/')).slice(0, 20);
+          });
+        setUitslag({ titel: `Files · ${t}`, regels: paden.map((p) => ({ id: p, tekst: p.replace(/^\/Users\/[^/]+/, '~'), doe: () => void voer(async () => { await toonInFinder(p); return 'Shown in Finder'; }) })) });
         return paden.length ? `${paden.length} found` : 'Nothing found';
       });
     }
@@ -397,7 +506,7 @@ export default function FloatPaneel() {
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(totaal - 1, s + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
     else if (e.key === 'Enter') { e.preventDefault(); if (totaal) kies(sel, 'getypt'); }
-    else if (e.key === 'Escape') { setQ(''); setGevonden(null); }
+    else if (e.key === 'Escape') { setQ(''); setUitslag(null); }
   };
 
   /* Een icoon in de strook: open het paneel en spring naar die sectie. */
@@ -422,9 +531,9 @@ export default function FloatPaneel() {
   const inhoud = (s: SectieId): ReactNode => {
     switch (s) {
       case 'claude': return <ClaudeSectie live={live} git={git} beantwoord={(b) => void beantwoord(b)} />;
-      case 'mac': return <MacSectie schakelaars={schakelaars} geluid={geluid} zetVolume={(v) => void voer(async () => { await zetVolume(v); void verfris(); return `Volume ${v}%`; })} vraag={vraag} uitvoer={uitvoer} />;
+      case 'mac': return <MacSectie schakelaars={schakelaars} geluid={geluid} zetVolume={(v) => void voer(async () => { await zetVolume(v); void verfris(); return `Volume ${v}%`; })} vraag={vraag} uitvoer={uitvoer} apps={apps} />;
       case 'open': return <OpenSectie vraag={vraag} />;
-      case 'agents': return <ManagersSectie vraag={vraag} versie={managerVersie} />;
+      case 'agents': return <ManagersSectie vraag={vraag} standen={standen} />;
       case 'klembord': return (
         <KlembordSectie
           klembord={klembord} recent={recent}
@@ -473,7 +582,7 @@ export default function FloatPaneel() {
             <input
               ref={zoekRef}
               value={q}
-              onChange={(e) => { setQ(e.target.value); setSel(0); setGevonden(null); }}
+              onChange={(e) => { setQ(e.target.value); setSel(0); setUitslag(null); }}
               onKeyDown={opZoekToets}
               placeholder="Search or do anything…  (> for Terminal)"
               aria-label="Search everything"
@@ -486,7 +595,7 @@ export default function FloatPaneel() {
                 {treffers.map((it, i) => (
                   <li key={`${it.soort}-${it.id}`} role="option" aria-selected={sel === i}>
                     <button type="button" onMouseEnter={() => setSel(i)} onClick={() => kies(i, 'knop')}>
-                      <span className="axe-rp__soort">{it.soort}</span>
+                      <span className="axe-rp__soort">{SOORT_LABEL[it.soort]}</span>
                       <b>{it.titel}</b>
                       {it.sub && <em>{it.sub}</em>}
                     </button>
@@ -503,10 +612,12 @@ export default function FloatPaneel() {
                     </li>
                   );
                 })}
-                {gevonden && (
-                  <li className="axe-rp__gevonden">
-                    {gevonden.map((p) => (
-                      <button key={p} type="button" title={p} onClick={() => void voer(async () => { await toonInFinder(p); return 'Shown in Finder'; })}>{p.replace(/^\/Users\/[^/]+/, '~')}</button>
+                {uitslag && (
+                  <li className={`axe-rp__gevonden${uitslag.tekst ? ' axe-rp__gevonden--tekst' : ''}`}>
+                    <span>{uitslag.titel}</span>
+                    {uitslag.regels.length === 0 && <em>Nothing found</em>}
+                    {uitslag.regels.map((r) => (
+                      <button key={r.id} type="button" title={r.tekst} onClick={r.doe}>{r.tekst}</button>
                     ))}
                   </li>
                 )}

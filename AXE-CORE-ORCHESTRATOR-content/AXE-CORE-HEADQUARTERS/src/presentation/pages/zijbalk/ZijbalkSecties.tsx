@@ -7,23 +7,24 @@
 import { useEffect, useState } from 'react';
 import {
   AppWindow, Brain, Calendar, Camera, Coffee, Copy, FolderOpen, GitBranch, Hourglass, ListTodo,
-  Mail, Monitor, Moon, ScanEye, Send, Settings, Smartphone, StickyNote, Terminal, Trash2, Volume2,
-  VolumeX, Wallet, type LucideIcon,
+  Mail, Minus, Monitor, Moon, Plus, ScanEye, Send, Settings, Smartphone, StickyNote, Sun, Terminal, Trash2,
+  Volume2, VolumeX, Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { ClaudeLive } from '@/domain/overlay/claudeLive';
 import { gitStandTekst, type GitStand } from '@/domain/overlay/randPaneel';
 import {
-  MAC_ACTIES, OPEN_ITEMS, SNELLE_APPS, klembordRegel, type MacActie, type OpenItem, type RecentBestand,
+  MAC_TEGELS, OPEN_ITEMS, SNELLE_APPS, klembordRegel, macActie, type DraaiendeApp, type MacActie,
+  type ManagerStand, type OpenItem, type RecentBestand,
 } from '@/domain/overlay/zijbalk';
 import type { Geluid, Schakelaars } from '@/infrastructure/gateways/zijbalkMac';
 import { grokManagers } from '@/domain/agents/grokManagers';
-import { laadManagerChat } from '@/domain/agents/managerChatOpslag';
 import type { AxeAgentId } from '@/domain/agents/roster';
 
 /** Wat een sectie vraagt; FloatPaneel beslist (ladder) en voert uit. */
 export type Verzoek =
   | { soort: 'actie'; actie: MacActie }
   | { soort: 'app'; app: string; aanleiding: 'knop' | 'getypt' }
+  | { soort: 'wissel'; app: string }
   | { soort: 'terminal'; opdracht: string }
   | { soort: 'open'; item: OpenItem }
   | { soort: 'manager'; id: AxeAgentId; tekst: string };
@@ -88,14 +89,18 @@ function aan(id: string, s: Schakelaars | null, g: Geluid | null): boolean {
 }
 
 export function MacSectie({
-  schakelaars, geluid, zetVolume, vraag, uitvoer,
+  schakelaars, geluid, zetVolume, vraag, uitvoer, apps,
 }: {
   schakelaars: Schakelaars | null;
   geluid: Geluid | null;
   zetVolume: (v: number) => void;
   vraag: (v: Verzoek) => void;
   uitvoer: string | null;
+  /** Draaiende apps van de worker; null = (nog) niet bekend, bv. geen worker. */
+  apps: DraaiendeApp[] | null;
 }) {
+  const helder = (id: string) => { const a = macActie(id); if (a) vraag({ soort: 'actie', actie: a }); };
+  const draait = new Set((apps ?? []).map((a) => a.naam));
   const [opdracht, setOpdracht] = useState('');
   const [vol, setVol] = useState<number | null>(null);
   const getoond = vol ?? geluid?.volume ?? 0;
@@ -112,9 +117,15 @@ export function MacSectie({
         />
         <span>{geluid ? `${getoond}%` : '—'}</span>
       </label>
+      <div className="axe-rp__helder">
+        <Sun size={14} aria-hidden />
+        <span>Brightness</span>
+        <button type="button" aria-label="Dimmer" onClick={() => helder('helder-neer')}><Minus size={13} /></button>
+        <button type="button" aria-label="Brighter" onClick={() => helder('helder-op')}><Plus size={13} /></button>
+      </div>
 
       <div className="axe-rp__raster">
-        {MAC_ACTIES.map((a) => {
+        {MAC_TEGELS.map((a) => {
           const Icoon = ACTIE_ICOON[a.id] ?? Settings;
           return (
             <button
@@ -129,8 +140,19 @@ export function MacSectie({
         })}
       </div>
 
+      {apps && apps.length > 0 && (
+        <>
+          <div className="axe-rp__subkop"><span>Running · click to switch</span></div>
+          <div className="axe-rp__chips" aria-label="Switch to a running app">
+            {apps.map((a) => (
+              <button key={a.naam} type="button" data-aan={a.actief || undefined} onClick={() => vraag({ soort: 'wissel', app: a.naam })}>{a.naam}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="axe-rp__subkop"><span>Open</span></div>
       <div className="axe-rp__chips" aria-label="Open an app">
-        {SNELLE_APPS.map((app) => (
+        {SNELLE_APPS.filter((app) => !draait.has(app)).map((app) => (
           <button key={app} type="button" onClick={() => vraag({ soort: 'app', app, aanleiding: 'knop' })}>{app}</button>
         ))}
       </div>
@@ -173,31 +195,20 @@ export function OpenSectie({ vraag }: { vraag: (v: Verzoek) => void }) {
 /* ── Managers ────────────────────────────────────────────────────────── */
 
 /**
- * Status uit het gesprek zelf: staat jouw bericht onderaan, dan is de manager
- * ermee bezig; staat zijn antwoord onderaan, dan is hij klaar. Geen tweede
- * statusbron — de VPS schrijft voortgang al in datzelfde gesprek.
+ * De managers met hun echte stand (domain/overlay/zijbalk.managerStand: uit de
+ * jobs, met het gesprek alleen als terugval). Grijs = niets, geel = bezig,
+ * oranje = wacht op jou, groen = klaar, rood = fout.
  */
-function managerStand(id: string): { tekst: string; staat: 'leeg' | 'bezig' | 'klaar' | 'fout' } {
-  const chat = laadManagerChat(id).filter((m) => m.role !== 'system');
-  const laatste = chat[chat.length - 1];
-  if (!laatste) return { tekst: 'No conversation yet', staat: 'leeg' };
-  return {
-    tekst: klembordRegel(laatste.text, 64),
-    staat: laatste.error ? 'fout' : laatste.role === 'user' ? 'bezig' : 'klaar',
-  };
-}
-
-export function ManagersSectie({ vraag, versie }: { vraag: (v: Verzoek) => void; versie: number }) {
+export function ManagersSectie({ vraag, standen }: { vraag: (v: Verzoek) => void; standen: Record<string, ManagerStand> }) {
   const managers = grokManagers();
   const [gekozen, kies] = useState<AxeAgentId | null>(null);
   const [tekst, setTekst] = useState('');
-  void versie; // herteken als een bericht verstuurd is
   const naam = managers.find((m) => m.id === gekozen);
   return (
     <>
       <ul className="axe-rp__lijst">
         {managers.map((m) => {
-          const st = managerStand(m.id);
+          const st = standen[m.id] ?? { staat: 'leeg', tekst: 'No conversation yet' };
           return (
             <li key={m.id}>
               <button type="button" data-gekozen={gekozen === m.id || undefined} onClick={() => kies(gekozen === m.id ? null : m.id)}>

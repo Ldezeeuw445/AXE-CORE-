@@ -16,6 +16,7 @@
  * bestaat: een vlag per knop drijft weg, een trede niet.
  */
 import { RISK_TIERS, tierFor, type RiskTier } from '@/domain/tools/riskTiers';
+import { jobLoopt, type AxeJob } from '@/domain/tierRouter/axeJobRegels';
 
 /* ── Secties en indeling ─────────────────────────────────────────────── */
 
@@ -119,6 +120,8 @@ export interface MacActie {
   uitvoering: Uitvoering;
   /** Extra zoekwoorden (Nederlands en Engels door elkaar, zoals Luka praat). */
   woorden: string[];
+  /** Staat in een eigen rij (helderheid naast volume), niet als tegel. */
+  rij?: 'helderheid';
 }
 
 /**
@@ -135,11 +138,88 @@ export const MAC_ACTIES: MacActie[] = [
   { id: 'wakker', label: 'Stay awake', uitleg: 'Keep the Mac awake (8 h)', tool: 'mac.schakel', uitvoering: 'lokaal', woorden: ['wakker', 'caffeinate', 'awake', 'niet slapen'] },
   { id: 'schermafbeelding', label: 'Screenshot', uitleg: 'Pick an area, saved to the Desktop', tool: 'mac.schakel', uitvoering: 'lokaal', woorden: ['screenshot', 'schermafbeelding', 'schermfoto', 'capture'] },
   { id: 'wat-zie-ik', label: 'What is on screen?', uitleg: 'AXE looks and answers in the chat', tool: 'screen.observe', uitvoering: 'axe', woorden: ['scherm', 'wat zie ik', 'screen', 'kijk mee'] },
+  { id: 'helder-op', label: 'Brighter', uitleg: 'Screen brightness up', tool: 'mac.schakel', uitvoering: 'lokaal', rij: 'helderheid', woorden: ['helderheid', 'helderder', 'brightness', 'lichter'] },
+  { id: 'helder-neer', label: 'Dimmer', uitleg: 'Screen brightness down', tool: 'mac.schakel', uitvoering: 'lokaal', rij: 'helderheid', woorden: ['helderheid', 'donkerder', 'brightness', 'dimmen'] },
   { id: 'instellingen', label: 'System Settings', uitleg: 'Open System Settings (shows only)', tool: 'app.open', uitvoering: 'worker', woorden: ['systeeminstellingen', 'instellingen', 'system settings', 'preferences'] },
 ];
 
 export function macActie(id: string): MacActie | undefined {
   return MAC_ACTIES.find((a) => a.id === id);
+}
+
+/** De tegels in het raster: alles behalve wat een eigen rij heeft. */
+export const MAC_TEGELS = MAC_ACTIES.filter((a) => !a.rij);
+
+/* ── Draaiende apps ──────────────────────────────────────────────────── */
+
+export interface DraaiendeApp { naam: string; actief: boolean }
+
+/**
+ * Leest wat app.list van de worker teruggeeft (JSON-array uit
+ * NSWorkspace.runningApplications, alleen gewone apps). De actieve bovenaan,
+ * de rest op naam. AXE CORE zelf laten we weg: daar "naartoe wisselen" vanuit
+ * zijn eigen zijbalk is een knop die niets doet.
+ */
+export function leesDraaiendeApps(ruw: string): DraaiendeApp[] {
+  let lijst: unknown;
+  try { lijst = JSON.parse(ruw); } catch { return []; }
+  if (!Array.isArray(lijst)) return [];
+  const uit: DraaiendeApp[] = [];
+  for (const a of lijst) {
+    const naam = typeof a?.name === 'string' ? a.name.trim() : '';
+    if (!naam || /^axe core$/i.test(naam) || uit.some((x) => x.naam === naam)) continue;
+    uit.push({ naam, actief: a.active === true });
+  }
+  return uit.sort((a, b) => Number(b.actief) - Number(a.actief) || a.naam.localeCompare(b.naam));
+}
+
+/* ── Stand van een manager ───────────────────────────────────────────── */
+
+export type ManagerStaat = 'leeg' | 'bezig' | 'wacht' | 'klaar' | 'fout';
+export interface ManagerStand { staat: ManagerStaat; tekst: string }
+
+/** Hoe lang een afgeronde job nog als "laatste stand" telt. */
+export const MANAGER_KLAAR_ZICHTBAAR_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * De stand van één manager uit de echte jobs (axe_jobs_v1, dezelfde store
+ * als de jobbalk), niet uit het gesprek geraden:
+ *  - een job die op Luka wacht (goedkeuring) gaat voor alles;
+ *  - dan een lopende job, met zijn laatste stap;
+ *  - dan de laatst afgeronde van de laatste 12 uur;
+ *  - anders het laatste bericht uit het gesprek (`chatTekst`), of "leeg".
+ * Een job hoort bij een manager via `chat` (in wiens gesprek hij begon) of
+ * omdat de manager hem zelf draait (`agent`).
+ */
+export function managerStand(
+  jobs: readonly AxeJob[],
+  id: string,
+  nu: number,
+  chatTekst: string | null,
+): ManagerStand {
+  const van = jobs
+    .filter((j) => j.chat === id || j.agent === id)
+    .sort((a, b) => b.startedAt - a.startedAt);
+  const wacht = van.find((j) => j.state === 'waiting');
+  if (wacht) return { staat: 'wacht', tekst: wacht.approvalVraag || `Waiting for you: ${wacht.title}` };
+  const loopt = van.find((j) => jobLoopt(j.state));
+  if (loopt) {
+    const stap = loopt.stappen?.[loopt.stappen.length - 1];
+    return { staat: 'bezig', tekst: stap ? `${loopt.title} · ${stap}` : loopt.title };
+  }
+  const af = van.find((j) => nu - (j.finishedAt ?? j.startedAt) < MANAGER_KLAAR_ZICHTBAAR_MS);
+  if (af) return { staat: af.state === 'failed' ? 'fout' : 'klaar', tekst: af.summary || af.title };
+  if (chatTekst) return { staat: 'klaar', tekst: chatTekst };
+  return { staat: 'leeg', tekst: 'No conversation yet' };
+}
+
+/** Leest de bewaarde job-store (zustand persist) zonder hem te importeren. */
+export function leesJobOpslag(ruw: string | null): AxeJob[] {
+  if (!ruw) return [];
+  try {
+    const j = JSON.parse(ruw) as { state?: { jobs?: unknown } };
+    return Array.isArray(j?.state?.jobs) ? (j.state!.jobs as AxeJob[]) : [];
+  } catch { return []; }
 }
 
 /** Apps die in één klik open moeten (via app.open van de worker). */
@@ -214,7 +294,7 @@ export function kiesDezeMac<T extends { id: string }>(
 
 /* ── Zoeken over alles ───────────────────────────────────────────────── */
 
-export type ZoekSoort = 'actie' | 'app' | 'tab' | 'manager' | 'klembord' | 'bestand' | 'open';
+export type ZoekSoort = 'actie' | 'app' | 'tab' | 'manager' | 'klembord' | 'bestand' | 'open' | 'notitie';
 
 export interface ZoekItem {
   soort: ZoekSoort;
@@ -247,7 +327,7 @@ export function zoekScore(item: ZoekItem, q: string): number {
 
 /** Volgorde bij gelijke score: wat je doet boven wat je leest. */
 const SOORT_GEWICHT: Record<ZoekSoort, number> = {
-  actie: 6, app: 5, open: 5, tab: 4, manager: 3, bestand: 2, klembord: 1,
+  actie: 6, app: 5, open: 5, tab: 4, manager: 3, notitie: 3, bestand: 2, klembord: 1,
 };
 
 export function zoek(items: ZoekItem[], q: string, max = 12): ZoekItem[] {
@@ -330,6 +410,30 @@ export function leesRecenteBestanden(ruw: string, max = 12): RecentBestand[] {
     if (uit.length >= max) break;
   }
   return uit;
+}
+
+/* ── Notities, geheugen en mail doorzoeken ───────────────────────────── */
+
+/** Opgeschoonde notitie-HTML naar platte tekst (alleen voor zoeken en tonen). */
+export function notitieTekst(html: string): string {
+  return html
+    .replace(/<br\s*\/?>|<\/(p|div|li)>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Zoeken in Gmail opent je eigen inbox in de browser met de zoekopdracht —
+ * de app heeft geen eigen mail-API (de Review Desk-bron leest alleen
+ * concepten op de VPS). Zo staat er nooit mail in de app die er niet hoort.
+ */
+export function gmailZoekUrl(q: string): string {
+  return `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(q.trim())}`;
 }
 
 /* ── Open in één klik ────────────────────────────────────────────────── */
