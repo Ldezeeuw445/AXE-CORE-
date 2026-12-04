@@ -7,7 +7,7 @@ const hist = vi.hoisted(() => ({
     error?: string;
     candles?: Array<{ time: string; open: number; high: number; low: number; close: number }>;
     coverage?: Record<string, unknown>;
-    provider?: 'metaapi' | 'twelvedata';
+    provider?: 'metaapi' | 'twelvedata' | 'yahoo';
     pagesFetched?: number;
     fromCache?: boolean;
   }> => ({ ok: false, error: 'no provider in test' })),
@@ -107,6 +107,18 @@ describe('algoLoopService fail-closed', () => {
     expect(snap.lastData.fromCache).toBe(false);
     expect(snap.lastCycle.diagnosisLabels.length + (snap.lastCycle.verdict ? 1 : 0)).toBeGreaterThan(0);
     expect(hist.getHistory).toHaveBeenCalled();
+  });
+
+  it('valt terug op Yahoo als MetaAPI en TwelveData niets geven', async () => {
+    const bars = rising(300);
+    hist.getHistory.mockImplementation(async (input?: HistIn) => {
+      if (input?.provider !== 'yahoo') return { ok: false, error: `${input?.provider} down` };
+      return { ok: true as const, candles: bars, provider: 'yahoo' as const, pagesFetched: 1, fromCache: false };
+    });
+    const snap = await runAlgoLoopNow({ symbol: 'XAUUSD' });
+    expect(snap.blocker).toBe('none');
+    expect(snap.lastData.source).toBe('yahoo');
+    expect(snap.lastData.detail).toMatch(/metaapi down; twelvedata: twelvedata down/);
   });
 
   it('weigerd live-promotie hard', () => {

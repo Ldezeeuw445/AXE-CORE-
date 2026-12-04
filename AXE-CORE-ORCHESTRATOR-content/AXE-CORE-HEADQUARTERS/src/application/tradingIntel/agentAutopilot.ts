@@ -43,7 +43,7 @@ import { backtestVectorbt, vectorbtSignal, backtestNautilus, nautilusSignal, bac
 import { frameworkOf } from '@/domain/tradingIntel/strategyColors';
 import type { MetaApiConfig } from '@/infrastructure/gateways/metaApiService';
 import { toEngineInterval } from '@/domain/tradingIntel/timeframes';
-import { accountlessFallbackAllowed, autopilotAccountRefusal, NO_ACCOUNT_ENABLED } from '@/domain/tradingIntel/autopilotAccountGuard';
+import { accountlessFallbackAllowed, autopilotAccountRefusal, NO_ACCOUNT_ENABLED, UPCOMERS_INSTANT_REFUSAL } from '@/domain/tradingIntel/autopilotAccountGuard';
 import { accountConfig, tradeableAccounts, accountLabel, accountRun, getAccounts, accountEnvironment, accountFrameworkSettings } from '@/infrastructure/persistence/tradingAccountsService';
 import { STRATEGY_CAPABILITIES, selectLiveStrategy, type AssetKind } from '@/domain/tradingIntel/frameworkEligibility';
 import { canonicalPairId, pairSpec } from '@/domain/tradingIntel/pairRegistry';
@@ -1596,6 +1596,25 @@ export async function runSelfTestNow(pairs?: string[]): Promise<void> {
 /** One full cycle: manage open positions first (protect profit / early exits),
  *  then run research + a decision per symbol. Shared by the scheduled loop and
  *  the manual "run now" so both get the same behavior. */
+/**
+ * Mag deze cyclus überhaupt iets handelen? Nee als er een accountlijst is en
+ * elk account uit staat of door autopilotAccountRefusal geweigerd wordt (de
+ * Upcomers Instant-accounts). Alleen zonder opgeslagen lijst blijft het oude
+ * pad zonder account. Kon de lijst niet gelezen worden: niet handelen.
+ */
+async function accountsTheAutopilotMayTrade(): Promise<{ ok: true } | { ok: false; why: string }> {
+  const accounts = await tradeableAccounts().catch(() => [] as MetaApiConfig[]);
+  for (const account of accounts) {
+    const label = await accountLabel(account.accountId).catch(() => account.accountId.slice(0, 8));
+    if (!autopilotAccountRefusal({ label })) return { ok: true };
+  }
+  if (accounts.length) {
+    return { ok: false, why: `every switched-on account is refused for the autopilot — ${UPCOMERS_INSTANT_REFUSAL}` };
+  }
+  const stored = await getAccounts().then(st => st.accounts.length).catch(() => null);
+  return accountlessFallbackAllowed(stored) ? { ok: true } : { ok: false, why: NO_ACCOUNT_ENABLED };
+}
+
 async function runAutopilotCycle(): Promise<void> {
   await saveSetting(KEY_LAST_RUN, new Date().toISOString());
 
@@ -1667,6 +1686,14 @@ async function runAutopilotCycle(): Promise<void> {
   // that looks identical to "nothing has gone wrong yet".
   const summaries: string[] = [];
   try {
+    // Niets om op te handelen? Dan ook geen onderzoek en besluit per paar: dat
+    // zijn AI-aanroepen per paar per uur, die bij de fan-out alleen "overgeslagen"
+    // opleveren. De verbeterlus, zelftest en het leren hierboven lopen wel door.
+    const handelbaar = await accountsTheAutopilotMayTrade();
+    if (!handelbaar.ok) {
+      summaries.push(handelbaar.why);
+      return;
+    }
     const symbols = await autopilotSymbols();
     // Sequential, not parallel — the crew run + broker calls per symbol are
     // already rate-limit-sensitive; running the watchlist concurrently would

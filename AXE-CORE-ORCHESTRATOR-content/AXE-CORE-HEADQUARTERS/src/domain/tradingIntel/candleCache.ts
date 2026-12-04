@@ -14,7 +14,7 @@
  */
 import { canonicalTimeframe, type Timeframe } from '@/domain/tradingIntel/timeframes';
 
-export type CandleProvider = 'metaapi' | 'twelvedata';
+export type CandleProvider = 'metaapi' | 'twelvedata' | 'yahoo';
 
 export interface CachedCandle {
   time: string;

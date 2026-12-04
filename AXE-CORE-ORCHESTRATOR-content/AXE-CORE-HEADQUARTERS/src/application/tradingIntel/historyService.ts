@@ -12,6 +12,10 @@
  * TwelveData heeft op onze VPS geen datumbereik, alleen "de laatste N". Die
  * pagina wordt samengevoegd met wat er al was; hoe diep dat reikt, staat in de
  * dekking. Er wordt niets beloofd wat er niet is.
+ *
+ * Yahoo: gratis, zonder sleutel, een vast bereik per timeframe (zie
+ * yahooChartService). Goud/indices zijn daar futures of cash-index: alleen
+ * voor simulatie, nooit voor een orderprijs.
  */
 import {
   barMs, coverageOf, mergeCandles, needsNewer, needsOlder, seriesKey, sliceRange,
@@ -21,6 +25,7 @@ import { canonicalTimeframe } from '@/domain/tradingIntel/timeframes';
 import { metaApiGetHistoricalCandles } from '@/infrastructure/gateways/metaApiMarketData';
 import { fetchHistoricalCandles } from '@/infrastructure/gateways/axeCoreApiService';
 import { candleStore } from '@/infrastructure/persistence/candleStore';
+import { yahooCandles } from '@/infrastructure/gateways/yahooChartService';
 
 /** Hooguit zoveel pagina's per aanvraag: 40 × 1000 bars. Meer is een tweede aanvraag. */
 const MAX_PAGES = 40;
@@ -131,6 +136,14 @@ export async function getHistory(input: HistoryRequest): Promise<HistoryResult |
       series = { ...series, candles: merged, exhaustedBefore: true };
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+    }
+  } else if (provider === 'yahoo' && (wantsNewer || wantsOlder)) {
+    const r = await yahooCandles(symbol, tf);
+    if (r.ok) {
+      pages = 1;
+      series = { ...series, candles: mergeCandles(series.candles, r.candles), exhaustedBefore: true };
+    } else {
+      error = r.error;
     }
   }
 

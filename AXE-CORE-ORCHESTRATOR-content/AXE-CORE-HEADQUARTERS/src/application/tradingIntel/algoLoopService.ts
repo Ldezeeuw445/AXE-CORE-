@@ -79,7 +79,7 @@ export interface AlgoLoopLastCycle {
 }
 
 export interface AlgoLoopLastData {
-  source: 'metaapi' | 'twelvedata' | 'alpaca' | 'injected' | null;
+  source: 'metaapi' | 'twelvedata' | 'yahoo' | 'alpaca' | 'injected' | null;
   barCount: number;
   fromCache: boolean;
   pagesFetched: number;
@@ -276,20 +276,22 @@ function toLabBars(candles: Array<{ time: string; open: number; high: number; lo
 }
 
 /**
- * Eerst MetaAPI, dan TwelveData — hetzelfde pad als de Strategy Lab.
+ * Eerst MetaAPI, dan TwelveData, dan Yahoo.
  * Cache te kort of leeg: historyService vult bij. Geen provider? Dan
  * een lege serie plus de redenen, nooit verzonnen prijzen.
  */
 async function loadBarsForLoop(symbol: string, timeframe: string): Promise<{
   bars: LabBar[];
-  source: 'metaapi' | 'twelvedata' | null;
+  source: 'metaapi' | 'twelvedata' | 'yahoo' | null;
   fromCache: boolean;
   pagesFetched: number;
   errors: string[];
 }> {
   const errors: string[] = [];
   let pagesFetched = 0;
-  for (const provider of ['metaapi', 'twelvedata'] as const) {
+  // Yahoo als laatste: gratis en zonder sleutel, maar futures/cash-index in
+  // plaats van de broker-CFD. Liever dat dan nooit een cyclus (sinds nov).
+  for (const provider of ['metaapi', 'twelvedata', 'yahoo'] as const) {
     const hist = await getHistory({
       symbol, timeframe, provider, minBars: LOOP_FETCH_BARS,
     }).catch(e => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
@@ -469,7 +471,7 @@ export async function runAlgoLoopNow(opts: {
   const strategy = (snap.selection.strategy as StrategyId) || 'mean-reversion';
   let loaded: {
     bars: LabBar[];
-    source: 'metaapi' | 'twelvedata' | 'alpaca' | 'injected' | null;
+    source: 'metaapi' | 'twelvedata' | 'yahoo' | 'alpaca' | 'injected' | null;
     fromCache: boolean;
     pagesFetched: number;
     errors: string[];
