@@ -1,4 +1,4 @@
-# axe-desk-runner — de tradingcyclus 24/7 op de VPS
+# axe-desk-runner — de tradingcyclus 24/7 (Mac mini, of de VPS)
 
 Headless variant van dezelfde cyclus die de app draait
 (`maybeRunTradingAutopilot` in `src/application/tradingIntel/agentAutopilot.ts`).
@@ -8,8 +8,23 @@ leerlus. De lease in Supabase (`core_autopilot_lease`, migratie
 desktop, telefoon en VPS nooit tegelijk dezelfde cyclus draaien, en dat een
 cyclus (slot = due-minuut) nooit twee keer wordt uitgegeven.
 
-**Niet uitgerold.** Dit vraagt drie besluiten van Luka: de migratie toepassen,
-de service-role-sleutel op de VPS zetten, en de runner aanzetten.
+**Draait op de Mac mini (sinds 4 dec 2026), niet op de VPS.** De autosync
+installeert hem daar vanzelf als LaunchAgent `com.axe.desk-runner`
+(`scripts/install-desk-runner-launchd.sh`), alleen op de agent-host
+(`AXE_MAC_EXECUTOR=1`). De sleutel komt uit `backend/axe_api/.env.local` en
+wordt pas bij de start gelezen door `scripts/desk-runner-mac.sh`; hij staat
+niet in de plist. De lease-migratie is al toegepast.
+
+- Uit: `touch ~/.axe/desk-runner-uit` (de volgende autosync-ronde stopt hem).
+- Droog: `touch ~/.axe/desk-runner-droog`, daarna `launchctl kickstart -k gui/$(id -u)/com.axe.desk-runner`.
+- Log: `~/Library/Logs/axe-desk-runner.log`. Status: `~/.axe/desk-runner/health.json`.
+- In de lease heet hij `mac:…`. De app kan openblijven: de lease houdt één cyclus tegelijk.
+
+Wat de autopilot nooit doet, ook niet 24/7: de Upcomers Instant-accounts
+handelen (`autopilotAccountGuard.ts`), of terugvallen op het "actieve"
+account als alle accounts uit staan.
+
+De VPS-route hieronder blijft beschikbaar als de Mac mini ooit niet genoeg is.
 
 ## Uitrollen (volgorde telt)
 

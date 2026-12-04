@@ -25,7 +25,7 @@ export function cycleSlot(lastRunIso: string | null, intervalMin: number, now: n
   return Math.floor(Math.min(due, now) / 60_000);
 }
 
-export type RunnerKind = 'desktop' | 'android' | 'browser' | 'vps';
+export type RunnerKind = 'desktop' | 'android' | 'browser' | 'vps' | 'mac';
 
 export function holderId(kind: RunnerKind, instance: string): string {
   return `${kind}:${instance}`;

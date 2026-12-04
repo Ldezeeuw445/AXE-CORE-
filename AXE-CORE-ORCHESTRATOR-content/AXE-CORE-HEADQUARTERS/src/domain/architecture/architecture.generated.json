@@ -126,6 +126,10 @@
       "kind": "launchd"
     },
     {
+      "path": "scripts/install-desk-runner-launchd.sh",
+      "kind": "launchd"
+    },
+    {
       "path": "scripts/install-service-monitor-launchd.sh",
       "kind": "launchd"
     },
@@ -3827,6 +3831,22 @@
       ]
     },
     {
+      "id": "worker:com.axe.desk-runner",
+      "kind": "worker",
+      "label": "com.axe.desk-runner",
+      "appId": "app:axe_core",
+      "description": "launchd agent from install-desk-runner-launchd.sh",
+      "details": {
+        "label": "com.axe.desk-runner",
+        "hosts": [
+          "Mac mini"
+        ]
+      },
+      "sources": [
+        "scripts/install-desk-runner-launchd.sh"
+      ]
+    },
+    {
       "id": "worker:com.axe.service-monitor",
       "kind": "worker",
       "label": "com.axe.service-monitor",
@@ -6214,6 +6234,16 @@
       ]
     },
     {
+      "id": "runs-on:worker:com.axe.desk-runner:runtime:mac-mini",
+      "source": "worker:com.axe.desk-runner",
+      "target": "runtime:mac-mini",
+      "relation": "runs-on",
+      "label": "runs-on",
+      "sources": [
+        "scripts/install-desk-runner-launchd.sh"
+      ]
+    },
+    {
       "id": "runs-on:worker:com.axe.service-monitor:runtime:mac-mini",
       "source": "worker:com.axe.service-monitor",
       "target": "runtime:mac-mini",
@@ -6389,6 +6419,16 @@
       "label": "runs-worker",
       "sources": [
         "scripts/install-computer-worker-launchd.sh"
+      ]
+    },
+    {
+      "id": "runs-worker:app:axe_core:worker:com.axe.desk-runner",
+      "source": "app:axe_core",
+      "target": "worker:com.axe.desk-runner",
+      "relation": "runs-worker",
+      "label": "runs-worker",
+      "sources": [
+        "scripts/install-desk-runner-launchd.sh"
       ]
     },
     {

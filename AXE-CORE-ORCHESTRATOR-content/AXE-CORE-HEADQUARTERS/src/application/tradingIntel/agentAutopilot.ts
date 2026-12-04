@@ -43,6 +43,7 @@ import { backtestVectorbt, vectorbtSignal, backtestNautilus, nautilusSignal, bac
 import { frameworkOf } from '@/domain/tradingIntel/strategyColors';
 import type { MetaApiConfig } from '@/infrastructure/gateways/metaApiService';
 import { toEngineInterval } from '@/domain/tradingIntel/timeframes';
+import { accountlessFallbackAllowed, autopilotAccountRefusal, NO_ACCOUNT_ENABLED } from '@/domain/tradingIntel/autopilotAccountGuard';
 import { accountConfig, tradeableAccounts, accountLabel, accountRun, getAccounts, accountEnvironment, accountFrameworkSettings } from '@/infrastructure/persistence/tradingAccountsService';
 import { STRATEGY_CAPABILITIES, selectLiveStrategy, type AssetKind } from '@/domain/tradingIntel/frameworkEligibility';
 import { canonicalPairId, pairSpec } from '@/domain/tradingIntel/pairRegistry';
@@ -748,6 +749,18 @@ async function runOnEveryAccount(
   const rows: CycleAccountResult[] = [];
   const accounts = only ? [only] : await tradeableAccounts().catch(() => [] as MetaApiConfig[]);
   if (!accounts.length) {
+    // 3 dec: twee accounts opgeslagen, beide uit, en het "actieve" was een live
+    // Upcomers Instant. Het pad zonder account handelt de actieve config, dus
+    // "alles uit" betekende "handel Upcomers". Alleen terugvallen als er nooit
+    // een lijst was; kon de lijst niet gelezen worden, dan ook niet.
+    const stored = await getAccounts().then(s => s.accounts.length).catch(() => null);
+    if (!accountlessFallbackAllowed(stored)) {
+      rows.push({
+        accountId: 'none', label: 'No account',
+        action: 'skipped', confidence: null, orderId: null, refusedBecause: NO_ACCOUNT_ENABLED,
+      });
+      return { message: NO_ACCOUNT_ENABLED, accounts: rows };
+    }
     // No account configured at all: the single-account path, and run-1 by
     // definition — there is no second round without a second account.
     const r = await run({ run: 'run-1' });
@@ -764,6 +777,16 @@ async function runOnEveryAccount(
   const alpacaSymbol = ownedByAlpaca(symbol, accounts, s => pairSpec(s) != null);
   for (const account of accounts) {
     const label = await accountLabel(account.accountId).catch(() => account.accountId.slice(0, 8));
+
+    const geweigerd = autopilotAccountRefusal({ label });
+    if (geweigerd) {
+      parts.push(`${label}: ${geweigerd}`);
+      rows.push({
+        accountId: account.accountId, label,
+        action: 'skipped', confidence: null, orderId: null, refusedBecause: geweigerd,
+      });
+      continue;
+    }
 
     // Ask the broker for a market it does not carry and MetaAPI counts it as a
     // NotFoundError; enough of those and it throttles the whole subscription

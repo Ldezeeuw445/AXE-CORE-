@@ -21,6 +21,7 @@
  *                                    twee hartslagen delen één LSE-uurquotum
  *   AXE_RUNNER_STATE_FILE            waar de localStorage-vervanger bewaart
  *   AXE_RUNNER_HEALTH_FILE           waar elke tik zijn status schrijft
+ *   AXE_RUNNER_KIND=mac              naam in de lease ('mac:…'); standaard 'vps'
  *   `--check`                        exit 1 als de health-file ouder is dan 5 min
  *                                    (voor een watchdog-timer)
  */
@@ -96,7 +97,8 @@ async function main(): Promise<void> {
   const supa = await import('@/infrastructure/supabase/supabaseClient');
   supa.installServerIdentity({ url: env.AXE_SUPABASE_URL || supa.SUPABASE_URL, serviceKey, userId });
   const lease = await import('@/infrastructure/persistence/autopilotLeaseStore');
-  lease.setRunnerKind('vps');
+  // Op de VPS 'vps', op de Mac mini (LaunchAgent, zie install-desk-runner-launchd.sh) 'mac'.
+  lease.setRunnerKind(env.AXE_RUNNER_KIND === 'mac' ? 'mac' : 'vps');
   const autopilot = await import('@/application/tradingIntel/agentAutopilot');
   const { cycleSlot } = await import('@/domain/tradingIntel/autopilotLease');
 

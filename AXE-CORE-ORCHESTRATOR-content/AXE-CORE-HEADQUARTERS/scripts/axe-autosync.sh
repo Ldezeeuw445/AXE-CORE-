@@ -203,6 +203,14 @@ if [[ -x "$HIER/backend/axe_api/.venv-local/bin/python" && -f "$HIER/backend/axe
     log "service-bewaker kon niet worden bijgewerkt — zie ~/Library/Logs/axe-service-monitor.log"
   fi
 fi
+# AXE Algo 24/7 (Luka, 4 dec: "axe algo helemaal goed maken"): de headless
+# tradingcyclus als LaunchAgent op de agent-host, ook met de app dicht. Bouwt de
+# bundel alleen na een nieuwe commit. Uit: touch ~/.axe/desk-runner-uit
+if [[ -x "$HIER/scripts/install-desk-runner-launchd.sh" ]]; then
+  ENV_FILE="$HIER/backend/axe_api/.env.local" bash "$HIER/scripts/install-desk-runner-launchd.sh" \
+    >> "$HOME/Library/Logs/axe-autosync.log" 2>&1 \
+    || log "desk-runner kon niet worden bijgewerkt — zie ~/Library/Logs/axe-desk-runner.log"
+fi
 # De AXE Core API op de VPS zelf bijwerken (Luka, 28 okt: "ja auto deploy").
 # Alleen op een Mac met de VPS-sleutel, alleen met een schone box en groene
 # tests, en bij een slechte /health gaat het vanzelf terug: zie vps_sync.py auto.
