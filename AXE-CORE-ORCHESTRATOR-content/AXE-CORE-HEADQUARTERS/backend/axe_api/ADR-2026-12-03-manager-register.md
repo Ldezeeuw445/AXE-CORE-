@@ -27,3 +27,7 @@ AXE Companion, AXE INTEL en AXE ALGO zijn de drie agents die een gebruiker bij d
 ## Volgorde voor canoniek maken
 
 Risico oplopend: intelmgr, thinktankmgr, cron, task, memory, apps, securitymgr, developermgr, browsermgr, marketingmgr, supportmgr, legalmgr; als laatste de geld-managers finance en algomgr.
+
+## Stand
+
+- 4 dec 2026: `intelmgr` is canoniek (PR 366) en staat in `manager_register.GEPROMOVEERD` op **getest**. Bewijs: dax-intel-01 draait met een verse hartslag, routine `intel-watch` zonder blokkades, en een eigen missie. Volgende stage, `bewezen`, vraagt dat de manager een tijd zelfstandig nuttig werk heeft gedaan.

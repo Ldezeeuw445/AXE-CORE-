@@ -79,6 +79,36 @@ VOORGESTELD: Final[tuple[Voorgesteld, ...]] = (
 )
 
 
+@dataclass(frozen=True)
+class Gepromoveerd:
+    """Een manager die via dit register canoniek werd, met waar hij nu staat en waarom."""
+    id: str
+    stage: str
+    computer: str
+    bewijs: str
+
+
+# Managers die het register verlieten omdat ze canoniek werden. Hun stage loopt
+# hier door; de zes managers van vóór het register (27 nov) staan hier niet in.
+GEPROMOVEERD: Final[tuple[Gepromoveerd, ...]] = (
+    # 4 dec (Luka): "zet intelmgr in het register op getest".
+    Gepromoveerd(
+        "intelmgr", "getest", "dax-intel-01",
+        "3 dec: commit 30a0cad5 (PR 366), vereiste pytest-set 79 passed; migratie 20261203063823 "
+        "intelmgr_dax toegepast. 4 dec gemeten: dax-intel-01 draait 26 uur, hartslag 08:15 UTC, "
+        "routine intel-watch zonder blokkades, missie 'App watch (AXE INTEL Manager)' op monitoring.",
+    ),
+)
+
+
+def stage_van(agent: str) -> str | None:
+    """Stage van een voorgestelde of via het register gepromoveerde manager; None als onbekend."""
+    for r in (*VOORGESTELD, *GEPROMOVEERD):
+        if r.id == agent:
+            return r.stage
+    return None
+
+
 def fouten() -> list[str]:
     """Lege lijst = het register klopt met manager_identiteit."""
     uit: list[str] = []
@@ -96,6 +126,18 @@ def fouten() -> list[str]:
             uit.append(f"{v.id}: onbekende waarde raakt={v.raakt}")
         if v.stage != "spec" and not v.computer:
             uit.append(f"{v.id}: stage {v.stage} zonder computer")
+    import agent_workspace as aw
+    for g in GEPROMOVEERD:
+        if g.id not in CANONIEKE_MANAGERS:
+            uit.append(f"{g.id}: gepromoveerd maar niet canoniek")
+        if g.id in ids:
+            uit.append(f"{g.id}: staat zowel voorgesteld als gepromoveerd")
+        if g.stage not in STAGES or g.stage in ("spec", "skelet"):
+            uit.append(f"{g.id}: stage {g.stage} past niet bij een canonieke manager")
+        if aw.dax_voor(aw.laad_workspace(g.id)) != g.computer:
+            uit.append(f"{g.id}: computer {g.computer} klopt niet met agent_workspace")
+        if not g.bewijs.strip():
+            uit.append(f"{g.id}: stage {g.stage} zonder bewijs")
     bekend = set(ids) | set(CANONIEKE_MANAGERS)
     for product, mgr in PRODUCT_AGENTS.items():
         if mgr not in bekend:
