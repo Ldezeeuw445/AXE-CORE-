@@ -45,3 +45,11 @@ def test_browser_gebruikt_de_gedeelde_computer():
 
 def test_geld_managers_zijn_herkenbaar():
     assert set(mr.geld_managers()) == {"finance", "algomgr"}
+
+
+def test_intelmgr_staat_op_getest_met_bewijs():
+    # 4 dec (Luka): na de controle (hartslag dax-intel-01 + eigen missie) op "getest".
+    assert mr.stage_van("intelmgr") == "getest"
+    g = next(g for g in mr.GEPROMOVEERD if g.id == "intelmgr")
+    assert g.computer == "dax-intel-01" and "hartslag" in g.bewijs
+    assert mr.stage_van("algomgr") == "spec" and mr.stage_van("onbekend") is None
