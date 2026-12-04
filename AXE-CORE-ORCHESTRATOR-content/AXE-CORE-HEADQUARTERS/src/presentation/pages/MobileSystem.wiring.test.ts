@@ -115,7 +115,9 @@ describe('canonical mobile Home wiring', () => {
     const mobile = bron('presentation/pages/MobileSystem.tsx');
     expect(mobile).toContain('<PlaatSlot slot="wereld">');
     expect(mobile).toContain('<div className="relative isolate h-full w-full" style={view === \'runtime\' ? ARCHITECTUUR_VRIJ : undefined}>');
-    expect(mobile).toContain('className="relative z-[5] mb-2 grid w-full flex-none items-center"');
+    // mb-3 (4 dec): de zwevende chrome van AppShell eindigt op 46px onder de
+    // plaatrand; mb-2 liet de eerste tegelrij op 44px beginnen -- 2-4px overlap.
+    expect(mobile).toContain('className="relative z-[5] mb-3 grid w-full flex-none items-center"');
   });
 
   // Luka, 28 sep: op de telefoon vult de wereld de hele plaat, en de zijwidgets

@@ -440,7 +440,7 @@ export default function MobileSystem() {
 
   return (
     <div
-      className="axe-mobile-home axe-mobile-v3 relative z-[1] mx-auto flex h-full min-h-0 w-full max-w-md flex-col overflow-hidden pb-[2px]"
+      className="axe-mobile-home axe-mobile-v3 relative z-[1] mx-auto flex h-full min-h-0 w-full max-w-md flex-col overflow-y-auto overflow-x-hidden pb-[2px]"
       data-axe-mobile="v3"
       style={{
         paddingTop: 0,
@@ -454,10 +454,21 @@ export default function MobileSystem() {
       {/* AppShell owns the hamburger + light/dark buttons. Keeping them there
           prevents the duplicate controls/composers that caused the two
           different mobile renders. */}
+      {/* overflow-y-auto i.p.v. overflow-hidden (4 dec, Luka's screenshot):
+          in een klein los venstertje (~190pt hoog) is balk 48px + tegelvak
+          min 188px + composer meer dan het venster, en met overflow-hidden
+          viel de composer onder de rand af -- onbereikbaar. Op de telefoon
+          past de inhoud in 100dvh, dus daar verschijnt nooit een balk; alleen
+          een te klein venster kan nu scrollen tot de composer. */}
       {/* Boven elke wereld: de weg terug mag nooit onder een canvas liggen. */}
+      {/* mb-3 (12px) i.p.v. mb-2: de zwevende hamburger en bel+look van
+          AppShell hangen op top+10 met hoogte 36 -- hun onderrand is 46px
+          onder de plaatrand. Met mb-2 begon de eerste tegelrij op 44px en
+          lag de chrome er 2-4px overheen, ook op de telefoon zelf. Nu
+          begint de rij op 48px: vrij van de chrome bij elke hoogte. */}
       <div
         ref={balkRef}
-        className="relative z-[5] mb-2 grid w-full flex-none items-center"
+        className="relative z-[5] mb-3 grid w-full flex-none items-center"
         style={{ gridTemplateColumns: '58px minmax(0, 1fr) 88px', pointerEvents: 'auto' }}
       >
         <span aria-hidden="true" />

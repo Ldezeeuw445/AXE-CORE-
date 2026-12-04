@@ -7541,6 +7541,14 @@ aside:has(> .axe-rail-host:not(:empty)) > .axe-rail-standaard { display: none; }
    CANONICAL MOBILE HOME — native-feeling phone fit
    Scoped to .axe-mobile-home so the desktop/Tauri composer is untouched.
    ═══════════════════════════════════════════════════════════════════════ */
+/* Een los venstertje met /mobile kan tot ~190pt breed krimpen: dan krijgt de
+   wereldbalk (grid 58px + 1fr + 88px) ~44px voor vier iconen -- kleiner dan
+   een vingertop, dus onbruikbaar en lelijk samengeperst. visibility:hidden
+   houdt de balkrij op zijn 36px hoogte, zodat hamburger en bel+look er nog
+   netjes in passen; de wereld blijft bereikbaar via de bol zelf. */
+@media (max-width: 300px) {
+  .axe-mobile-worldbar { visibility: hidden; }
+}
 @media (max-width: 640px) {
   :root[data-look] .axe-mobile-home {
     -webkit-touch-callout: none;
