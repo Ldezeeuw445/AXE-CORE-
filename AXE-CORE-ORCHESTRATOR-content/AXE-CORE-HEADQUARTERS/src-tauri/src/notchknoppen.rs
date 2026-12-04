@@ -139,27 +139,51 @@ pub fn mac(actie: &str) -> Result<(), String> {
         "mute" => osa("set volume output muted (not (output muted of (get volume settings)))").map(|_| ()),
         "scherm-uit" => Command::new("/usr/bin/pmset").arg("displaysleepnow").status().map(|_| ()).map_err(|e| e.to_string()),
         // Zijbalk (3 dec): helderheid. macOS regelt alleen ingebouwde en
-        // Apple-schermen; de Mac mini hangt aan een LG en een Philips, en die
-        // negeren de helderheidstoetsen. Is m1ddc er (brew install m1ddc), dan
-        // gaat het via DDC naar het losse scherm; anders de toetsen (F1/F2).
+        // Apple-schermen; de Mac mini hangt aan een LG-tv (HDMI, geen DDC) en
+        // een Philips 258B6QU (wel DDC). Met m1ddc (brew install m1ddc, sinds
+        // 4 dec op de Mac mini) gaat het per scherm via DDC — elk scherm dat
+        // antwoordt, want m1ddc zonder nummer pakt scherm 1 (de LG) en faalt.
+        // Antwoordt geen enkel scherm, dan de helderheidstoetsen (F1/F2).
         "helder-op" | "helder-neer" => {
             let op = actie == "helder-op";
-            if let Some(ddc) = ["/opt/homebrew/bin/m1ddc", "/usr/local/bin/m1ddc"]
-                .iter()
-                .find(|p| std::path::Path::new(p).exists())
-            {
-                let s = Command::new(ddc)
-                    .args(["chg", "luminance", if op { "10" } else { "-10" }])
-                    .status()
-                    .map_err(|e| e.to_string())?;
-                if s.success() {
-                    return Ok(());
-                }
+            if ddc_helderheid(if op { "10" } else { "-10" }) {
+                return Ok(());
             }
             osa(&format!("tell application \"System Events\" to key code {}", if op { 144 } else { 145 })).map(|_| ())
         }
         _ => Err("onbekende knop".into()),
     }
+}
+
+
+/// Helderheid via DDC op elk los scherm dat antwoordt. Waar als er minstens
+/// één scherm meedeed. `m1ddc display list` geeft regels als
+/// "[2] PHL 258B6QU (uuid)"; het nummer tussen de haken is wat `display` wil.
+fn ddc_helderheid(stap: &str) -> bool {
+    let Some(ddc) = ["/opt/homebrew/bin/m1ddc", "/usr/local/bin/m1ddc"]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).exists())
+    else {
+        return false;
+    };
+    let Ok(lijst) = Command::new(ddc).args(["display", "list"]).output() else { return false };
+    let nummers: Vec<String> = String::from_utf8_lossy(&lijst.stdout)
+        .lines()
+        .filter_map(|r| r.trim().strip_prefix('[')?.split(']').next().map(str::to_string))
+        .filter(|n| n.chars().all(|c| c.is_ascii_digit()) && !n.is_empty())
+        .collect();
+    let mut gelukt = false;
+    for n in nummers {
+        let ok = Command::new(ddc)
+            .args(["display", &n, "chg", "luminance", stap])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        gelukt |= ok;
+    }
+    gelukt
 }
 
 

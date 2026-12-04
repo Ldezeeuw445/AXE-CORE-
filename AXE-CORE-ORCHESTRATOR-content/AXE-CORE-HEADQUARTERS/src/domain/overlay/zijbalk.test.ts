@@ -212,6 +212,11 @@ describe('bedrading', () => {
     expect(rs).toContain('"helder-op"');
     expect(rs).toContain('"helder-neer"');
   });
+  it('helderheid gaat per scherm via DDC (m1ddc zonder nummer pakt de LG en faalt)', () => {
+    const rs = lees('src-tauri/src/notchknoppen.rs');
+    expect(rs).toContain('fn ddc_helderheid');
+    expect(rs).toContain('["display", &n, "chg", "luminance", stap]');
+  });
   it('apps wisselen loopt via app.focus op de ladder', () => {
     expect(lees('src/presentation/pages/FloatPaneel.tsx')).toContain("tool = 'app.focus'");
   });
