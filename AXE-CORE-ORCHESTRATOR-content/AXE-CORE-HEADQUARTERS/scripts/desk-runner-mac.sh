@@ -28,6 +28,11 @@ if [[ -z "$SBK" || ! -f "$BUNDEL" ]]; then
 fi
 
 NODE_BIN="$(command -v node 2>/dev/null || ls /opt/homebrew/bin/node /usr/local/bin/node 2>/dev/null | head -1)"
+if [[ -z "$NODE_BIN" ]]; then
+  echo '{"event":"refused","reason":"node not found in PATH, /opt/homebrew/bin or /usr/local/bin"}'
+  sleep 300
+  exit 1
+fi
 DROOG=""
 [[ -f "$HOME/.axe/desk-runner-droog" ]] && DROOG=1
 
