@@ -125,6 +125,17 @@ async function main(): Promise<void> {
       };
       writeJson(HEALTH_FILE, health);
       log('tick', health);
+      // Ook in Supabase, zodat de app en Claude zien dat hij leeft zonder op
+      // deze machine te kijken. Direct naar user_settings (niet saveSetting:
+      // die schrijft elke tik ook een geheugen-event). Mislukt = alleen loggen.
+      const sb = supa.getSupabase();
+      if (sb) {
+        const { error } = await sb.from('user_settings').upsert(
+          { user_id: userId, key: 'axe_desk_runner_health', value: health, updated_at: health.at },
+          { onConflict: 'user_id,key' },
+        );
+        if (error) log('health_write_failed', { error: error.message });
+      }
     } catch (e) {
       log('tick_failed', { error: e instanceof Error ? e.message : String(e) });
     } finally {

@@ -35,7 +35,30 @@ if [[ -f "$HOME/.axe/desk-runner-uit" ]]; then
   exit 0
 fi
 [[ -f "$ENVF" ]] || exit 0
-grep -qE '^AXE_MAC_EXECUTOR=["'"'"']?1' "$ENVF" || exit 0   # alleen de agent-host
+
+# Wat deze Mac besloot, stil in Supabase (user_settings, één rij per Mac), en
+# alleen als het veranderde. 4 dec: de runner startte op de Mac mini niet en
+# niemand kon van buitenaf zien waarom.
+STATUS_LAATST="$HOME/.axe/desk-runner-status"
+status() {
+  local regel="$1" sbu sbk host body
+  [[ "$(cat "$STATUS_LAATST" 2>/dev/null)" == "$regel" ]] && return 0
+  sbu="$(grep -E '^SUPABASE_URL=' "$ENVF" | head -1 | cut -d= -f2- | tr -d "\"'")"
+  sbk="$(grep -E '^SUPABASE_SERVICE_ROLE(_KEY)?=' "$ENVF" | head -1 | cut -d= -f2- | tr -d "\"'")"
+  [[ -n "$sbu" && -n "$sbk" ]] || return 0
+  host="$(scutil --get LocalHostName 2>/dev/null || hostname -s)"
+  body="$(python3 -c 'import json,sys,datetime; print(json.dumps({"user_id":"acff7a12-1111-481d-a7a9-cc07583b8069","key":"axe_desk_runner_install:"+sys.argv[1],"value":{"at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"host":sys.argv[1],"commit":sys.argv[2],"outcome":sys.argv[3]},"updated_at":datetime.datetime.now(datetime.timezone.utc).isoformat()}))' "$host" "$(git -C "$HIER" rev-parse --short HEAD 2>/dev/null)" "$regel")" || return 0
+  if printf 'apikey: %s\nAuthorization: Bearer %s\n' "$sbk" "$sbk" \
+      | curl -s -m 15 -o /dev/null -w '%{http_code}' -X POST "$sbu/rest/v1/user_settings?on_conflict=user_id,key" \
+          -H @- -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" -d "$body" | grep -q '^20'; then
+    mkdir -p "$HOME/.axe" && printf '%s' "$regel" > "$STATUS_LAATST"
+  fi
+}
+
+if ! grep -qE '^AXE_MAC_EXECUTOR=["'"'"']?1' "$ENVF"; then   # alleen de agent-host
+  status "skipped: AXE_MAC_EXECUTOR=1 not in $ENVF (not the agent host)"
+  exit 0
+fi
 
 mkdir -p "$MAP" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 
@@ -59,6 +82,7 @@ NIEUW=0
 if [[ "$(cat "$MAP/stempel" 2>/dev/null)" != "$DOEL" && "$(cat "$MAP/mislukt" 2>/dev/null)" != "$DOEL" ]]; then
   if ! command -v npm >/dev/null 2>&1; then
     log "geen npm in PATH ($PATH) — bundel wacht"
+    status "waiting: no npm in PATH ($PATH)"
   elif [[ -x "$HIER/node_modules/.bin/vite" ]]; then
     if (cd "$HIER" && taskpolicy -b nice -n 19 npm run -s build:runner >"$MAP/bouw.log" 2>&1) \
        && [[ -s "$HIER/dist-runner/deskRunner.mjs" ]]; then
@@ -68,13 +92,15 @@ if [[ "$(cat "$MAP/stempel" 2>/dev/null)" != "$DOEL" && "$(cat "$MAP/mislukt" 2>
     else
       printf '%s' "$DOEL" > "$MAP/mislukt"
       log "bundel bouwen mislukt — zie $MAP/bouw.log"
+      status "build failed: $(tail -n 3 "$MAP/bouw.log" 2>/dev/null | tr '\n' ' ' | tail -c 300)"
       meld "$(scutil --get LocalHostName 2>/dev/null || hostname -s) AXE Algo runner: building the bundle for $DOEL FAILED, so AXE Algo does not run 24/7 here. Last lines of ~/.axe/desk-runner/bouw.log: $(tail -n 12 "$MAP/bouw.log" 2>/dev/null | tail -c 900)"
     fi
   else
     log "geen node_modules in $HIER — bundel wacht op de app-build"
+    status "waiting: no node_modules/.bin/vite in $HIER"
   fi
 fi
-[[ -s "$MAP/deskRunner.mjs" ]] || exit 0
+[[ -s "$MAP/deskRunner.mjs" ]] || { status "waiting: no bundle yet"; exit 0; }
 
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
@@ -128,5 +154,10 @@ fi
 if [[ -f "$MAP/health.json" && -n "$(find "$MAP/health.json" -mmin +5 2>/dev/null)" ]] \
    && launchctl print "$DOMEIN/$LABEL" 2>/dev/null | grep -q 'state = running'; then
   launchctl kickstart -k "$DOMEIN/$LABEL" && log "geen tik in 5 min — herstart"
+fi
+if launchctl print "$DOMEIN/$LABEL" 2>/dev/null | grep -q 'state = running'; then
+  status "running (bundle $(cat "$MAP/stempel" 2>/dev/null))"
+else
+  status "loaded but not running — see ~/Library/Logs/axe-desk-runner.log: $(tail -n 2 "$HOME/Library/Logs/axe-desk-runner.log" 2>/dev/null | tr '\n' ' ' | tail -c 300)"
 fi
 exit 0
