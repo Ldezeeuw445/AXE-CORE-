@@ -16,7 +16,7 @@ import { ALL_EVIDENCE, evidencePolicyFor, type EvidencePolicy } from '@/domain/t
 import { listWatchlist } from '@/infrastructure/persistence/tradingIntelService';
 import { LEASE_TTL_S, cycleSlot } from '@/domain/tradingIntel/autopilotLease';
 import {
-  myHolderId, readAutopilotLease, releaseAutopilotLease, tryAcquireAutopilotLease, type LeaseRow,
+  myHolderId, readAutopilotLease, readDeskRunnerHealth, releaseAutopilotLease, tryAcquireAutopilotLease, type LeaseRow, type DeskRunnerHealth,
 } from '@/infrastructure/persistence/autopilotLeaseStore';
 import { loadSetting, saveSetting } from '@/infrastructure/persistence/userSettingsService';
 import { accountSupportsSymbol, isAlpaca } from '@/infrastructure/gateways/metaApiService';
@@ -278,6 +278,8 @@ export interface AutopilotStatus {
   lease: LeaseRow | null;
   /** Waarom deze instantie de laatste tik niet draaide, als dat zo was. */
   lastSkip: string | null;
+  /** De headless runner (Mac mini/VPS): zijn laatste tik, of null als die er nooit was. */
+  runner: DeskRunnerHealth | null;
 }
 
 // Re-entrancy guard: a cycle across N watchlist symbols can outlast the
@@ -315,11 +317,14 @@ export async function getAutopilotStatus(): Promise<AutopilotStatus> {
     loadSetting<string | null>(KEY_LAST_RUN, null),
     loadSetting<string | null>(KEY_LAST_RESULT, null),
   ]);
-  const lease = await readAutopilotLease().catch(() => null);
+  const [lease, runner] = await Promise.all([
+    readAutopilotLease().catch(() => null),
+    readDeskRunnerHealth().catch(() => null),
+  ]);
   const nextDueAt = lastRunAt ? new Date(Date.parse(lastRunAt) + intervalMin * 60_000).toISOString() : null;
   return {
     enabled, intervalMin, lastRunAt, lastResult, running: cycleInFlight,
-    nextDueAt, instance: myHolderId(), lease, lastSkip,
+    nextDueAt, instance: myHolderId(), lease, lastSkip, runner,
   };
 }
 

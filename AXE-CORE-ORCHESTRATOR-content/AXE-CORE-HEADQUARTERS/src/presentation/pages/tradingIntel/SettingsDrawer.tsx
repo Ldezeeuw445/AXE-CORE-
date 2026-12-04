@@ -398,6 +398,23 @@ export function SettingsDrawer({ desk, onClose, inline = false }: { desk: Tradin
               {autopilot.lastSkip ? ` · ${autopilot.lastSkip}` : ''}
             </p>
           )}
+          {autopilot && (() => {
+            // De runner die 24/7 draait (Mac mini). Een tik per minuut: ouder dan
+            // 5 minuten = hij staat stil, en dat moet je hier zien.
+            const r = autopilot.runner;
+            const oud = r ? Date.now() - Date.parse(r.at) > 5 * 60_000 : true;
+            return (
+              <p
+                className="text-[10px] mt-1 font-mono-data"
+                data-testid="desk-runner-status"
+                style={{ color: oud ? 'rgba(248,113,113,0.75)' : 'rgba(52,211,153,0.75)' }}
+              >
+                {r
+                  ? `24/7 runner ${r.instance}${r.dry ? ' (dry)' : ''} · last tick ${new Date(r.at).toLocaleString('en-US')}${oud ? ' — not ticking' : ''}${r.lastSkip ? ` · ${r.lastSkip}` : ''}`
+                  : '24/7 runner: never seen — autopilot only runs while this app is open'}
+              </p>
+            );
+          })()}
         </WidgetCard>
 
         <WidgetCard title="Trading model">

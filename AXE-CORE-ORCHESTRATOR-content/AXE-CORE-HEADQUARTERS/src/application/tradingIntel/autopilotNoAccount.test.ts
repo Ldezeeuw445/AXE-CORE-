@@ -68,6 +68,7 @@ vi.mock('@/infrastructure/persistence/autopilotLeaseStore', () => ({
   tryAcquireAutopilotLease: (...a: unknown[]) => h.claim(...a),
   releaseAutopilotLease: (...a: unknown[]) => h.release(...a),
   readAutopilotLease: async () => null,
+  readDeskRunnerHealth: async () => null,
 }));
 
 const ap = await import('@/application/tradingIntel/agentAutopilot');

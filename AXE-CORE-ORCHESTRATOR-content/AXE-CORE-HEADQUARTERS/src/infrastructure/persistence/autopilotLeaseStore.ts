@@ -76,6 +76,31 @@ export async function releaseAutopilotLease(status: Record<string, unknown>): Pr
   }
 }
 
+/** Laatste tik van de headless runner (Mac mini of VPS), uit Supabase. */
+export interface DeskRunnerHealth {
+  at: string;
+  instance: string;
+  dry: boolean;
+  enabled: boolean;
+  lastRunAt: string | null;
+  lastSkip: string | null;
+}
+
+/** Direct uit user_settings, niet via loadSetting: die leest eerst een lokale, mogelijk oude kopie. */
+export async function readDeskRunnerHealth(): Promise<DeskRunnerHealth | null> {
+  const sb = getSupabase();
+  if (!sb) return null;
+  const { data, error } = await sb.from('user_settings')
+    .select('value')
+    .eq('key', 'axe_desk_runner_health')
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  const v = (data as { value: unknown }).value as Partial<DeskRunnerHealth> | null;
+  return v && typeof v.at === 'string' && typeof v.instance === 'string' ? v as DeskRunnerHealth : null;
+}
+
 export async function readAutopilotLease(): Promise<LeaseRow | null> {
   const sb = getSupabase();
   if (!sb) return null;
