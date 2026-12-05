@@ -25,6 +25,29 @@ export function cycleSlot(lastRunIso: string | null, intervalMin: number, now: n
   return Math.floor(Math.min(due, now) / 60_000);
 }
 
+/**
+ * De slot om opnieuw te proberen als de eerste geweigerd werd omdat hij al
+ * uitgegeven is, terwijl de houder dood is (lease verlopen). Anders null.
+ *
+ * 19 nov – 5 dec: een browservenster claimde slot 00:50 en stopte voordat het
+ * de laatste start bijwerkte. Iedereen rekende daarna 23:50 uit, de database
+ * weigerde die (lager dan last_slot), en de autopilot stond twee weken stil
+ * met "held by browser" terwijl die lease al lang verlopen was.
+ *
+ * Een verse slot: nu, en minstens één hoger dan de laatste. Twee instanties
+ * in dezelfde minuut rekenen dezelfde uit; de database geeft hem aan één.
+ */
+export function recoverySlot(
+  computed: number,
+  lease: { lastSlot: number | null; expiresAt: string } | null,
+  now: number,
+): number | null {
+  if (!lease || lease.lastSlot == null) return null;
+  if (computed > lease.lastSlot) return null;
+  if (Date.parse(lease.expiresAt) > now) return null;
+  return Math.max(lease.lastSlot + 1, Math.floor(now / 60_000));
+}
+
 export type RunnerKind = 'desktop' | 'android' | 'browser' | 'vps' | 'mac';
 
 export function holderId(kind: RunnerKind, instance: string): string {

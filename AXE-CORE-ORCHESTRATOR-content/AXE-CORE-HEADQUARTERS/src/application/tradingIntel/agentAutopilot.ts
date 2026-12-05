@@ -14,7 +14,7 @@
  */
 import { ALL_EVIDENCE, evidencePolicyFor, type EvidencePolicy } from '@/domain/tradingIntel/evidence';
 import { listWatchlist } from '@/infrastructure/persistence/tradingIntelService';
-import { LEASE_TTL_S, cycleSlot } from '@/domain/tradingIntel/autopilotLease';
+import { LEASE_TTL_S, cycleSlot, recoverySlot } from '@/domain/tradingIntel/autopilotLease';
 import {
   myHolderId, readAutopilotLease, readDeskRunnerHealth, releaseAutopilotLease, tryAcquireAutopilotLease, type LeaseRow, type DeskRunnerHealth,
 } from '@/infrastructure/persistence/autopilotLeaseStore';
@@ -1791,9 +1791,20 @@ export async function maybeRunTradingAutopilot(): Promise<void> {
   // dezelfde laatste start en zien dezelfde "due"; zonder lease draaiden ze de
   // cyclus alle drie. De slot is de due-minuut, dus dezelfde cyclus wordt ook
   // na een crash of herstart nooit twee keer uitgegeven.
-  const slot = cycleSlot(last, intervalMin, Date.now());
-  const claim = await tryAcquireAutopilotLease(slot, LEASE_TTL_S)
+  let slot = cycleSlot(last, intervalMin, Date.now());
+  const claimSlot = (s: number) => tryAcquireAutopilotLease(s, LEASE_TTL_S)
     .catch((e: unknown) => ({ kind: 'error' as const, reason: e instanceof Error ? e.message : String(e) }));
+  let claim = await claimSlot(slot);
+  // Al uitgegeven aan een houder die dood is (lease verlopen, laatste start
+  // nooit bijgewerkt)? Eén keer opnieuw met een verse slot — zie recoverySlot.
+  if (claim.kind === 'held') {
+    const verse = recoverySlot(slot, claim.lease, Date.now());
+    if (verse != null) {
+      console.warn(`[autopilot] slot ${slot} was issued to ${claim.lease.holder}, whose lease expired at ${claim.lease.expiresAt} — claiming fresh slot ${verse}`);
+      slot = verse;
+      claim = await claimSlot(slot);
+    }
+  }
   if (claim.kind === 'held') {
     lastSkip = `slot ${slot} held by ${claim.lease.holder} until ${claim.lease.expiresAt}`;
     return;

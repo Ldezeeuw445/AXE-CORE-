@@ -126,6 +126,25 @@ describe('maybeRunTradingAutopilot met lease', () => {
     expect((await ap.getAutopilotStatus()).lastSkip).toContain('not migrated');
   });
 
+  it('een slot die bij een dode houder hoort: één keer opnieuw met een verse slot, en dan draaien', async () => {
+    const last = h.settings.get('axe_trading_autopilot_last_run') as string;
+    const eerste = cycleSlot(last, 15, Date.now());
+    h.claim
+      .mockResolvedValueOnce({ kind: 'held', lease: { holder: 'browser:dood', expiresAt: '2026-11-19T00:27:47Z', lastSlot: eerste + 60 } })
+      .mockResolvedValueOnce({ kind: 'acquired', lease: { ...LEASE, holder: 'desktop:test' } });
+    await ap.maybeRunTradingAutopilot();
+    expect(h.claim).toHaveBeenCalledTimes(2);
+    expect(h.claim.mock.calls[1][0]).toBe(Math.max(eerste + 61, Math.floor(Date.now() / 60_000)));
+    expect(h.settings.get('axe_trading_autopilot_last_run')).not.toBe(last);
+    expect(h.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('een levende houder: geen tweede poging', async () => {
+    h.claim.mockResolvedValue({ kind: 'held', lease: { holder: 'vps:leeft', expiresAt: new Date(Date.now() + 600_000).toISOString(), lastSlot: 1e12 } });
+    await ap.maybeRunTradingAutopilot();
+    expect(h.claim).toHaveBeenCalledTimes(1);
+  });
+
   it('niet due: geen claim', async () => {
     h.settings.set('axe_trading_autopilot_last_run', new Date().toISOString());
     await ap.maybeRunTradingAutopilot();
